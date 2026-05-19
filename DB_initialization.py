@@ -22,7 +22,7 @@ class DB_initialization:
         class_ = artist(db_path, self.helper)
         class_.create_tables()
         db_name = db_path.split(".")[0]
-        table = Table (db_path, db_name)
+        table = Table (db_path, "work")
         if not table.value_exists(): 
             self.helper.create_blank_values()
             class_.import_values()
@@ -422,7 +422,7 @@ class artist:
         self.helper.loop_insert (self.db_path, 'genre', dictio)
         
         # work_type
-        L_work_type = ['Illustrat', 'Artbook', 'BD']
+        L_work_type = ['Illustration', 'Artbook', 'BD']
         dictio = {'work_type' : L_work_type}
         self.helper.loop_insert (self.db_path, 'work_type', dictio)
         
@@ -632,7 +632,7 @@ class helper:
                 if self.is_primary_key(table_name, field) or self.is_foreign_key(table_name, field):  # Primary key or foreign key (assuming 'id_' prefix)
                     values.append(1)
                 else:  
-                    values.append(None)
+                    values.append("")
 
             placeholders = ','.join(['?' for _ in values])
             insert_sql = f"INSERT OR IGNORE INTO {table_name} ({','.join(column_names)}) VALUES ({placeholders})"

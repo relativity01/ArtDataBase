@@ -108,14 +108,62 @@ class Main:
         
         home_frame.grid_columnconfigure(0, weight=1)
         home_frame.grid_columnconfigure(1, weight=1)
+        home_frame.grid_columnconfigure(2, weight=1)
         home_frame.grid_rowconfigure(0, weight=1)
 
         self.left_button = ctk.CTkButton(home_frame, text="Query", font=("Arial", 100), command=lambda : self.show_artist_query(), corner_radius=0)
         self.left_button.grid(row=0, column=0, sticky="nsew")
 
-        self.right_button = ctk.CTkButton(home_frame, text="Table", font=("Arial", 100), command=lambda : self.show_artist_table(), corner_radius=0)
-        self.right_button.grid(row=0, column=1, sticky="nsew")
+        self.middle_button = ctk.CTkButton(home_frame, text="Table", font=("Arial", 100), command=lambda : self.show_artist_table(), corner_radius=0)
+        self.middle_button.grid(row=0, column=1, sticky="nsew")
+
+        self.right_button = ctk.CTkButton(home_frame, text="Difference", font=("Arial", 100), command=lambda : self.show_artist_difference(), corner_radius=0)
+        self.right_button.grid(row=0, column=2, sticky="nsew")
+
+    def show_artist_difference(self, second_page=None):
+        button_groups = {
+            "Work": {
+                "Add Work": lambda: self.add_edit_manager.show_add_item("work"),
+                "Display Work Int": lambda: self.display_manager.show_display_work(mouse_over=True, click_callback=True),
+                "Display Work": lambda: self.display_manager.show_display_work(mouse_over=False, click_callback=False),
+                "Edit Work": self.create_edit_work_button,
+                "Edit Work sans Work": lambda frame: self.create_edit_button_helper("work", frame)   
+            },
+            "Artist": {
+                "Add Artist": lambda: self.add_edit_manager.show_add_item("artist"),
+                "Display Artist Int": lambda: self.display_manager.show_display_artist(mouse_over=True, click_callback=True),
+                "Edit Artist": lambda frame: self.create_edit_button_helper("artist", frame)   
+            },
+            "Convention": {
+                "Add Convention": lambda: self.add_edit_manager.show_add_item("convention"),
+                "Display Conv": lambda: self.display_manager.show_display_convention(mouse_over=False, click_callback=True),
+                "Add Conv Name": lambda: self.add_edit_manager.show_add_item("convention_name"),
+                "Display Conv Name": lambda: self.display_manager.show_display_helper('convention_name', mouse_over=False, click_callback=True),
+                "Edit Conv": self.create_edit_convention_button,
+                "Edit Conv Name": lambda frame: self.create_edit_button_helper("convention_name", frame)    
+            },
+            "Style / Genre": {
+                "Add Style": lambda: self.add_edit_manager.show_add_item("style"),
+                "Display Style": lambda: self.display_manager.show_display_helper('style', mouse_over=False, click_callback=True),
+                "Add Genre": lambda: self.add_edit_manager.show_add_item("genre"),
+                "Display Genre": lambda: self.display_manager.show_display_helper('genre', mouse_over=False, click_callback=True),
+                "Edit Style": lambda frame: self.create_edit_button_helper("style", frame),
+                "Edit Genre": lambda frame: self.create_edit_button_helper("genre", frame) 
+            },
+            "Site": {
+                "Add Site": lambda: self.add_edit_manager.show_add_item("site"),
+                "Display Site": lambda: self.display_manager.show_display_helper('site', mouse_over=False, click_callback=True),
+                "Edit Site": lambda frame: self.create_edit_button_helper("site", frame)
+            },
+            "PG": {
+                "Add PG": lambda: self.add_edit_manager.show_add_item("PG"),
+                "Display PG": lambda: self.display_manager.show_display_helper('PG', mouse_over=False, click_callback=True),
+                "Edit PG": lambda frame: self.create_edit_button_helper("PG", frame) 
+            },
+        }
         
+        self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, second_page=second_page)
+           
     def show_artist_table(self, second_page=None):
         button_groups = {
             "Work": {
@@ -639,7 +687,7 @@ class AddEditManager:
                 message="Error: No valid ID found",
                 title="Error",
                 icon="cancel",
-                fg_color="brawn",
+                fg_color="brown",
                 delay=1500  
             )
             return None
@@ -674,7 +722,7 @@ class AddEditManager:
                 message=f"Error: {e}",
                 title="Error",
                 icon="cancel",
-                fg_color="brawn",
+                fg_color="brown",
                 delay=1500  
             )
             return False
@@ -685,6 +733,7 @@ class AddEditManager:
         for field in self.field_positions[table_name].keys():
             if not self.utils.is_primary_key(table_name, field):
                 if self.utils.is_foreign_key(table_name, field):
+                    print(self.add_item_entries[table_name][field].get())
                     data[table_name][field] = self.add_item_entries[table_name][field].get_id()
                 elif self.utils.is_media_field(table_name, field):
                     data[table_name][field] = self.add_item_entries[table_name][field]
@@ -846,7 +895,7 @@ class AddEditManager:
             icon="warning",  # This could also be 'warning' or custom icon
             option_1="Yes",
             option_2="No",
-            fg_color="brawn",
+            fg_color="brown",
             button_width=150,  
             button_height=70,  
         )
@@ -968,9 +1017,12 @@ class AddEditManager:
         L_work, L_id_work, L_description = [], [], []
         
         for row in self.db_manager.cursor.execute(query):
-            image = row[1]
-            if image is not None :
-                img = Image.open(row[1])
+            image=row[1]
+            if not (image is None or image=="")  :
+                print(row)
+                image = os.path.join(current_directory, row[1])
+                print(image)
+                img = Image.open(image)
                 img = resize_image(img, work_height, dimension="height")
                 L_work.append(img)
                 L_id_work.append(row[0])
@@ -1625,7 +1677,108 @@ class ValidationCancelled(Exception):
     pass
 
 
+class ComparisonMain(Main):
+    def __init__(self, master, db_name1, db_name2):
+        self.master = master
+        self.db_name1 = db_name1
+        self.db_name2 = db_name2
+        
+        self.db1 = sqlite3.connect(f"{db_name1}.db")
+        self.db2 = sqlite3.connect(f"{db_name2}.db")
+        
+        super().__init__(master, db_name1)
+
+    def show_artist(self):
+        self.ui_manager.clear()
+        
+        home_frame = ctk.CTkFrame(self.master)
+        home_frame.pack(fill=ctk.BOTH, expand=True)
+        
+        home_frame.grid_columnconfigure(0, weight=1)
+        home_frame.grid_columnconfigure(1, weight=1)
+        home_frame.grid_columnconfigure(2, weight=1)
+        home_frame.grid_rowconfigure(0, weight=1)
+
+        self.left_button = ctk.CTkButton(home_frame, text="Query", font=("Arial", 100), command=lambda : self.show_artist_query(), corner_radius=0)
+        self.left_button.grid(row=0, column=0, sticky="nsew")
+
+        self.middle_button = ctk.CTkButton(home_frame, text="Table", font=("Arial", 100), command=lambda : self.show_artist_table(), corner_radius=0)
+        self.middle_button.grid(row=0, column=1, sticky="nsew")
+
+        self.right_button = ctk.CTkButton(home_frame, text="Difference", font=("Arial", 100), command=self.show_difference, corner_radius=0)
+        self.right_button.grid(row=0, column=2, sticky="nsew")
+
+    def show_difference(self):
+        self.ui_manager.clear()
+
+        frame = ctk.CTkFrame(self.master)
+        frame.pack(fill=ctk.BOTH, expand=True, padx=20, pady=20)
+
+        text_widget = ctk.CTkTextbox(frame, wrap=ctk.WORD, font=("Courier", 12))
+        text_widget.pack(side=ctk.LEFT, fill=ctk.BOTH, expand=True)
+
+        scrollbar = ctk.CTkScrollbar(frame, command=text_widget.yview)
+        scrollbar.pack(side=ctk.RIGHT, fill=ctk.Y)
+
+        text_widget.configure(yscrollcommand=scrollbar.set)
+
+        differences = self.get_differences()
+        text_widget.insert(ctk.END, differences)
+
+        text_widget.configure(state=ctk.DISABLED)
+
+        back_button = ctk.CTkButton(self.master, text="Back", command=self.show_artist, font=self.font_button)
+        back_button.pack(pady=10)
+
+    def get_differences(self):
+        cursor1 = self.db1.cursor()
+        cursor2 = self.db2.cursor()
+
+        cursor1.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        tables = [table[0] for table in cursor1.fetchall()]
+
+        differences = ""
+
+        for table in tables:
+            cursor1.execute(f"SELECT * FROM {table}")
+            rows1 = cursor1.fetchall()
+
+            cursor2.execute(f"SELECT * FROM {table}")
+            rows2 = cursor2.fetchall()
+
+            cursor1.execute(f"PRAGMA table_info({table})")
+            columns = [col[1] for col in cursor1.fetchall()]
+
+            differences += f"\n\n--- Table '{table}' ---\n"
+
+            # Create a dictionary to store rows by their primary key
+            rows_dict1 = {row[0]: row for row in rows1}
+            rows_dict2 = {row[0]: row for row in rows2}
+
+            # Find all unique primary keys
+            all_keys = set(rows_dict1.keys()) | set(rows_dict2.keys())
+
+            for key in all_keys:
+                row1 = rows_dict1.get(key, [None] * len(columns))
+                row2 = rows_dict2.get(key, [None] * len(columns))
+
+                if row1 != row2:
+                    differences += f"\nRow with ID {key}:\n"
+                    for col, val1, val2 in zip(columns, row1, row2):
+                        if val1 != val2:
+                            differences += f"{col}: {val2} -> {val1}\n"
+                        else:
+                            differences += f"{col}: {val2}\n"
+                    differences += "-" * 40 + "\n"
+
+        return differences if differences else "No differences found between the databases."
+
+    def run(self):
+        self.master.mainloop()
+        self.db1.close()
+        self.db2.close()
+
 if __name__ == "__main__":
     root = ctk.CTk()
-    app = Main(root, db_name="work")
+    app = ComparisonMain(root, db_name1="work", db_name2="work2")
     app.run()
