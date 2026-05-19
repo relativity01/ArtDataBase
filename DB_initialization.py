@@ -27,19 +27,18 @@ class DB_initialization:
                 CREATE TABLE IF NOT EXISTS image (
                     id_image INTEGER PRIMARY KEY,
                     id_artist INTEGER,
-                    id_convention INTEGER,
                     id_PG INTEGER,
                     id_style INTEGER,
                     id_genre INTEGER,
-                    id_possessed INTEGER,
+                    id_convention INTEGER,
                     rating INTEGER,
                     image TEXT UNIQUE,
                     FOREIGN KEY(id_artist) REFERENCES artist(id_artist)
                     FOREIGN KEY(id_convention) REFERENCES convention(id_convention)
-                    FOREIGN KEY(id_PG) REFERENCES convention(id_PG)
-                    FOREIGN KEY(id_style) REFERENCES convention(id_style)
-                    FOREIGN KEY(id_genre) REFERENCES convention(id_genre)
-                    FOREIGN KEY(id_possessed) REFERENCES possessed(id_possessed)
+                    FOREIGN KEY(id_PG) REFERENCES PG(id_PG)
+                    FOREIGN KEY(id_style) REFERENCES style(id_style)
+                    FOREIGN KEY(id_genre) REFERENCES genre(id_genre)
+                    FOREIGN KEY(id_to_draw) REFERENCES to_draw(id_to_draw)
                 )
             ''',
             'convention': '''
@@ -84,6 +83,15 @@ class DB_initialization:
                     FOREIGN KEY (id_site) REFERENCES site(id_site)
                 )
             ''',
+            'image__to_draw': '''
+                CREATE TABLE IF NOT EXISTS image__to_draw (
+                    id_image INTEGER,
+                    id_to_draw INTEGER,
+                    PRIMARY KEY (id_image, id_to_draw),
+                    FOREIGN KEY (id_image) REFERENCES artist(id_image),
+                    FOREIGN KEY (id_to_draw) REFERENCES site(id_to_draw)
+                )
+            ''',
             'style': '''
                 CREATE TABLE IF NOT EXISTS style (
                     id_style INTEGER,
@@ -110,6 +118,13 @@ class DB_initialization:
                     id_site INTEGER,
                     site TEXT UNIQUE, 
                     PRIMARY KEY (id_site)
+                )
+            ''',
+            'to_draw': '''
+                CREATE TABLE IF NOT EXISTS to_draw (
+                    id_to_draw INTEGER,
+                    to_draw TEXT UNIQUE, 
+                    PRIMARY KEY (id_to_draw)
                 )
             ''',
             'possessed': '''
@@ -152,6 +167,7 @@ class DB_initialization:
         conditions["style"]["style"]="(!)"
         conditions["PG"]["PG"]="(!)"
         conditions["site"]["site"]="(!)"
+        conditions["to_draw"]["to_draw"]="(!)"
         conditions["possessed"]["possessed"]="(!)"
         conditions["image"]["image"]="(path)"
         conditions["convention"]["website"]="(url)"
@@ -175,6 +191,11 @@ class DB_initialization:
         L_possessed = ['True', 'False']
         dictio = {'possessed' : L_possessed}
         loop_insert (path, 'possessed', dictio)
+        
+        # to_draw
+        L_to_draw = ['No', 'Chara Design', "Simple", "Exercise", "FOV", "Various"]
+        dictio = {'to_draw' : L_to_draw}
+        loop_insert (path, 'to_draw', dictio)
 
         # artist
         L_artist = ['Alan Smithee', 'Judas Booth', 'John Smith', 'Kenneth Brannah']
@@ -243,22 +264,31 @@ class DB_initialization:
                 'id_site': (index % len(L_site)) + 1
             })
 
+        # image__to_draw
+        len_image__to_draw = 12
+        image__to_draw = Table('test.db', 'image__to_draw')
+        for index in range(len_image__to_draw):
+            image__to_draw.insert({
+                'id_image': (index % len(L_image)) + 1,
+                'id_to_draw': (index % len(L_to_draw)) + 1
+            })
+
         # image
         image_table = Table('test.db', 'image')
         image_directory = Path("Image")
         L_image = natsorted(image_directory.glob('*'))
         for index, image in enumerate(L_image):
-            image_table.insert({
-                'id_artist': (index % len(L_artist)) + 1,
-                'id_convention': (index % len_convention) + 1,
-                'id_PG': (index % len(L_PG)) + 1,
-                'id_style': (index % len(L_style)) + 1,
-                'id_genre': (index % len(L_genre)) + 1,
-                'id_possessed': (index % len(L_possessed)) + 1,
-                'rating': (index % 5) + 1,
-                'image': str(image)
-            })
-            print(image)
+            if str(image).lower().endswith(('.jpg', '.png', '.jpeg', '.gif', '.bmp', '.webp', ".mp4")):
+                image_table.insert({
+                    'id_artist': (index % len(L_artist)) + 1,
+                    'id_convention': (index % len_convention) + 1,
+                    'id_PG': (index % len(L_PG)) + 1,
+                    'id_style': (index % len(L_style)) + 1,
+                    'id_genre': (index % len(L_genre)) + 1,
+                    'rating': (index % 5) + 1,
+                    'image': str(image)
+                })
+                print(image)
             
         
             
