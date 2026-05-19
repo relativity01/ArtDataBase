@@ -1,5 +1,7 @@
 # parent_color = scroll_frame.cget("fg_color") 
 import customtkinter as ctk
+import tkinter as tk
+from tkinter import font as tkFont
 import sqlite3
 from PIL import Image
 import io
@@ -20,24 +22,23 @@ from DB_initialization import DB_initialization
 
 class ImageManagerApp:
     def __init__(self, master, test=False):
+        print("")
         self.master = master
         self.master.title("Image Manager")
         
-        # Initial window size
         initial_geometry = "1000x600"
         self.master.geometry(initial_geometry)
         
-        # Configure the window to start in fullscreen
         self.master.attributes('-fullscreen', True)
-        
-        # Bind the escape key to exit fullscreen mode and return to initial size
         self.master.bind("<Escape>", lambda event: self.exit_fullscreen(initial_geometry))
 
-        # Set the color theme
         ctk.set_appearance_mode("dark")
         ctk.set_default_color_theme("green")
+        self.font_title = ("Helvetica", 34)
+        self.font_button = ("Helvetica", 20)
+        self.fg_color = ctk.ThemeManager.theme["CTk"]["fg_color"]
+        self.default_font = ("Helvetica", 16)   
 
-        # Set up database connection
         if test == False:
             path='images.db'
         else : 
@@ -50,45 +51,40 @@ class ImageManagerApp:
             table = Table ('test.db', "images")
             if not table.value_exists() : initialization.create_values()
         
-        # Initialize tooltip attribute
+        self.field_positions, self.field_conditions, self.field_types = initialization.get_column_positions()
+        
         self.tooltip = None
         self.tooltip_task = None
         self.active_tooltips = [] 
         
-        self.font_title = ("Helvetica", 34)
-        self.font_button = ("Helvetica", 20)
-        
-        self.fg_color = ctk.ThemeManager.theme["CTk"]["fg_color"]
-        
-        # Create main layout
         self.create_main_layout()
 
+    def create_label(self, parent, **kwargs):
+        return self.MyLabel(parent, **kwargs)
+
+    def create_button(self, parent, **kwargs):
+        return self.MyButton(parent, **kwargs)
+    
     def exit_fullscreen(self, geometry):
-        # Exit fullscreen mode and return to initial geometry
         self.master.attributes("-fullscreen", False)
         self.master.geometry(geometry)
 
     def create_main_layout(self):
-        # Création du conteneur gauche avec la même couleur que master
         self.frame_left_container = ctk.CTkFrame(self.master, width=200, corner_radius=0, fg_color="transparent")
         self.frame_left_container.pack(side="left", fill="y", padx=0, pady=0)
         
-        # Création du frame home en haut à gauche avec une hauteur définie
         self.frame_home = ctk.CTkFrame(self.frame_left_container, height=60)
         self.frame_home.pack(side="top", fill="x", padx=0, pady=0)
 
-        # Création de la sidebar sous le home
         self.frame_sidebar = ctk.CTkFrame(self.frame_left_container)
         self.frame_sidebar.pack(side="top", fill="both", expand=True, padx=0, pady=5)
         
-        # Création du contenu principal à droite avec une hauteur définie
         self.frame_title = ctk.CTkFrame(self.master, height=60)
         self.frame_title.pack(side="top", fill="x", padx=5, pady=0)
         
         self.frame_title.pack_propagate(False)  
         self.frame_home.pack_propagate(False)  
         
-        # Création du contenu principal à droite
         self.frame_main_content = ctk.CTkFrame(self.master)
         self.frame_main_content.pack(side="top", fill="both", expand=True, padx=5, pady=5)
 
@@ -108,7 +104,7 @@ class ImageManagerApp:
             button.pack(pady=5, padx=10)   
                  
         images = []
-        for row in self.cursor.execute("SELECT id_image, link FROM images"):
+        for row in self.cursor.execute("SELECT id_image, image FROM images"):
             img = Image.open(io.BytesIO(row[1])) 
             img = self.resize_image(img, 50, dimension="height")  
             images.append({"image": img, "text": str(row[0])})
@@ -147,31 +143,6 @@ class ImageManagerApp:
         welcome_label = ctk.CTkLabel(self.frame_main_content, text="Welcome to Image Manager", font=self.font_title)
         welcome_label.pack(expand=True, fill="y")
 
-    def show_add_image(self):
-        self.prepare_show("Add Image")
-                
-        form_frame = ctk.CTkFrame(self.frame_main_content)
-        form_frame.pack(pady=20, padx=20, fill="x")
-
-        fields = [("id_author__images", "id_author__images"), ("Rating (1-5)", "rating"), ("Classification", "classification")]
-        self.add_image_entries = {}
-
-        for label, key in fields:
-            row = ctk.CTkFrame(form_frame)
-            row.pack(fill="x", pady=5)
-            ctk.CTkLabel(row, text=label, width=120).pack(side="left", padx=5)
-            self.add_image_entries[key] = ctk.CTkEntry(row)
-            self.add_image_entries[key].pack(side="left", expand=True, fill="x", padx=5)
-
-        self.image_preview = ctk.CTkLabel(self.frame_main_content, text="No image selected", width=300, height=300)
-        self.image_preview.pack(pady=10)
-
-        button_frame = ctk.CTkFrame(self.frame_main_content)
-        button_frame.pack(pady=10)
-
-        ctk.CTkButton(button_frame, text="Select Image", command=self.select_image).pack(side="left", padx=5)
-        ctk.CTkButton(button_frame, text="Add Image", command=self.add_image).pack(side="left", padx=5)
-        
     def resize_image(self, img, length_goal, dimension="height"):
         dim_map = {
             "height": (int(img.width * (length_goal / img.height)), length_goal),
@@ -181,58 +152,110 @@ class ImageManagerApp:
         resized = img.resize(new_size)
         return ctk.CTkImage(light_image=resized, size=new_size)
 
+    def show_add_image(self):
+        self.prepare_show("Add Image")
+        self.property_add("images", image=True)
+    
     def show_edit_image(self, id_image):
         self.prepare_show("Edit Image")
-
-        # Retrieve the existing image data based on the image_id
         image_data = self.cursor.execute(f"SELECT * FROM images WHERE id_image={id_image}").fetchone()
-        
         if image_data is None:
             print("Image not found!")
             return
-
         image_data = list(image_data)
         
         # Create a frame for the top bar with a delete button
         top_bar_frame = ctk.CTkFrame(self.frame_main_content)
         top_bar_frame.pack(fill="x", padx=20, pady=10)
+        delete_button = ctk.CTkButton(top_bar_frame, text="Supprimer l'image", fg_color="red", command=lambda: self.delete_image(id_image), font=self.font_button)
+        delete_button.pack(side="left", padx=5)   
 
-        # Delete button
-        delete_button = ctk.CTkButton(top_bar_frame, text="Supprimer l'image", fg_color="red", command=lambda: self.delete_image(id_image))
-        delete_button.pack(side="left", padx=5)
-
-        # Main form frame
-        form_frame = ctk.CTkFrame(self.frame_main_content)
-        form_frame.pack(pady=20, padx=20, fill="x")
-
-        fields = [("id_author__images", "id_author__images"), ("Rating (1-5)", "rating"), ("Classification", "classification")]
-        self.edit_image_entries = {}
+        self.property_edit("images", image_data, image=True)
         
-        image_bytes = image_data.pop(4)
-        image_data.pop(0)
-        for ((label, key), index) in zip (fields, range(3)):
-            row = ctk.CTkFrame(form_frame)
-            row.pack(fill="x", pady=5)
-            ctk.CTkLabel(row, text=label, width=120).pack(side="left", padx=5)
-            entry = ctk.CTkEntry(row)
-            entry.pack(side="left", expand=True, fill="x", padx=5)
-            
-            # Pre-fill the entry with existing data
-            entry.insert(0, image_data[index])
-            self.edit_image_entries[key] = entry
-
-        img = Image.open(io.BytesIO(image_bytes)) 
-        ctk_image = self.resize_image (img, 200, dimension = "height")
-        self.image_preview = ctk.CTkLabel(self.frame_main_content, text="No image selected")
-        self.image_preview.pack(pady=10)
-        self.image_preview.configure(image=ctk_image, text="")
-        self.image_preview.image = ctk_image            
-
         button_frame = ctk.CTkFrame(self.frame_main_content)
         button_frame.pack(pady=10)
 
-        ctk.CTkButton(button_frame, text="Select Image", command=self.select_image).pack(side="left", padx=5)
-        ctk.CTkButton(button_frame, text="Update Image", command=lambda: self.update_image(id_image)).pack(side="left", padx=5)
+        ctk.CTkButton(button_frame, text="Select Image", command=self.select_image, font=self.font_button).pack(side="left", padx=5)
+        ctk.CTkButton(button_frame, text="Update Image", command=lambda: self.update_image(id_image), font=self.font_button).pack(side="left", padx=5)
+
+    def property_edit(self, table_name, fields_data, **kwargs):
+        self.field_showed(table_name, fields_data, edit=True, **kwargs)
+
+    def property_add(self, table_name, **kwargs):
+        self.field_showed(table_name, None, edit=False, **kwargs)
+        button_frame = ctk.CTkFrame(self.frame_main_content)
+        button_frame.pack(pady=10)
+        if kwargs.get("image", None) is not None : ctk.CTkButton(button_frame, text="Select Image", command=self.select_image, font=self.font_button).pack(side="left", padx=5)
+        ctk.CTkButton(button_frame, text="Add Image", command=self.add_image, font=self.font_button).pack(side="left", padx=5)
+
+    def field_showed(self, table_name, fields_data: list, edit=True, **kwargs):
+        form_frame = ctk.CTkFrame(self.frame_main_content)
+        form_frame.pack(pady=20, padx=20, fill="x")
+        fields = self.field_positions[table_name].keys()
+        fields=list(fields)
+        
+        field_conditions, field_positions, field_types = self.field_conditions, self.field_positions, self.field_types
+        # Suppression des conditions de champs à supprimer
+        delete = kwargs.get("delete", None)
+        if delete is not None : 
+            for i in delete:  # delete de la forme [[],[]]
+                table, field = i[0], i[1]
+                del field_conditions[table][field]
+                del field_positions[table][field]
+                del field_types[table][field]
+
+        for index, field in enumerate(fields):
+            if "__" in field:
+                id_field = field.split("__")[0]
+                field2 = id_field.split("id_")[1]
+                table = field2 + "s"
+                condition = field_conditions[table][field2]
+                label = field2.replace("_", " ")
+                
+                # Récupérer les données dans le cas de l'édition
+                if edit:
+                    data = fields_data[index]
+                    data2 = self.cursor.execute(f"SELECT {field2} FROM {table} WHERE {id_field} = ?", (data,)).fetchone()[0]
+            else:
+                table = table_name
+                condition = field_conditions[table][field]
+                label = field.replace("_", " ")
+                
+                if edit:
+                    data2 = fields_data[field_positions[table][field]]
+                field2=field
+            
+            if field_types[table][field2]!="BLOB":
+                label = label.title() + " " + condition
+                # Création de la ligne dans le formulaire
+                row = ctk.CTkFrame(form_frame)
+                row.pack(fill="x", pady=5)
+                ctk.CTkLabel(row, text=label, width=120, font=self.default_font).pack(side="left", padx=5)
+                # Gestion de l'entrée selon si c'est une édition ou un ajout
+                if edit:
+                    if "Id" in label:
+                        entry = ctk.CTkLabel(row, text="  " + str(data2), anchor="w", font=self.default_font)
+                    else:
+                        entry = ctk.CTkEntry(row, font=self.default_font)
+                        entry.insert(0, data2)  # Pré-remplir le champ avec les données existantes
+                else:
+                    entry = ctk.CTkEntry(row, font=self.default_font)  # Champ vide pour ajout
+
+                entry.pack(side="left", expand=True, fill="x", padx=5)
+                
+            else :
+                self.image_preview = ctk.CTkLabel(self.frame_main_content, text="No image selected", width=200, height=200, font=self.font_button)
+                self.image_preview.pack(pady=10)
+                
+                if edit :
+                    image_bytes = data2
+                    img = Image.open(io.BytesIO(image_bytes)) 
+                    ctk_image = self.resize_image (img, 200, dimension = "height")
+                    self.image_preview.configure(image=ctk_image, text="")
+                    self.image_preview.image = ctk_image  
+
+
+        
 
     def delete_image(self, id_image):
         # Delete the image from the database
@@ -280,11 +303,11 @@ class ImageManagerApp:
             self.destroy_all_tooltips()
 
             cols = int(cols_entry.get())  # Get the number of columns from the entry
-            id_author__images = auth_entry.get()
-            if id_author__images != "":
-                images = self.cursor.execute("SELECT * FROM images WHERE id_author__images = ?", (id_author__images,)).fetchall()
+            id_author__images = get_selected_author_id()
+            if id_author__images != 0:
+                images = self.cursor.execute("SELECT id_image, id_author__images, image FROM images WHERE id_author__images = ?", (id_author__images,)).fetchall()
             else:
-                images = self.cursor.execute("SELECT * FROM images").fetchall()
+                images = self.cursor.execute("SELECT id_image, id_author__images, image FROM images").fetchall()
             rows, remainder = divmod(len(images), cols)
             main_grid = [images[i:i+cols] for i in range(0, cols*rows, cols)]
             extra_images = images[cols*rows:]
@@ -307,7 +330,7 @@ class ImageManagerApp:
                     processed_images = []
 
                     for img_data in row_images:
-                        img = Image.open(io.BytesIO(img_data[4]))
+                        img = Image.open(io.BytesIO(img_data[2]))
                         ratio = fixed_height / img.height
                         new_width = int(img.width * ratio)
                         total_width += new_width
@@ -324,7 +347,7 @@ class ImageManagerApp:
                         scaled_height = int(fixed_height)
                         resized = img.resize((scaled_width, scaled_height))
                         ctk_img = ctk.CTkImage(light_image=resized, size=(scaled_width, scaled_height))
-                        label = ctk.CTkLabel(row, image=ctk_img, text="")
+                        label = ctk.CTkLabel(row, image=ctk_img, text="", font=self.default_font)
                         label.pack(side="left", padx=padx)
 
                         mouse_over(id_author__images, img_id, label)
@@ -335,12 +358,12 @@ class ImageManagerApp:
                     row = ctk.CTkFrame(scroll_frame, fg_color="transparent")
                     row.pack(fill="x", padx=0, pady=5)
                     for img_data in row_images:
-                        img = Image.open(io.BytesIO(img_data[4]))
+                        img = Image.open(io.BytesIO(img_data[2]))
                         ratio = fixed_height / img.height
                         new_width = int(img.width * ratio)
                         resized = img.resize((new_width, fixed_height))
                         ctk_img = ctk.CTkImage(light_image=resized, size=(new_width, fixed_height))
-                        label = ctk.CTkLabel(row, image=ctk_img, text="")
+                        label = ctk.CTkLabel(row, image=ctk_img, text="", font=self.default_font)
                         label.pack(side="left", padx=padx)
                         img_id, id_author__images = img_data[0], img_data[1]
                         
@@ -355,16 +378,30 @@ class ImageManagerApp:
                 display_row(extra_images, fixed_height=row_height)
 
         # Button to trigger the update - now on the very left
-        update_button = ctk.CTkButton(top_frame, text="Update", command=update_display)
+        update_button = ctk.CTkButton(top_frame, text="Update", command=update_display, font=self.font_button)
         update_button.pack(side="left", padx=(0, 5))
 
-        ctk.CTkLabel(top_frame, text="Nb column:").pack(side="left", padx=5)
-        cols_entry = ctk.CTkEntry(top_frame, width=50)
+        ctk.CTkLabel(top_frame, text="Nb column:", font=self.default_font).pack(side="left", padx=5)
+        cols_entry = ctk.CTkEntry(top_frame, width=50, font=self.default_font)
         cols_entry.pack(side="left", padx=5)
 
-        ctk.CTkLabel(top_frame, text="id_author__images").pack(side="left", padx=5)
-        auth_entry = ctk.CTkOptionMenu(top_frame, width=50, dynamic_resizing=False, values=["", "aaaaaaaaaaaaaaaaaaaa", "b", "c"])
-        auth_entry.pack(side="left", padx=5)
+        ctk.CTkLabel(top_frame, text="Author", font=self.default_font).pack(side="left", padx=5)
+        author_data = self.cursor.execute("SELECT id_author, author FROM authors").fetchall()
+        self.author_dict = {str(id): name for id, name in author_data}
+        author_names = list(self.author_dict.values())
+        author_names = [""]+author_names
+        self.author_dict[0]=""
+
+        self.auth_entry = ctk.CTkOptionMenu(top_frame, width=150, dynamic_resizing=False, values=author_names)
+        self.auth_entry.pack(side="left", padx=5)
+
+        # Définition d'une fonction pour obtenir l'ID de l'auteur sélectionné
+        def get_selected_author_id():
+            selected_name = self.auth_entry.get()
+            for id, name in self.author_dict.items():
+                if name == selected_name:
+                    return id
+            return None
 
         # Create a scrollable frame to hold the images
         scroll_frame = ctk.CTkScrollableFrame(self.frame_main_content)
@@ -393,7 +430,7 @@ class ImageManagerApp:
         tooltip.attributes("-alpha", 0.0)  # Start fully transparent
         
         label = ctk.CTkLabel(tooltip, text=str(id_author__images), text_color="#FFFFFF", 
-                             font=("Helvetica", 14, "bold"), corner_radius=8)
+                             font=self.default_font, corner_radius=8)
         label.pack(padx=10, pady=5)
         
         self.active_tooltips.append(tooltip)
@@ -450,7 +487,7 @@ class ImageManagerApp:
                 image_data = file.read()
 
             self.cursor.execute('''
-                INSERT INTO images (id_author__images, link, rating, classification)
+                INSERT INTO images (id_author__images, image, rating, classification)
                 VALUES (?, ?, ?, ?)
             ''', (id_author__images, image_data, rating, classification))
             self.conn.commit()
