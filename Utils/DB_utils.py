@@ -148,14 +148,14 @@ class Table(DB):
             for col in pk_columns[1:]:
                 new_columns[col]['pk'] = 0
 
-        self._create_new_table(new_columns, foreign_keys, column_order)
+        self.__create_new_table(new_columns, foreign_keys, column_order)
         self._copy_data(old_columns.keys(), column_order)
         self._replace_old_table()
 
         self.conn.commit()
         print(f"Table '{self.table_name}' has been modified.")
 
-    def _create_new_table(self, new_columns: Dict, foreign_keys: List[Tuple], column_order: List[str]):
+    def __create_new_table(self, new_columns: Dict, foreign_keys: List[Tuple], column_order: List[str]):
         columns_str = ", ".join([f'"{col_name}" {new_columns[col_name]["type"]} {"PRIMARY KEY" if new_columns[col_name]["pk"] else ""}'
                                  for col_name in column_order])
         fk_constraints = ", ".join([f"FOREIGN KEY({fk_col}) REFERENCES {ref_table}({ref_col})"
@@ -163,6 +163,10 @@ class Table(DB):
         if fk_constraints:
             columns_str += ", " + fk_constraints
         create_table_sql = f"CREATE TABLE new_{self.table_name} ({columns_str})"
+        self.execute_query(create_table_sql)
+
+    def create_new_table(self, text: str):
+        create_table_sql = f"CREATE TABLE IF NOT EXISTS {self.table_name} ({text})"
         self.execute_query(create_table_sql)
 
     def _copy_data(self, old_columns: List[str], new_column_order: List[str]):
@@ -258,4 +262,16 @@ def print_all_tables_and_columns(db_path, conn=None):
         return(result)
     
 
+# if __name__ == "__main__":# Utilisation
+    # table = Table(os.path.join(parent_directory, "work.db"), "fanart")
+    # table.create_new_table('''
+    #                 id_fanart INTEGER PRIMARY KEY,
+    #                 fanart TEXT''')
+    # table = Table(os.path.join(parent_directory, "work.db"), "work__fanart")
+    # table.create_new_table('''
+    #                 id_work INTEGER,
+    #                 id_fanart INTEGER,
+    #                 PRIMARY KEY (id_work, id_fanart),
+    #                 FOREIGN KEY (id_work) REFERENCES work(id_work),
+    #                 FOREIGN KEY (id_fanart) REFERENCES fanart(id_fanart)''')
             

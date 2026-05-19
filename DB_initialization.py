@@ -274,12 +274,19 @@ class artist:
                     subject TEXT UNIQUE, 
                     PRIMARY KEY (id_subject)
                 )
-            ''', # Purely descriptive what univers it is
-            'univers': '''
-                CREATE TABLE IF NOT EXISTS univers (
-                    id_univers INTEGER,
-                    univers TEXT UNIQUE, 
-                    PRIMARY KEY (id_univers)
+            ''', # Purely descriptive what tag it is
+            'scene': '''
+                CREATE TABLE IF NOT EXISTS scene (
+                    id_scene INTEGER,
+                    scene TEXT UNIQUE, 
+                    PRIMARY KEY (id_scene)
+                )
+            ''', # Purely descriptive what tag it is
+            'tag': '''
+                CREATE TABLE IF NOT EXISTS tag (
+                    id_tag INTEGER,
+                    tag TEXT UNIQUE, 
+                    PRIMARY KEY (id_tag)
                 )
             ''', # methods used to create the image (lineart, watercolor, digital)
             'technique': ''' 
@@ -287,6 +294,13 @@ class artist:
                     id_technique INTEGER,
                     technique TEXT UNIQUE, 
                     PRIMARY KEY (id_technique)
+                )
+            ''',
+            'fanart': '''
+                CREATE TABLE IF NOT EXISTS fanart (
+                    id_fanart INTEGER,
+                    fanart TEXT UNIQUE, 
+                    PRIMARY KEY (id_fanart)
                 )
             ''',
             'PG': '''
@@ -393,6 +407,15 @@ class artist:
                     FOREIGN KEY (id_subject) REFERENCES subject(id_subject)
                 )
             ''',
+            'work__scene': '''
+                CREATE TABLE IF NOT EXISTS work__scene (
+                    id_work INTEGER,
+                    id_scene INTEGER,
+                    PRIMARY KEY (id_work, id_scene),
+                    FOREIGN KEY (id_work) REFERENCES work(id_work),
+                    FOREIGN KEY (id_scene) REFERENCES scene(id_scene)
+                )
+            ''',
             'work__technique': '''
                 CREATE TABLE IF NOT EXISTS work__technique (
                     id_work INTEGER,
@@ -402,13 +425,22 @@ class artist:
                     FOREIGN KEY (id_technique) REFERENCES technique(id_technique)
                 )
             ''',
-            'work__univers': '''
-                CREATE TABLE IF NOT EXISTS work__univers (
+            'work__fanart': '''
+                CREATE TABLE IF NOT EXISTS work__fanart (
                     id_work INTEGER,
-                    id_univers INTEGER,
-                    PRIMARY KEY (id_work, id_univers),
+                    id_fanart INTEGER,
+                    PRIMARY KEY (id_work, id_fanart),
                     FOREIGN KEY (id_work) REFERENCES work(id_work),
-                    FOREIGN KEY (id_univers) REFERENCES univers(id_univers)
+                    FOREIGN KEY (id_fanart) REFERENCES fanart(id_fanart)
+                )
+            ''',
+            'work__tag': '''
+                CREATE TABLE IF NOT EXISTS work__tag (
+                    id_work INTEGER,
+                    id_tag INTEGER,
+                    PRIMARY KEY (id_work, id_tag),
+                    FOREIGN KEY (id_work) REFERENCES work(id_work),
+                    FOREIGN KEY (id_tag) REFERENCES tag(id_tag)
                 )
             ''',
             'artist__site': '''
@@ -457,11 +489,12 @@ class artist:
         conditions["ambiance"]["ambiance"] = "(!)"
         conditions["aesthetic"]["aesthetic"] = "(!)"
         conditions["subject"]["subject"] = "(!)"
-        conditions["subject"]["subject"] = "(!)"
-        conditions["univers"]["univers"] = "(!)"
+        conditions["scene"]["scene"] = "(!)"
+        conditions["tag"]["tag"] = "(!)"
         conditions["PG"]["PG"] = "(!)"
         conditions["site"]["site"] = "(!)"
         conditions["to_draw"]["to_draw"] = "(!)"
+        conditions["fanart"]["fanart"] = "(!)"
         conditions["work"]["work"] = "(path)"
         conditions["work"]["website"] = "(url)"
         conditions["convention"]["website"] = "(url)"
@@ -476,39 +509,44 @@ class artist:
         self.helper.loop_insert (self.db_path, 'to_draw', dictio)
         
         # ambiance
-        L_ambiance = ['Mysterious', 'Calm', 'Dark', 'Strange', 'Fantasy', 'Creepy', 'Joyful', 'Chaotic', 'Cold', 'Futuristic', 'Badass']
+        L_ambiance = ['Joyful', 'Dreamlike', 'Soothing', 'Mysterious', 'Melancholy', 'Sadness', 'Dark', 'Horror/Creepy', 'Chaotic', 'Badass', 'Violent']
         dictio = {'ambiance' : L_ambiance}
         self.helper.loop_insert(self.db_path, 'ambiance', dictio)
 
         # aesthetic
-        L_aesthetic = ['Lineart', 'Bicolore', 'Monochrome', 'Cell Shading', 'Anime', 'Art Nouveau', 'Pop Art', 'Vaporwave', 'Retro 80s', 'Minimalist', 'Grunge', 'Art Deco', 'Pixel Art', 'Surrealism', 'Gothic']
+        L_aesthetic = ['Lineart', 'Bicolore', 'Monochrome', 'Cell Shading', 'Anime', 'Grunge']
         dictio = {'aesthetic' : L_aesthetic}
         self.helper.loop_insert(self.db_path, 'aesthetic', dictio)
 
         # subject
-        L_subject = ['Portrait', 'Character', 'Animals', 'Flora', 'Natural landscape', 'Urban landscape', 'Machines', 'Vehicles', 'Architecture', 'Cosmic', 'Daily life', 'Action scene', 'Ritual/Ceremony']
+        L_subject = ['Portrait', 'Female Character', 'Male Character', 'Character', 'Animals', 'Flora', 'Natural landscape', 'Urban landscape', 'Building', 'Cosmic']
         dictio = {'subject' : L_subject}
         self.helper.loop_insert(self.db_path, 'subject', dictio)
 
+        # scene
+        L_scene = ['Portrait', 'Daily life', 'Action scene', 'Ritual/Ceremony']
+        dictio = {'scene' : L_scene}
+        self.helper.loop_insert(self.db_path, 'scene', dictio)
+
         # technique
-        L_technique = ['Digital', 'Watercolor', 'Sketch', 'Ink', 'Compilation/Collage', '3D Sculpture', 'Engraving', 'Pastel', 'Pencil', 'Painting', 'Marker']
+        L_technique = ['Digital', 'Watercolor', 'Sketch', 'Ink' 'Engraving', 'Pastel', 'Pencil', 'Painting', 'Marker']
         dictio = {'technique' : L_technique}
         self.helper.loop_insert(self.db_path, 'technique', dictio)
 
-        # univers
-        L_univers = ['Cyberpunk', 'Steampunk', 'Fantasy', 'Science-fiction', 'Post-apocalyptic', 'Uchronia', 'Dystopia', 'Western']
-        dictio = {'univers' : L_univers}
-        self.helper.loop_insert(self.db_path, 'univers', dictio)
+        # tag
+        L_tag = ['Cyberpunk', 'Steampunk', 'Fantasy', 'Science-fiction', 'Post-apocalyptic', 'Dystopia', 'Western']
+        dictio = {'tag' : L_tag}
+        self.helper.loop_insert(self.db_path, 'tag', dictio)
         
         # work_type
         L_work_type = ['Artbook', 'BD', 'Illustration', 'Photography']
         dictio = {'work_type' : L_work_type}
         self.helper.loop_insert (self.db_path, 'work_type', dictio)
         
-        # PG
-        L_PG = ['SFW', 'NSFW', 'VNSFW']
-        dictio = {'PG' : L_PG}
-        self.helper.loop_insert (self.db_path, 'PG', dictio)
+        # fanart
+        L_fanart = ['No', 'Arcane', 'Jinx', 'Chainsaw Man', 'Makima']
+        dictio = {'fanart' : L_fanart}
+        self.helper.loop_insert (self.db_path, 'fanart', dictio)
         
         tables = {"Artiste": "artist", "Artiste - Convention": "artist__convention", "Artiste - Site": "artist__site", 
                   "Convention": "convention", "Nom Convention": "convention_name", "Oeuvre": "work", "PG": "PG", "Site": "site"}

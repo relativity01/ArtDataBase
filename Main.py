@@ -27,6 +27,7 @@ sys.path.insert(1, current_directory)
 ### TODO long term : query pour verif si pas de pb genre (enc cours pour vrai faux)
 ### TODO optimiser
 ### TODO remplace click molette par click right pour ouvrir l'image, et coder click molette pour ouvrir dans une nouvelle fenêtre le edit
+### TODO create a code that fill the id void  (no more 1->3->9 ...)
 
 from DB_utils import Table, DB, print_all_tables_and_columns
 from AutocompleteCombobox import StyledAutocompleteCombobox, ImageAutocompleteCombobox, idStyledAutocompleteCombobox
@@ -36,6 +37,7 @@ from Utils import is_path, resize_image, get_text_width
 class Main:
     def __init__(self, master, db_name):
         self.master = master
+        self.master_history = []
         self.db_name = db_name
         self.navigation_manager = NavigationManager()
         self.db_manager = DatabaseManager(self.db_name)
@@ -48,8 +50,8 @@ class Main:
 
         self.show_test_scaling()
         
-    def initialisation(self, new_window=True):
-        # print("initialisation", self.master)
+    def initialisation(self, new_window=False):
+        print("initialisation", self.master)
         self.navigation_manager = NavigationManager(new_window=new_window)
         self.db_manager = DatabaseManager(self.db_name)
         self.ui_manager = UIManager(self, self.navigation_manager, self.db_manager, scaling=self.scaling)
@@ -104,7 +106,7 @@ class Main:
 
     def show_choose_db(self):
         self.ui_manager.clear() 
-        self.initialisation()
+        self.initialisation(new_window=True) #first instance of windows manager is useless but no pb (it's the easier way to deal with a bug of mine)
         
         frame_home = ctk.CTkFrame(self.master, fg_color="transparent")
         frame_home.pack(fill="x", pady=(20, 20))
@@ -184,20 +186,30 @@ class Main:
                         "Display Subject": lambda: self.display_manager.show_display_helper('subject', mouse_over=False, click_callback=True),
                         "Edit Subject": lambda frame: self.create_edit_button_helper("subject", frame)
                     },
+                    "Scene": {
+                        "Add Scene": lambda: self.add_edit_manager.show_add_item("scene"),
+                        "Display Scene": lambda: self.display_manager.show_display_helper('scene', mouse_over=False, click_callback=True),
+                        "Edit Scene": lambda frame: self.create_edit_button_helper("scene", frame)
+                    },
                     "Technique": {
                         "Add Technique": lambda: self.add_edit_manager.show_add_item("technique"),
                         "Display Technique": lambda: self.display_manager.show_display_helper('technique', mouse_over=False, click_callback=True),
                         "Edit Technique": lambda frame: self.create_edit_button_helper("technique", frame)
                     },
-                    "Univers": {
-                        "Add Univers": lambda: self.add_edit_manager.show_add_item("univers"),
-                        "Display Univers": lambda: self.display_manager.show_display_helper('univers', mouse_over=False, click_callback=True),
-                        "Edit Univers": lambda frame: self.create_edit_button_helper("univers", frame)
+                    "Tag": {
+                        "Add Tag": lambda: self.add_edit_manager.show_add_item("tag"),
+                        "Display Tag": lambda: self.display_manager.show_display_helper('tag', mouse_over=False, click_callback=True),
+                        "Edit Tag": lambda frame: self.create_edit_button_helper("tag", frame)
                     },
-                "PG": {
+                    "Pg": {
                     "Add PG": lambda: self.add_edit_manager.show_add_item("PG"),
                     "Display PG": lambda: self.display_manager.show_display_helper('PG', mouse_over=False, click_callback=True),
                     "Edit PG": lambda frame: self.create_edit_button_helper("PG", frame) 
+                    },
+                    "Fanart": {
+                    "Add Fanart": lambda: self.add_edit_manager.show_add_item("fanart"),
+                    "Display Fanart": lambda: self.display_manager.show_display_helper('fanart', mouse_over=False, click_callback=True),
+                    "Edit Fanart": lambda frame: self.create_edit_button_helper("fanart", frame) 
                     },
                 },
             } ,  
@@ -233,6 +245,7 @@ class Main:
         button_groups = {
             "Work": lambda: self.display_manager.show_best_works(mouse_over=True, click_callback=True),
             "Work without Path": lambda: self.display_manager.show_work_without_path(mouse_over=False, click_callback=True),
+            "Work without Path but URL": lambda: self.display_manager.show_work_without_path_but_url(mouse_over=False, click_callback=True),
         }
         
         self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, second_page=second_page)
@@ -248,9 +261,10 @@ class Main:
             else:
                 return cmd  # If it's not a function or dict, return as is
         
-        if not show_choose_db:        
+        if not show_choose_db:     
+            print(new_window, self.master)    
             frame_home = ctk.CTkFrame(new_window, fg_color="transparent")    
-            if new_window==self.master : self.ui_manager.clear()     
+            if new_window==self.master : self.ui_manager.clear()    
 
             # Creating a frame for the "Choose DB" button
             frame_home = ctk.CTkFrame(new_window, fg_color="transparent")
@@ -302,7 +316,7 @@ class Main:
             back_button = ctk.CTkButton(
                 button_frame, 
                 text="Back", 
-                command=self.navigation_manager.go_back, 
+                command=lambda : self.navigation_manager.go_back(), 
                 font=self.font_title,
                 corner_radius=20,
                 border_spacing=20,
@@ -361,13 +375,14 @@ class Main:
 
 
     def change_master(self, new_master):
-        self.original_master = self.master
+        self.master_history += [self.master]
         self.master = new_master
         main = self.initialisation(new_window=True)
         return main
         
     def comeback_master(self):
-        self.master = self.original_master
+        self.master = self.master_history.pop()
+        print("new_window=False")
         self.initialisation(new_window=False)
         
     def scaling_and_appearance(self, frame):
@@ -401,6 +416,7 @@ class NavigationManager:
 
     def __init__(self, new_window=True):
         if new_window:
+            print("new window", "\n")
             # Create a new history list for new window
             self.history = []
             self.current_page = None
@@ -408,33 +424,45 @@ class NavigationManager:
             self.current_kwargs = None
             NavigationManager._instances.append(self)
         else:
+            print("remove window", "\n")
             # Remove the last instance
             if len(NavigationManager._instances) >= 1:
+                print("Remove the last instance")
                 NavigationManager._instances.pop()  # Remove last window
             
             # Get history from the previous window (if it exists)
             if NavigationManager._instances:
+                print("Get history from the previous window")
                 previous = NavigationManager._instances[-1]
                 self.history = previous.history.copy()
                 self.current_page = previous.current_page
                 self.current_args = previous.current_args
                 self.current_kwargs = previous.current_kwargs
             else:
+                print("Start Fresh")
                 # If no previous window exists, start fresh
                 self.history = []
                 self.current_page = None
                 self.current_args = None
                 self.current_kwargs = None
-            
-            NavigationManager._instances.append(self)
+        
+        print("__init__", "\n", NavigationManager._instances)
+        for instance in NavigationManager._instances:
+            print(instance.history,"\n", instance.current_page, instance.current_args,"\n")
 
     def navigate_to(self, page_function, *args, **kwargs):
+        print("pre_navigate_to", page_function, "\n", NavigationManager._instances)
+        for instance in NavigationManager._instances:
+            print(instance.history,"\n", instance.current_page, instance.current_args,"\n","\n")
         if self.current_page:
             self.history.append((self.current_page, self.current_args, self.current_kwargs))
         self.current_page = page_function
         self.current_args = args
         self.current_kwargs = kwargs
         page_function(*args, **kwargs)
+        print("navigate_to", "\n", NavigationManager._instances)
+        for instance in NavigationManager._instances:
+            print(instance.history,"\n", instance.current_page, instance.current_args,"\n","\n")
         # print(self.history)
 
     def go_back(self):
@@ -448,16 +476,23 @@ class NavigationManager:
 
         else:
             print("No previous page in history")
+        print("go_back", "\n", NavigationManager._instances)
+        for instance in NavigationManager._instances:
+            print(instance.history,"\n", instance.current_page, instance.current_args,"\n","\n")
 
     def refresh(self):
         if self.current_page:
             self.current_page(*self.current_args, **self.current_kwargs)
+        print("refresh", "\n", NavigationManager._instances)
+        for instance in NavigationManager._instances:
+            print(instance.history,"\n", instance.current_page, instance.current_args,"\n","\n")
 
     def clear_history(self):
         self.history.clear()
         self.current_page = None
         self.current_args = None
         self.current_kwargs = None
+        print("clear_history", "\n", NavigationManager._instances, "\n", self.history, "\n","\n")
 
 class ButtonManager:
     def __init__(self, main, db_manager, ui_manager):
@@ -515,6 +550,7 @@ class ButtonManager:
         main = self.main.change_master(new_window_toplevel)            
         
         def on_closing():
+            print("comeback_master")
             self.main.comeback_master()
             new_window_toplevel.destroy()
 
@@ -658,20 +694,13 @@ class AddEditManager:
         edit_button = ctk.CTkButton(
             row, 
             text="Edit", 
-            command=lambda: self.navigation_manager.navigate_to(
-                self.main.show_artist_table,
-                second_page=self.utils.table_name_to_name(foreign_table),
-                new_window=self.button_manager.show_in_new_window()[0]
-            ), 
+            command=lambda: self.main.show_artist_table(second_page=self.utils.table_name_to_name(foreign_table)), # no need navigate to, already used in def of show_artist_table 
             width=100, 
             font=self.default_font
         )
 
-        edit_button.bind('<Button-2>', lambda event: self.navigation_manager.navigate_to(
-            self.main.show_artist_table,
-            second_page=self.utils.table_name_to_name(foreign_table),
-            new_window=self.button_manager.show_in_new_window()[0]
-        ))
+        edit_button.bind('<Button-2>', lambda event: self.main.show_artist_table(second_page=self.utils.table_name_to_name(foreign_table),
+            new_window=self.button_manager.show_in_new_window()[0]))
         edit_button.pack(side="left", padx=5, pady=0)
         edit_button.pack(side="left", padx=5, pady=0)
 
@@ -784,20 +813,13 @@ class AddEditManager:
         edit_button = ctk.CTkButton(
             row, 
             text="Edit", 
-            command=lambda: self.navigation_manager.navigate_to(
-                self.main.show_artist_table,
-                second_page=self.utils.table_name_to_name(foreign_table_name),
-                new_window=self.button_manager.show_in_new_window()[0]
-            ), 
+            command=lambda: self.main.show_artist_table(second_page=self.utils.table_name_to_name(foreign_table_name)), # no need navigate to, already used in def of show_artist_table 
             width=100, 
             font=self.default_font
         )
 
-        edit_button.bind('<Button-2>', lambda event: self.navigation_manager.navigate_to(
-            self.main.show_artist_table,
-            second_page=self.utils.table_name_to_name(foreign_table_name),
-            new_window=self.button_manager.show_in_new_window()[0]
-        ))
+        edit_button.bind('<Button-2>', lambda event: self.main.show_artist_table(second_page=self.utils.table_name_to_name(foreign_table_name),
+            new_window=self.button_manager.show_in_new_window()[0]))
         edit_button.pack(side="left", padx=5, pady=0)
         edit_button.pack(side="left", padx=5, pady=0)
 
@@ -955,6 +977,7 @@ class AddEditManager:
                 data[bitable_name] = {}
                 for field in self.utils.field_positions[bitable_name].keys():
                     data[bitable_name][field] = []
+                for field in self.utils.field_positions[bitable_name].keys():
                     if self.utils.is_bitable_key(bitable_name, field):
                         for entry in self.add_item_entries[bitable_name][field]:
                             data[bitable_name][f"id_{table_name}"].append(id)
@@ -965,89 +988,140 @@ class AddEditManager:
         return data
 
     def validate_data(self, data, id):
-        def validate_one_value(table_name, field, value):
-            if value is None or value == "" or value == "None" or (value==1 and self.utils.is_foreign_key(table_name, field)):
-                dialog = self.ui_manager.show_popup_message(
-                    message=f"{self.utils.field_name_to_name(table_name, field)} is empty, \n do you want to continue?",
-                    title="No value",
-                    icon="question",
-                    option_1="Yes",
-                    option_2="No",
-                    fg_color="grey",
-                    button_width=150,  
-                    button_height=70, 
-                )   
+        skip_empty_confirmation = False
         
-                user_response = dialog.get()
-
-                if user_response == "Yes":
-                    pass
-                else:
-                    raise ValidationCancelled("User cancelled the operation")
+        def validate_one_value(table_name, field, value):
+            nonlocal skip_empty_confirmation
+            
+            if (value is None or value == "" or value == "None" or 
+                (value == 1 and self.utils.is_foreign_key(table_name, field))):
+                
+                if not skip_empty_confirmation:
+                    dialog = self.ui_manager.show_popup_message(
+                        message=f"{self.utils.field_name_to_name(table_name, field)} is empty, \n do you want to continue?",
+                        title="No value",
+                        icon="question",
+                        option_1="Yes",
+                        option_2="No",
+                        option_3="Yes All",
+                        fg_color="grey",
+                        button_width=150,
+                        button_height=70,
+                    )
+                    
+                    user_response = dialog.get()
+                    
+                    if user_response == "Yes":
+                        pass
+                    elif user_response == "Yes All":
+                        skip_empty_confirmation = True
+                        pass
+                    else:
+                        raise ValidationCancelled("User cancelled the operation")
             
             condition = self.field_conditions[table_name].get(field)
-            type=self.db_manager.field_types[table_name].get(field)
+            type = self.db_manager.field_types[table_name].get(field)
+            
             if value is None or value == "" or value == "None":
-                if value == "None": value=None
-                pass
-            else : 
-                if type == "INTEGER":
+                if value == "None":
+                    value = None
+                return value
+                
+            if type == "INTEGER":
+                try:
                     value = int(value)
-                if condition == '(!)':
-                    if not self.is_unique(table_name, field, value, id):
-                        raise ValueError(f"{field} must be unique")
-                elif isinstance(condition, str) and '(' in condition and ')' in condition:
+                except ValueError:
+                    raise ValueError(f"{field} must be a valid integer")
+                
+            if condition == '(!)':
+                if not self.is_unique(table_name, field, value, id):
+                    raise ValueError(f"{field} must be unique")
+            elif isinstance(condition, str) and '(' in condition and ')' in condition:
+                if condition == "(YYYY-MM-DD)":
+                    try:
+                        year, month, day = value.split("-")
+                        if int(year) > 2030:
+                            raise ValueError(f"{year} is above 2030")
+                        if int(month) > 12:
+                            raise ValueError(f"{month} is above 12")
+                        if int(day) > 31:
+                            raise ValueError(f"{day} is above 31")
+                    except:
+                        raise ValueError(f'{value} is not in format YYYY-MM-DD')
+                        
+                elif condition == "(YYYY-MM)":
+                    try:
+                        year, month = value.split("-")
+                        if int(year) > 2030:
+                            raise ValueError(f"{year} is above 2030")
+                        if int(month) > 12:
+                            raise ValueError(f"{month} is above 12")
+                    except:
+                        raise ValueError(f'{value} is not in format YYYY-MM')
+                        
+                elif condition == "(YYYY)":
+                    try:
+                        if int(value) > 2030:
+                            raise ValueError(f"{value} is above 2030")
+                    except:
+                        raise ValueError(f'{value} is not in format YYYY')
+                        
+                elif condition == "(HH-MM)":
+                    try:
+                        hours, minutes = value.split("-")
+                        if int(hours) > 24:
+                            raise ValueError(f"{hours} is above 24")
+                        if int(minutes) > 60:
+                            raise ValueError(f"{minutes} is above 60")
+                    except:
+                        raise ValueError(f'{value} is not in format HH-MM')
+                        
+                elif condition == "(HH-MM-SS)":
+                    try:
+                        hours, minutes, secondes = value.split("-")
+                        if int(hours) > 24:
+                            raise ValueError(f"{hours} is above 24")
+                        if int(minutes) > 60:
+                            raise ValueError(f"{minutes} is above 60")
+                        if int(secondes) > 60:
+                            raise ValueError(f"{secondes} is above 60")
+                    except:
+                        raise ValueError(f'{value} is not in format HH-MM-SS')
+                        
+                elif condition == "(url)":
+                    if value[:8] != "https://":
+                        raise ValueError(f"{value} is not an url")
+                        
+                else:  # Handle number range validation
                     try:
                         min_val, max_val = map(int, condition[1:-1].split('-'))
-                        if not (min_val <= int(value) <= max_val):
+                        if not isinstance(value, int):
+                            value = int(value)  # Convert to int if not already
+                        if not (min_val <= value <= max_val):
                             raise ValueError(f"{field} must be between {min_val} and {max_val}")
-                    except ValueError:
-                        # Si la conversion en int échoue, on ignore cette condition
-                        pass
-                    if condition == "(url)":
-                        if value[:8] != "https://" :
-                            raise ValueError(f"{value} is not an url")
-                    if condition == "(YYYY-MM-DD)":
-                        try :
-                            year, month, day = value.split("-")
-                            if int(year) > 2030 : raise ValueError(f"{year} is above 2030")
-                            if int(month) > 12 : raise ValueError(f"{month} is above 12")
-                            if int(day) > 31 : raise ValueError(f"{day} is above 31")
-                        except: raise ValueError (f'{value} is not in format YYYY-MM-DD')
-                    if condition == "(YYYY-MM)":
-                        try :
-                            year, month = value.split("-")
-                            if int(year) > 2030 : raise ValueError(f"{year} is above 2030")
-                            if int(month) > 12 : raise ValueError(f"{month} is above 12")
-                        except: raise ValueError (f'{value} is not in format YYYY-MM')
-                    if condition == "(YYYY)":
-                        try :
-                            year, month = value.split("-")
-                            if int(year) > 2030 : raise ValueError(f"{year} is above 2030")
-                        except: raise ValueError (f'{value} is not in format YYYY')
-                    if condition == "(HH-MM)":
-                        try :
-                            hours, minutes = value.split("-")
-                            if int(hours) > 24 : raise ValueError(f"{hours} is above 24")
-                            if int(minutes) > 60 : raise ValueError(f"{minutes} is above 60")
-                        except: raise ValueError (f'{value} is not in format HH-MM')
-                    if condition == "(HH-MM-SS)":
-                        try :
-                            hours, minutes, secondes = value.split("-")
-                            if int(hours) > 24 : raise ValueError(f"{hours} is above 24")
-                            if int(minutes) > 60 : raise ValueError(f"{minutes} is above 60")
-                            if int(secondes) > 60 : raise ValueError(f"{secondes} is above 60")
-                        except: raise ValueError (f'{value} is not in format HH-MM-SS')
+                    except ValueError as e:
+                        # Only pass if it's not a range condition
+                        if '-' not in condition:
+                            pass
+                        else:
+                            # Re-raise the error for range validation failures
+                            raise ValueError(f"{field} must be a valid number between {min_val} and {max_val}")
+                        
             return value
 
+        # Process all fields in all tables
         for table_name, table_data in data.items():
             for field, value in table_data.items():
                 if isinstance(value, list):
-                    L = []
-                    for one_value in value:
-                        L.append(validate_one_value(table_name, field, one_value))
-                    data[table_name][field] = L
-                else : data[table_name][field] = validate_one_value(table_name, field, value)
+                    data[table_name][field] = [
+                        validate_one_value(table_name, field, one_value)
+                        for one_value in value
+                    ]
+                else:
+                    data[table_name][field] = validate_one_value(table_name, field, value)
+        
+        return data 
+               
                 
     def is_unique(self, table_name, field, value, id):
         if id is None : 
@@ -1306,7 +1380,8 @@ class DisplayManager:
         
         self.scaling = scaling
 
-    def show_display_item(self, table_name, query, params, all_cbbx_table_name, all_entry_condition, is_work=False, **kwargs):
+    def show_display_item(self, table_name, query, all_cbbx_table_name, all_entry_condition, is_work=False, **kwargs):
+        if not is_work and table_name not in all_cbbx_table_name: all_cbbx_table_name = [table_name] + all_cbbx_table_name
         self.ui_manager.clear()
         self.ui_manager.classical_display()
         self.ui_manager.title(f"Display {self.utils.table_name_to_name(table_name)}")
@@ -1325,7 +1400,7 @@ class DisplayManager:
         self.plus_button = False
             
         def update():
-            return self.update_display(table_name, self.current_query, params, self.current_all_cbbx, self.current_all_entry, scroll_frame, cols_entry, is_work, all_cbbx_table_name, **kwargs)
+            return self.update_display(table_name, self.current_query, self.current_all_cbbx, self.current_all_entry, scroll_frame, cols_entry, is_work, all_cbbx_table_name, **kwargs)
         
         top_frame, first_row_frame, cols_entry, scroll_frame = self._create_display_layout(update, is_work)
         
@@ -1480,9 +1555,10 @@ class DisplayManager:
         # Adjust size immediately if needed
         for table_name_cbbx in all_cbbx_table_name:
             top_frame.update_idletasks()
-            if cbbx.winfo_exists() and cbbx.winfo_width() > 500:
-                new_cbbx = no_oversize_cbbx(table_name_cbbx, cbbx)
-                all_cbbx[table_name_cbbx] = new_cbbx
+            for index, cbbx in enumerate(all_cbbx[table_name_cbbx]):
+                if cbbx.winfo_exists() and cbbx.winfo_width() > 500:
+                    new_cbbx = no_oversize_cbbx(table_name_cbbx, cbbx)
+                    all_cbbx[table_name_cbbx].insert(index, new_cbbx)
 
         # Now create entries after all comboboxes are properly sized
         for text in all_entry_condition:
@@ -1493,7 +1569,7 @@ class DisplayManager:
             all_entry[text] = entry
             
         self.current_all_cbbx = all_cbbx
-        self.current_all_entry = all_entry
+        self.current_all_entry = all_entry       
 
         # print("before", self.init_query)
         query = self.init_query
@@ -1501,11 +1577,12 @@ class DisplayManager:
             # Only add the JOIN once per foreign table, regardless of how many comboboxes
             if self.utils.is_foreign_key(table_name, f"id_{foreign_table_name}"):
                 query = self.query_joiner.add_join_foreign_table_to_query(query, table_name, foreign_table_name)
-            else:
+            elif table_name!=foreign_table_name: 
                 query = self.query_joiner.add_join_bitable_to_query(query, table_name, self.utils.get_bitable_name(table_name, foreign_table_name))
             # Add interrogation marks for each instance of the combobox
             for i in range(len(self.current_all_cbbx[foreign_table_name])):
                 query = self.query_joiner.add_interrogation_to_query(query, foreign_table_name)
+        
         
         # print("after", query)
         self.current_query = query
@@ -1534,7 +1611,7 @@ class DisplayManager:
 
         return top_frame, first_row_frame, cols_entry, scroll_frame
 
-    def update_display(self, table_name, query, params, all_cbbx, all_entry, scroll_frame, cols_entry, is_work, all_cbbx_table_name, **kwargs):
+    def update_display(self, table_name, query, all_cbbx, all_entry, scroll_frame, cols_entry, is_work, all_cbbx_table_name, **kwargs):
         self.ui_manager.clear_frame(scroll_frame)
         self.tk_manager.destroy_all_tooltips()
 
@@ -1544,24 +1621,23 @@ class DisplayManager:
         if "id_PG" in cbbx_id.keys():  # by default put id_PG as SFW (so that it is not cringe) all_cbbx_table_name
             if cbbx_id["id_PG"] == [None]: cbbx_id["id_PG"] = [2]
         if cbbx_id == {}: 
-            params=[]
-            if "PG" in all_cbbx_table_name: 
+            if "PG" in all_cbbx_table_name and "PG" != table_name: 
                 cbbx_id["id_PG"] = [2]
-                params.append("id_PG")
                 query = self.query_joiner.add_join_foreign_table_to_query(query, table_name, "PG")
                 query = self.query_joiner.add_interrogation_to_query(query, "PG")
                 
         true_params = []
-        for param in params:
-            L_sublist_value = cbbx_id[param]
-            value = L_sublist_value[0]
-            true_params += 3*[value] + (len(L_sublist_value)-1)*[value]
+        for foreign_key, _id in cbbx_id.items():
+            values = cbbx_id[foreign_key]
+            value = values[0]
+            true_params += 3*[value] + (len(values)-1)*[value]
         tuple_params = tuple(true_params)
         # print(true_params)
         # print(len(true_params))
 
         for label, entry in all_entry.items():
-            query = query.replace("ORDER", f"AND {table_name}.{label.lower()}{entry.get()} ORDER")
+            if "GROUP BY" in query: query = query.replace("GROUP BY", f"AND {table_name}.{label.lower()}{entry.get()} GROUP BY")
+            elif "ORDER BY" in query: query = query.replace("ORDER BY", f"AND {table_name}.{label.lower()}{entry.get()} ORDER BY")
         # print(query, tuple_params)
         # print(len(true_params))
         
@@ -1736,11 +1812,11 @@ class DisplayManager:
             AND work.id_work != 1
             GROUP BY work.id_work
             """
-        query, params, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key, bitables)
+        query, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key, bitables)
         query += "ORDER BY work.id_work DESC"
         all_entry_condition = {}
         
-        self.show_display_item(table_name, query, params, all_cbbx_table_name, all_entry_condition, is_work=True, **kwargs)
+        self.show_display_item(table_name, query, all_cbbx_table_name, all_entry_condition, is_work=True, **kwargs)
         
     def show_best_works(self, **kwargs):
         table_name = "work"
@@ -1755,11 +1831,11 @@ class DisplayManager:
             AND work.id_work != 1
             GROUP BY work.id_work
             """
-        query, params, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key, bitables)
+        query, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key, bitables)
         query += "ORDER BY work.rating DESC"
-        all_entry_condition = {"Rating >": 0, "Rating <": 7}
+        all_entry_condition = {"Rating >=": 1, "Rating <=": 6}
         
-        self.show_display_item(table_name, query, params, all_cbbx_table_name, all_entry_condition, is_work=True, **kwargs)
+        self.show_display_item(table_name, query, all_cbbx_table_name, all_entry_condition, is_work=True, **kwargs)
 
     def show_work_without_path(self, **kwargs):
         table_name = "work"
@@ -1768,6 +1844,19 @@ class DisplayManager:
             FROM work
             JOIN artist ON work.id_artist = artist.id_artist
             WHERE work.work IS NULL
+            GROUP BY work.id_work
+            ORDER BY work.id_work
+            """ 
+        self.show_display_item(table_name, query, [], [], {}, **kwargs)
+
+    def show_work_without_path_but_url(self, **kwargs):
+        table_name = "work"
+        query = """
+            SELECT work.id_work, artist.artist
+            FROM work
+            JOIN artist ON work.id_artist = artist.id_artist
+            WHERE work.work IS NULL
+            and work.website IS NOT NULL
             GROUP BY work.id_work
             ORDER BY work.id_work
             """ 
@@ -1795,43 +1884,37 @@ class DisplayManager:
             ) i ON artist.id_artist = i.id_artist
             ORDER BY artist.artist
         """
-        params = ()
         all_cbbx_table_name = []
         all_entry_condition = {}
-        self.show_display_item(table_name, query, params, all_cbbx_table_name, all_entry_condition, is_work=False, **kwargs)
+        self.show_display_item(table_name, query, all_cbbx_table_name, all_entry_condition, is_work=False, **kwargs)
 
     def show_display_convention(self, **kwargs):
         table_name = "convention"
         query = self.button_manager.dropdown_convention_query()
-        params = ()
         all_cbbx_table_name = []
         all_entry_condition = {}
-        self.show_display_item(table_name, query, params, all_cbbx_table_name, all_entry_condition, is_work=False, **kwargs)
+        self.show_display_item(table_name, query, all_cbbx_table_name, all_entry_condition, is_work=False, **kwargs)
 
     def show_display_helper(self, table_name, **kwargs):
         query = f" SELECT {table_name}.id_{table_name}, {table_name}.{table_name} FROM {table_name}"
-        params = ()
         all_cbbx_table_name = []
         all_entry_condition = {}
-        self.show_display_item(table_name, query, params, all_cbbx_table_name, all_entry_condition, is_work=False, **kwargs)
+        self.show_display_item(table_name, query, all_cbbx_table_name, all_entry_condition, is_work=False, **kwargs)
 
     def show_display_helper_helper(self, table_name, query, all_foreign_key, bitables):
-        params = []
         all_cbbx_table_name = []
 
         for foreign_key in all_foreign_key:
             foreign_table_name = foreign_key.replace("id_", "")
-            params += [foreign_key]
             all_cbbx_table_name.append(foreign_table_name)
         
         for bitable_name in bitables:
             foreign_table_name = self.utils.get_foreign_table_name(bitable_name, table_name)
-            foreign_key = f"id_{foreign_table_name}"          
-            params += [foreign_key]
+            foreign_key = f"id_{foreign_table_name}"   
             all_cbbx_table_name.append(foreign_table_name)
             
-        return (query, tuple(params), all_cbbx_table_name)
-            
+        return (query, all_cbbx_table_name)
+      
         
 class ToolkitManager:
     def __init__(self, main, navigation_manager, ui_manager, button_manager, db_manager, add_edit_manager):
@@ -1893,7 +1976,7 @@ class ToolkitManager:
         def custom_show_in_new_window ():
             main = self.button_manager.show_in_new_window()[1]
             # print("custom_show_in_new_window", self.ui_manager.master)
-            self.navigation_manager.navigate_to(main.add_edit_manager.show_edit_item, table_name, item_to_mouse_over)
+            main.navigation_manager.navigate_to(main.add_edit_manager.show_edit_item, table_name, item_to_mouse_over)
             
         label_to_bind.bind("<Button-1>", lambda event: self.navigation_manager.navigate_to(self.add_edit_manager.show_edit_item, table_name, item_to_mouse_over))
         label_to_bind.bind('<Button-2>', lambda event: custom_show_in_new_window())
@@ -2047,8 +2130,8 @@ class UIManager:
     def title(self, text):
         ctk.CTkLabel(self.frame_title, text=text, font=self.font_title).pack(pady=10)
         ctk.CTkButton(self.frame_home, text="DB", command=lambda : self.main.show_choose_db(), font=self.font_button, corner_radius=20, width = self.frame_home_width/3-2).pack(side="left", fill="both", expand=True, padx=(0,2), pady=5)
-        ctk.CTkButton(self.frame_home, text="Back", command=lambda : self.navigation_manager.go_back(), font=self.font_button, corner_radius=20, width = self.frame_home_width/3-4).pack(side="left", fill="both", expand=True, padx=(2,2), pady=5)
-        ctk.CTkButton(self.frame_home, text="🔄", command=lambda : self.navigation_manager.refresh(), font=self.font_button, corner_radius=20, width = self.frame_home_width/3-2).pack(side="left", fill="both", expand=True, padx=(2,0), pady=5)
+        ctk.CTkButton(self.frame_home, text="Back", command=lambda : self.main.navigation_manager.go_back(), font=self.font_button, corner_radius=20, width = self.frame_home_width/3-4).pack(side="left", fill="both", expand=True, padx=(2,2), pady=5)
+        ctk.CTkButton(self.frame_home, text="🔄", command=lambda : self.main.navigation_manager.refresh(), font=self.font_button, corner_radius=20, width = self.frame_home_width/3-2).pack(side="left", fill="both", expand=True, padx=(2,0), pady=5)
 
     def show_popup_message(self, delay=None, return_to=None, **kwargs):
         dialog = CustomPopupMessagebox(self.default_font, delay=delay, **kwargs)
