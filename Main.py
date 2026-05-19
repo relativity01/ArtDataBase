@@ -100,7 +100,7 @@ class ImageManagerApp:
             ("Display Images", self.show_display_images_mouse_over_and_click),
             ("Display Images simple", self.show_display_images),
             ("Add Author", lambda: self.show_add_item("authors")),
-            ("Display Authors", self.show_display_item_text)
+            ("Display Authors", self.show_display_authors)
         ]
 
         for text, command in buttons:
@@ -271,6 +271,8 @@ class ImageManagerApp:
         except Exception as e:
             print(f"Error adding image: {e}")    
 
+
+
     def show_display_images_mouse_over(self):
         self.show_display_images(mouse_over=True, m_click_callback=None)
         
@@ -278,26 +280,72 @@ class ImageManagerApp:
         self.show_display_images(mouse_over=True, m_click_callback=self.show_edit_item)
 
     def show_display_images(self, mouse_over=False, m_click_callback=None):
-        self.prepare_show(f"Display Image")
-        def update() : return self.update_display_images(scroll_frame, cols_entry, author_combobox, mouse_over=mouse_over, m_click_callback=m_click_callback)
+        table_name="images"
+        query = """
+            SELECT i.id_image, i.id_author__images, i.image, a.author 
+            FROM images i
+            JOIN authors a ON i.id_author__images = a.id_author
+            WHERE ? IS NULL OR ? = 'ALL' OR a.id_author = ?
+        """
+        params = ("id_author", "id_author", "id_author")
+        all_combobox_table_name = ["authors"]
+        return (self.show_display_item_images(table_name, query, params, all_combobox_table_name, mouse_over=mouse_over, m_click_callback=m_click_callback))
+
+    def show_display_authors(self):
+        table_name="authors"
+        query = """ 
+            SELECT a.id_author, a.author, i.image
+            FROM authors a
+            LEFT JOIN (
+                SELECT id_author__images, image, id_image
+                FROM images i1
+                WHERE rating = (
+                    SELECT MAX(rating)
+                    FROM images i2
+                    WHERE i2.id_author__images = i1.id_author__images
+                )
+                AND id_image = (
+                    SELECT MIN(id_image)
+                    FROM images i3
+                    WHERE i3.id_author__images = i1.id_author__images
+                    AND i3.rating = i1.rating
+                )
+            ) i ON a.id_author = i.id_author__images
+            ORDER BY a.author
+        """
+        params = ()
+        all_combobox_table_name = []
+        return (self.show_display_item_text(table_name, query, params, all_combobox_table_name, mouse_over=True, m_click_callback=None))
+
+    def show_display_item_images(self, table_name, query, params, all_combobox_table_name, mouse_over=False, m_click_callback=None):
+        self.prepare_show(f"Display {table_name_to_name(table_name)}")
+        def update() : return self.update_display_images(query, params, all_cbbx, scroll_frame, cols_entry, mouse_over=mouse_over, m_click_callback=m_click_callback)
         top_frame, cols_entry, scroll_frame = self.show_display_item(update)
 
-        ctk.CTkLabel(top_frame, text="Author:", font=self.default_font).pack(side="left", padx=5)
-        author_combobox = self.m_item_combobox(top_frame, "authors", all_item=True)
+        all_cbbx = {}
+        for table_name_cbbx in all_combobox_table_name:
+            ctk.CTkLabel(top_frame, text=f"{table_name_to_name(table_name_cbbx)}:", font=self.default_font).pack(side="left", padx=5)
+            all_cbbx[table_name_cbbx] = self.m_item_combobox(top_frame, table_name_cbbx, all_item=True)
 
         # Initial display
         update()
         # Bind the destroy_all_tooltips method to clicks on the main window
         self.master.bind("<Button-1>", lambda event: self.destroy_all_tooltips()) 
 
-    def show_display_item_text(self, mouse_over=True, m_click_callback=None):
-        self.prepare_show("Display Authors")
-        def update() : return self.update_display_text(scroll_frame, cols_entry, None, mouse_over=mouse_over, m_click_callback=m_click_callback)
+    def show_display_item_text(self, table_name, query, params, all_combobox_table_name, mouse_over=True, m_click_callback=None):
+        self.prepare_show(f"Display {table_name_to_name(table_name)}")
+        def update() : return self.update_display_text(query, params, all_cbbx, scroll_frame, cols_entry, mouse_over=mouse_over, m_click_callback=m_click_callback)
         top_frame, cols_entry, scroll_frame = self.show_display_item(update)
+
+        all_cbbx = {}
+        for table_name_cbbx in all_combobox_table_name:
+            ctk.CTkLabel(top_frame, text=f"{table_name_to_name(table_name_cbbx)}:", font=self.default_font).pack(side="left", padx=5)
+            all_cbbx[table_name_cbbx] = self.m_item_combobox(top_frame, table_name_cbbx, all_item=True)
+
         # Initial display
         update()
         # Bind the destroy_all_tooltips method to clicks on the main window
-        self.master.bind("<Button-1>", lambda event: self.destroy_all_tooltips())
+        self.master.bind("<Button-1>", lambda event: self.destroy_all_tooltips()) 
 
     def show_display_item(self, update):
         top_frame = ctk.CTkFrame(self.frame_main_content)
@@ -316,31 +364,26 @@ class ImageManagerApp:
 
         return top_frame, cols_entry, scroll_frame
 
-    def update_display_images(self, scroll_frame, cols_entry, author_combobox, mouse_over=False, m_click_callback=None):
+    def update_display_images(self, query, params, all_cbbx, scroll_frame, cols_entry, mouse_over=False, m_click_callback=None):
         self.clear_frame(scroll_frame)
         self.destroy_all_tooltips()
 
         nb_cols = int(cols_entry.get())
 
-        # Get the selected author ID or name without overwriting the combobox widget
-        selected_author = author_combobox.get_id()
+        cbbx_id={}
+        for table_name, cbbx in all_cbbx.items():
+            cbbx_id["id_"+table_name[:-1]]=cbbx.get_id()
+        
+        true_params=[]
+        for param in params:
+            true_params.append(cbbx_id[param])
+        tuple(true_params)
 
-        # Fetch images based on selected author ID
-        if selected_author:
-            images = self.cursor.execute("""
-                SELECT i.id_image, i.id_author__images, i.image, a.author 
-                FROM images i
-                JOIN authors a ON i.id_author__images = a.id_author
-                WHERE a.id_author = ?
-            """, (selected_author,)).fetchall()
-        else:
-            images = self.cursor.execute("""
-                SELECT i.id_image, i.id_author__images, i.image, a.author 
-                FROM images i
-                JOIN authors a ON i.id_author__images = a.id_author
-            """).fetchall()
+        # Fetch images based on selected author ID (if any)
+        items = self.cursor.execute(query, true_params).fetchall()
 
-        main_grid, extra_images, max_width = self.update_helper(images, nb_cols, scroll_frame)
+        main_grid, extra_images, max_width = self.update_helper(items, nb_cols, scroll_frame)
+
 
         def display_row(row_images, fixed_height=None):
             if fixed_height is None:
@@ -372,33 +415,25 @@ class ImageManagerApp:
         if extra_images:
             display_row(extra_images, fixed_height=row_height)    
 
-    def update_display_text(self, scroll_frame, cols_entry, author_combobox, mouse_over=False, m_click_callback=None):
+    def update_display_text(self, query, params, all_cbbx, scroll_frame, cols_entry, mouse_over=False, m_click_callback=None):
         self.clear_frame(scroll_frame)
         self.destroy_all_tooltips()
 
         nb_cols = int(cols_entry.get()) #obtenir l'image la mieux notée (id la plus faible pour note equivalente)
-        authors = self.cursor.execute(""" 
-        SELECT a.id_author, a.author, i.image
-        FROM authors a
-        LEFT JOIN (
-            SELECT id_author__images, image, id_image
-            FROM images i1
-            WHERE rating = (
-                SELECT MAX(rating)
-                FROM images i2
-                WHERE i2.id_author__images = i1.id_author__images
-            )
-            AND id_image = (
-                SELECT MIN(id_image)
-                FROM images i3
-                WHERE i3.id_author__images = i1.id_author__images
-                AND i3.rating = i1.rating
-            )
-        ) i ON a.id_author = i.id_author__images
-        ORDER BY a.author
-        """).fetchall()
 
-        main_grid, extra_authors, max_width = self.update_helper(authors, nb_cols, scroll_frame)
+        cbbx_id={}
+        for table_name, cbbx in all_cbbx.items():
+            cbbx_id["id_"+table_name[:-1]]=cbbx.get_id()
+        
+        true_params=[]
+        for param in params:
+            true_params.append(cbbx_id[param])
+        tuple(true_params)
+
+        # Fetch images based on selected author ID (if any)
+        items = self.cursor.execute(query, true_params).fetchall()
+
+        main_grid, extra_items, max_width = self.update_helper(items, nb_cols, scroll_frame)
 
         for index_col in range (nb_cols) : 
             globals()[f"frame_{index_col}"]=ctk.CTkFrame(scroll_frame, width=(max_width - nb_cols * 10)/nb_cols)
@@ -417,23 +452,17 @@ class ImageManagerApp:
         for row in main_grid:
             display_row(row)
 
-        if extra_authors:
-            display_row(extra_authors)
+        if extra_items:
+            display_row(extra_items)
 
     def update_helper(self, result_from_query, nb_cols, scroll_frame):        
         nb_rows, remainder = divmod(len(result_from_query), nb_cols)
         main_grid = [result_from_query[i:i+nb_cols] for i in range(0, nb_cols*nb_rows, nb_cols)]
-        extra_authors = result_from_query[nb_cols*nb_rows:]
+        extra_items = result_from_query[nb_cols*nb_rows:]
 
         self.frame_main_content.update_idletasks()
         max_width = scroll_frame.winfo_width()
-        return (main_grid, extra_authors, max_width)
-
-    def m_mouse_over(self, item_to_mouse_over, id_item_to_show, label, table_name, m_click_callback, m_show, m_hide):
-        label.bind("<Enter>", lambda event, a=item_to_mouse_over: m_show(event, a))
-        label.bind("<Leave>", m_hide)
-        if m_click_callback:
-            label.bind("<Button-1>", lambda event, id_author=id_item_to_show: m_click_callback(table_name, id_author))
+        return (main_grid, extra_items, max_width)
 
 
 
@@ -514,7 +543,9 @@ class ImageManagerApp:
                         entry = ctk.CTkEntry(row, font=self.default_font)  # Champ vide pour ajout
                     entry.pack(side="left", expand=True, fill="x", padx=5)
 
+                    print(field, 'field for entry')
                     self.add_item_entries[field] = entry
+                    print('id', entry.get_id())
                     
                 else :
                     self.image_preview = ctk.CTkLabel(self.frame_main_content, text="No image selected", width=200, height=200, font=self.font_button)
@@ -535,8 +566,8 @@ class ImageManagerApp:
     def m_item_combobox(self, frame, table, all_item=False):
         item_data = self.cursor.execute(f"SELECT id_{table[:-1]}, {table[:-1]} FROM {table} ORDER BY {table[:-1]}").fetchall()
         if all_item :
-            item_main_value = [""] + [row[1] for row in item_data]
-            item_id = [0] + [row[0] for row in item_data]
+            item_main_value = ["All"] + [row[1] for row in item_data]
+            item_id = ["ALL"] + [row[0] for row in item_data]
         else : 
             item_main_value = [row[1] for row in item_data]
             item_id = [row[0] for row in item_data]  # 0 represents no selection
@@ -613,6 +644,12 @@ class ImageManagerApp:
 
     def hide_author(self, event):
         self.destroy_all_tooltips()
+
+    def m_mouse_over(self, item_to_mouse_over, id_item_to_show, label, table_name, m_click_callback, m_show, m_hide):
+        label.bind("<Enter>", lambda event, a=item_to_mouse_over: m_show(event, a))
+        label.bind("<Leave>", m_hide)
+        if m_click_callback:
+            label.bind("<Button-1>", lambda event, id_author=id_item_to_show: m_click_callback(table_name, id_author))
 
 
     def change_scaling_event(self, new_scaling: str):
