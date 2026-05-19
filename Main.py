@@ -30,8 +30,9 @@ from Utils import is_path, table_name_to_name, resize_image
 class Main:
     def __init__(self, master, db_name):
         self.master = master
+        self.navigation_manager = NavigationManager()
         self.db_manager = DatabaseManager(db_name)
-        self.ui_manager = UIManager(self.master, self.db_manager, self.show_choose_db)
+        self.ui_manager = UIManager(self.master, self.navigation_manager, self.db_manager, self.show_choose_db)
         self.button_manager = ButtonManager(self.master, self.db_manager, self.ui_manager)
         self.utils = Utils(self.db_manager, self.button_manager)
 
@@ -43,9 +44,9 @@ class Main:
         self.show_test_scaling()
         
     def initialisation(self):
-        self.add_edit_manager = AddEditManager(self.master, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.show_choose_db, self.show_artist_table)
-        self.tk_manager = ToolkitManager(self.master, self.ui_manager, self.add_edit_manager)
-        self.display_manager = DisplayManager(self.master, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.tk_manager, self.scaling)
+        self.add_edit_manager = AddEditManager(self.master, self.navigation_manager, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.show_choose_db, self.show_artist_table)
+        self.tk_manager = ToolkitManager(self.master, self.navigation_manager, self.ui_manager, self.add_edit_manager)
+        self.display_manager = DisplayManager(self.master, self.navigation_manager, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.tk_manager, self.scaling)
 
     def create_edit_work_button(self, frame):
         query = '''
@@ -93,6 +94,7 @@ class Main:
             "Artist": lambda: self.show_artist(),
         }
         
+        self.navigation_manager.navigate_to(self.show_menu_helper, button_groups)
         self.show_menu_helper(button_groups, show_choose_db=False)     
 
 
@@ -154,7 +156,7 @@ class Main:
             },
         }
         
-        self.show_menu_helper(button_groups, second_page=second_page)        
+        self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, second_page=second_page)     
         
     def show_artist_query(self, second_page=None):
         button_groups = {
@@ -162,19 +164,45 @@ class Main:
             "Work without Path": lambda: self.display_manager.show_work_without_path(mouse_over=False, click_callback=True),
         }
         
-        self.show_menu_helper(button_groups, second_page=second_page)
+        self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, second_page=second_page)
 
-
-    def show_menu_helper(self, button_groups, second_page=None, show_choose_db=True):        
+    def show_menu_helper(self, button_groups, second_page=None, show_choose_db=True):
         self.ui_manager.clear()
 
         query_frame = ctk.CTkFrame(self.master, fg_color="transparent")
         query_frame.pack(fill=ctk.BOTH, expand=True)
         
-        if show_choose_db : 
+        if show_choose_db:
             frame_home = ctk.CTkFrame(query_frame, fg_color="transparent")
-            frame_home.pack(fill="x")
-            ctk.CTkButton(frame_home, command=lambda: self.show_choose_db(), text="Choose DB", font=self.font_title, corner_radius=20, border_spacing=20).pack(pady=(20, 80))
+            frame_home.pack(fill="x", pady=(20, 20))
+            
+            # Create a frame for the buttons
+            button_frame = ctk.CTkFrame(frame_home, fg_color="transparent")
+            button_frame.pack()
+            
+            # Create and grid the "Choose DB" button
+            choose_db_button = ctk.CTkButton(
+                button_frame,
+                command=lambda: self.navigation_manager.navigate_to(self.show_choose_db),
+                text="Choose DB",
+                font=self.font_title,
+                corner_radius=20,
+                border_spacing=20,
+                width=400
+            )
+            choose_db_button.grid(row=0, column=0, padx=10)
+            
+            # Create and grid the "Back" button
+            back_button = ctk.CTkButton(
+                button_frame,
+                text="Back",
+                command=self.navigation_manager.go_back,
+                font=self.font_title,
+                corner_radius=20,
+                border_spacing=20,
+                width=400
+            )
+            back_button.grid(row=0, column=1, padx=10)
         
         buttons_frame = ctk.CTkFrame(query_frame, fg_color="transparent")
         buttons_frame.pack(expand=True, fill="both", padx=20)
@@ -184,6 +212,14 @@ class Main:
                 if second_page in key:
                     button_groups = button_groups[key]
         
+        def wrap_command(cmd):
+            if callable(cmd):
+                return lambda: self.navigation_manager.navigate_to(cmd)
+            elif isinstance(cmd, dict):
+                return lambda: self.navigation_manager.navigate_to(self.show_menu_helper, cmd)
+            else:
+                return cmd  # If it's not a function or dict, return as is
+
         for i, (group_name, buttons) in enumerate(button_groups.items()):
             col = i % 2
             row = i // 2
@@ -195,22 +231,21 @@ class Main:
                 button = ctk.CTkButton(
                     group_frame, 
                     text=group_name, 
-                    command=lambda b=buttons: self.show_menu_helper(b),  # Utilisez un paramètre par défaut ici
+                    command=wrap_command(buttons),
                     font=self.font_button, 
                     corner_radius=20, 
                     border_spacing=20, 
                     width=500
                 )
                 button.pack(pady=5, fill="both", expand=True)
-            
             else:
                 if "Edit" in group_name:
-                    buttons(group_frame) 
-                else : 
+                    buttons(group_frame)  # Assuming this is a function that creates buttons
+                else:
                     button = ctk.CTkButton(
                         group_frame, 
                         text=group_name, 
-                        command=buttons, 
+                        command=wrap_command(buttons),
                         font=self.font_button, 
                         corner_radius=20, 
                         border_spacing=20, 
@@ -221,8 +256,9 @@ class Main:
         buttons_frame.grid_columnconfigure(0, weight=1)
         buttons_frame.grid_columnconfigure(1, weight=1)
         
-        for i in range(len(button_groups) // 2 + len(button_groups)%2):
+        for i in range(len(button_groups) // 2 + len(button_groups) % 2):
             buttons_frame.grid_rowconfigure(i, weight=1)
+
 
     def scaling_and_appearance(self, frame):
         frame = ctk.CTkFrame(frame, fg_color="transparent")
@@ -249,21 +285,34 @@ class Main:
         self.master.mainloop()
         
 
-class HomeManager:
-    def __init__(self, master, utils, db_manager, ui_manager, button_manager, tk_manager, scaling):
-        self.master = master
-        self.utils = utils
-        self.db_manager = db_manager
-        self.ui_manager = ui_manager
-        self.tk_manager = tk_manager
-        self.button_manager = button_manager
-        self.font_title = self.ui_manager.font_title
-        self.font_button = self.ui_manager.font_button
-        self.fg_color = self.ui_manager.fg_color
-        self.default_font = self.ui_manager.default_font
-        
-        self.scaling = scaling
-   
+class NavigationManager:
+    def __init__(self):
+        self.history = []
+        self.current_page = None
+
+    def navigate_to(self, page_function, *args, **kwargs):
+        if self.current_page:
+            self.history.append((self.current_page, self.current_args, self.current_kwargs))
+        self.current_page = page_function
+        self.current_args = args
+        self.current_kwargs = kwargs
+        page_function(*args, **kwargs)
+
+    def go_back(self):
+        if self.history:
+            previous_page, args, kwargs = self.history.pop()
+            self.current_page = previous_page
+            self.current_args = args
+            self.current_kwargs = kwargs
+            previous_page(*args, **kwargs)
+        else:
+            print("No previous page in history")
+
+    def clear_history(self):
+        self.history.clear()
+        self.current_page = None
+        self.current_args = None
+        self.current_kwargs = None
 
 
 class ButtonManager:
@@ -313,8 +362,11 @@ class ButtonManager:
 
 
 class AddEditManager:
-    def __init__(self, master, utils, db_manager, ui_manager, button_manager, show_choose_db, show_artist_table):
+    def __init__(self, master, navigation_manager, utils, db_manager, ui_manager, button_manager, show_choose_db, show_artist_table):
+        self.base_path = current_directory
+
         self.master = master
+        self.navigation_manager = navigation_manager
         self.utils = utils
         self.db_manager = db_manager
         self.ui_manager = ui_manager
@@ -677,29 +729,31 @@ class AddEditManager:
         filetypes_string = " ".join(f"*{ext}" for ext in self.ui_manager.valid_extensions)
         file_path = filedialog.askopenfilename(filetypes=[("Work files", filetypes_string)])
         if file_path:
-            self.selected_work_path = file_path
-            self.update_work_preview(file_path)
-            self.add_item_entries[field] = file_path
+            relative_path = os.path.relpath(file_path, self.base_path)
+            self.selected_work_path = relative_path
+            self.update_work_preview(relative_path)
+            self.add_item_entries[field] = relative_path
 
-
-    def update_work_preview(self, file_path):
-        if file_path.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp')):
+    def update_work_preview(self, relative_path):
+        file_path = os.path.join(self.base_path, relative_path)
+        
+        if relative_path.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp')):
             # Handle work files
             work = Image.open(file_path)
             ctk_work = resize_image(work, 400, dimension="height")
             self.work_preview.configure(image=ctk_work, text="")
             self.work_preview.work = ctk_work
         
-        elif file_path.lower().endswith(('.mp4', '.avi', '.mov', '.mkv')):
+        elif relative_path.lower().endswith(('.mp4', '.avi', '.mov', '.mkv')):
             # Handle video files
             cap = cv2.VideoCapture(file_path)
             if not cap.isOpened():
-                print(f"Error opening video file: {file_path}")
+                print(f"Error opening video file: {relative_path}")
                 return
 
             ret, frame = cap.read()
             if not ret:
-                print(f"Error reading video frame: {file_path}")
+                print(f"Error reading video frame: {relative_path}")
                 cap.release()
                 return
 
@@ -728,9 +782,8 @@ class AddEditManager:
             update_frame()
         
         else:
-            print(f"Unsupported file format: {file_path}")
+            print(f"Unsupported file format: {relative_path}")
             self.work_preview.configure(image=None, text="Unsupported file format")
-
     # Helper methods
     def get_related_items(self, table_name, other_table_name, id):
         bitable_name = f"{table_name}__{other_table_name}"
@@ -808,8 +861,9 @@ class AddEditManager:
 
 
 class DisplayManager:
-    def __init__(self, master, utils, db_manager, ui_manager, button_manager, tk_manager, scaling):
+    def __init__(self, master, navigation_manager, utils, db_manager, ui_manager, button_manager, tk_manager, scaling):
         self.master = master
+        self.navigation_manager = navigation_manager
         self.utils = utils
         self.db_manager = db_manager
         self.ui_manager = ui_manager
@@ -978,7 +1032,7 @@ class DisplayManager:
             if fixed_height is None:
                 fixed_height = 1000
                 total_width = sum(
-                    get_media_dimensions(img[2])[0] * (fixed_height / get_media_dimensions(img[2])[1])
+                    get_media_dimensions(os.path.join(current_directory, img[2]))[0] * (fixed_height / get_media_dimensions(os.path.join(current_directory, img[2]))[1])
                     for img in row_media
                 )
                 scale = (max_width - nb_cols * 10) / total_width
@@ -988,7 +1042,7 @@ class DisplayManager:
             row.pack(fill="x", padx=0, pady=3)
 
             for media_data in row_media:
-                file_path = media_data[2]
+                file_path = os.path.join(current_directory, media_data[2])
 
                 if file_path.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp')):
                     # Handle work files
@@ -1199,8 +1253,9 @@ class DisplayManager:
             
 
 class ToolkitManager:
-    def __init__(self, master, ui_manager, add_edit_manager):
+    def __init__(self, master, navigation_manager, ui_manager, add_edit_manager):
         self.master = master
+        self.navigation_manager = navigation_manager
         self.ui_manager = ui_manager
         self.add_edit_manager = add_edit_manager
         self.active_tooltips = []
@@ -1250,12 +1305,12 @@ class ToolkitManager:
             label_to_bind.bind("<Button-1>", lambda event : self.add_edit_manager.show_edit_item(table_name, item_to_mouse_over))
 
     def click_callback(self, item_to_mouse_over, label_to_bind, table_name):
-            label_to_bind.bind("<Button-1>", lambda event : self.add_edit_manager.show_edit_item(table_name, item_to_mouse_over))
-
+            label_to_bind.bind("<Button-1>", lambda event : self.navigation_manager.navigate_to(self.add_edit_manager.show_edit_item, table_name, item_to_mouse_over))
 
 class UIManager:
-    def __init__(self, master, db_manager, show_choose_db):
+    def __init__(self, master, navigation_manager, db_manager, show_choose_db):
         self.master = master
+        self.navigation_manager = navigation_manager
         self.db_manager = db_manager
         ctk.set_appearance_mode("dark")
         ctk.set_default_color_theme("blue")
@@ -1322,7 +1377,7 @@ class UIManager:
     def title(self, text):
         ctk.CTkLabel(self.frame_title, text=text, font=self.font_title).pack(pady=10)
         ctk.CTkButton(self.frame_home, text="DB", command=lambda : self.show_choose_db(), font=self.font_button, fg_color="brown", corner_radius=20, width = self.frame_home_width/2-2).pack(side="left", fill="both", expand=True, padx=(0,2))
-        ctk.CTkButton(self.frame_home, text="Home", command=lambda : self.show_choose_db(), font=self.font_button, fg_color="brown", corner_radius=20, width = self.frame_home_width/2-2).pack(side="left", fill="both", expand=True, padx=(2,0))
+        ctk.CTkButton(self.frame_home, text="Back", command=lambda : self.navigation_manager.go_back(), font=self.font_button, fg_color="brown", corner_radius=20, width = self.frame_home_width/2-2).pack(side="left", fill="both", expand=True, padx=(2,0))
 
 
 class Utils:
@@ -1393,41 +1448,6 @@ class DatabaseManager:
     def get_table(self, table_name):
         return Table(self.path, table_name)
 
-
-# class Display_Pages:
-#     def __init__(self, master, db_manager):
-#         self.master = master
-#         self.db_manager = db_manager
-
-#     def show_test_scaling(self):
-
-#     def show_choose_db(self):
-
-
-# class NavigationManager:
-#     def __init__(self):
-#         self.page_stack = []
-#         self.current_page = None
-
-#     def navigate_to(self, page):
-#         if self.current_page:
-#             self.page_stack.append(self.current_page)
-#         self.current_page = page
-#         self.display_page(page)
-
-#     def return_to_previous(self):
-#         boolean = False
-#         if self.page_stack:
-#             previous_page = self.page_stack.pop()
-#             self.current_page = previous_page
-#             self.display_page(previous_page)
-#             boolean = True
-#         if not boolean: print("Already at the first page")
-
-#     def display_page(self, page):
-#         # This method should be implemented to actually show the page
-#         # It might involve updating UI elements, loading data, etc.
-#         print(f"Displaying page: {page}")
 
 if __name__ == "__main__":
     root = ctk.CTk()
