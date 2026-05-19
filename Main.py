@@ -1,3 +1,4 @@
+
 # parent_color = scroll_frame.cget("fg_color") 
 # image.open(img) -> image.open(io.BytesIO(img)) & Db ini : image_byte = self._path_to_byte(image_path)
 import customtkinter as ctk
@@ -381,7 +382,6 @@ class AddEditManager:
         
         self.field_positions = self.db_manager.field_positions
         self.field_conditions = self.db_manager.field_conditions
-        self.field_types = self.db_manager.field_types
 
         self.add_item_entries = {}
         self.ctklable_width = 250    
@@ -436,6 +436,8 @@ class AddEditManager:
                 self.create_foreign_key_field(row, table_name, field, item_data)
             elif self.utils.is_url_field(table_name, field):
                 self.create_url_field(row, table_name, field, item_data)
+            elif self.utils.is_boolean_field(table_name, field):
+                self.create_boolean_field(row, table_name, field, item_data)
             else:
                 self.create_regular_field(row, table_name, field, item_data)
 
@@ -459,6 +461,14 @@ class AddEditManager:
         self.add_item_entries[field] = entry
         ctk.CTkButton(row, text="Edit", command= lambda : self.show_artist_table(second_page=table_name_to_name(foreign_table)), width=100, font=self.default_font).pack(side="left", padx=0, pady=0)
 
+    def create_boolean_field(self, row, table_name, field, item_data):
+        var = ctk.BooleanVar()
+        if item_data:
+            var.set(bool(item_data[self.field_positions[table_name][field]]))
+        checkbox = ctk.CTkCheckBox(row, text="", variable=var, font=self.default_font)
+        checkbox.pack(side="left", padx=0)
+        self.add_item_entries[field] = var
+    
     def create_media_field(self, field, item_data):
         self.work_preview = ctk.CTkLabel(self.frame_main_content, text="No work selected", width=200, height=200, font=self.font_button)
         self.work_preview.pack(pady=10)
@@ -555,7 +565,7 @@ class AddEditManager:
                         font=self.font_button).pack(side="right", padx=10)
 
     def navigate_to_id(self, table_name, current_id, direction="forward", update=True):
-        if update : self.add_or_edit_item(table_name, id)
+        if update : self.add_or_edit_item(table_name, current_id)
         error = True
         if direction == "forward":
             id_range = range(current_id + 1, current_id + 101)  # De id+1 à id+100
@@ -584,7 +594,7 @@ class AddEditManager:
         data = self.gather_form_data(table_name)
         
         try:
-            self.validate_data(data)
+            self.validate_data(data, id)
             self.save_data(table_name, data, id)
             self.show_temporary_message(f"{'Updated' if id else 'Added'} successfully!")
         except ValueError as e:
@@ -599,6 +609,9 @@ class AddEditManager:
                     data[table_name][field] = self.add_item_entries[field].get_id()
                 elif self.utils.is_media_field(table_name, field):
                     data[table_name][field] = self.selected_work_path
+                elif self.utils.is_boolean_field(table_name, field):
+                    boolean_value = self.add_item_entries[field].get()
+                    data[table_name][field] = 1 if boolean_value else 0
                 else:
                     data[table_name][field] = self.add_item_entries[field].get()
         
@@ -608,7 +621,7 @@ class AddEditManager:
         
         return data
 
-    def validate_data(self, data):
+    def validate_data(self, data, id):
         for table_name, table_data in data.items():
             for field, value in table_data.items():
                 if value is None or value == "":
@@ -618,7 +631,7 @@ class AddEditManager:
                 if condition:
                     if condition == '(!)':
                         # Vérifier l'unicité du champ
-                        if not self.is_unique(table_name, field, value):
+                        if not self.is_unique(table_name, field, value, id):
                             raise ValueError(f"{field} must be unique")
                     elif isinstance(condition, str) and '(' in condition and ')' in condition:
                         try:
@@ -638,11 +651,29 @@ class AddEditManager:
                                 if int(month) > 12 : raise ValueError(f"{month} is above 12")
                                 if int(day) > 31 : raise ValueError(f"{day} is above 31")
                             except: raise ValueError (f'{value} is not in format YYYY-MM-DD')
+                        if condition == "(YYYY-MM)":
+                            try :
+                                year, month = value.split("-")
+                                if int(year) > 2030 : raise ValueError(f"{year} is above 2030")
+                                if int(month) > 12 : raise ValueError(f"{month} is above 12")
+                            except: raise ValueError (f'{value} is not in format YYYY-MM')
+                        if condition == "(HH-MM)":
+                            try :
+                                hours, minutes = value.split("-")
+                                if int(year) > 24 : raise ValueError(f"{hours} is above 24")
+                                if int(minutes) > 60 : raise ValueError(f"{minutes} is above 60")
+                            except: raise ValueError (f'{value} is not in format HH-MM')
 
-    def is_unique(self, table_name, field, value):
-        query = f"SELECT COUNT(*) FROM {table_name} WHERE {field} = ?"
-        count = self.db_manager.cursor.execute(query, (value,)).fetchone()[0]
-        return count == 0
+    def is_unique(self, table_name, field, value, id):
+        if id is None : 
+            query = f"SELECT COUNT(*) FROM {table_name} WHERE {field} = ?"
+            count = self.db_manager.cursor.execute(query, (value,)).fetchone()[0]
+            return count == 0
+        else : 
+            query = f"SELECT COUNT(*) FROM {table_name} WHERE {field} = ?"
+            count = self.db_manager.cursor.execute(query, (value,)).fetchone()[0]
+            return count <= 1
+            
 
     def save_data(self, table_name, data, id=None):
         for table, table_data in data.items():
@@ -721,7 +752,7 @@ class AddEditManager:
         ctk.CTkLabel(message_frame, text=message, font=self.font_title, text_color=color).pack(padx=20, pady=20)
         
         if return_to is None:
-            return_to = lambda : self.show_choose_db()
+            return_to = self.navigation_manager.go_back
         
         self.master.after(1500, return_to)
 
@@ -1302,7 +1333,7 @@ class ToolkitManager:
         label_to_bind.bind("<Enter>", lambda event : m_show(event, item_to_show))
         label_to_bind.bind("<Leave>", m_hide)
         if kwargs.get("click_callback", True):
-            label_to_bind.bind("<Button-1>", lambda event : self.add_edit_manager.show_edit_item(table_name, item_to_mouse_over))
+            label_to_bind.bind("<Button-1>", lambda event : self.navigation_manager.navigate_to(self.add_edit_manager.show_edit_item, table_name, item_to_mouse_over))
 
     def click_callback(self, item_to_mouse_over, label_to_bind, table_name):
             label_to_bind.bind("<Button-1>", lambda event : self.navigation_manager.navigate_to(self.add_edit_manager.show_edit_item, table_name, item_to_mouse_over))
@@ -1394,6 +1425,9 @@ class Utils:
     
     def is_foreign_key(self, table_name, field):
         return "id_" in field and table_name!=field.replace("id_", "")
+
+    def is_boolean_field(self, table_name, field):
+        return self.field_types[table_name][field] == "BOOLEAN"
 
     def is_media_field(self, table_name, field):
         return self.field_conditions[table_name][field] == "(path)"

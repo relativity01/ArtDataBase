@@ -40,26 +40,65 @@ class movie:
             'press': '''
                 CREATE TABLE IF NOT EXISTS press (
                     id_press INTEGER PRIMARY KEY,
-                    press_name TEXT,
+                    press TEXT UNIQUE,
                     public_rating INTEGER,
                     rating_description TEXT,
                     max_rating INTEGER
                 )
             ''',
+            'genre': '''
+                CREATE TABLE IF NOT EXISTS genre (
+                    id_genre INTEGER PRIMARY KEY,
+                    genre TEXT UNIQUE
+                )
+            ''',
+            'watched_date': '''
+                CREATE TABLE IF NOT EXISTS watched_date (
+                    id_watched_date INTEGER PRIMARY KEY,
+                    watched_date INTEGER UNIQUE
+                )
+            ''',
+            'recommendation': '''
+                CREATE TABLE IF NOT EXISTS recommendation (
+                    id_recommendation INTEGER PRIMARY KEY,
+                    recommendation TEXT UNIQUE
+                )
+            ''',
+            'employee': '''
+                CREATE TABLE IF NOT EXISTS employee (
+                    id_employee INTEGER PRIMARY KEY,
+                    employee TEXT UNIQUE
+                )
+            ''',
+            'job': '''
+                CREATE TABLE IF NOT EXISTS job (
+                    id_job INTEGER PRIMARY KEY,
+                    job TEXT UNIQUE
+                )
+            ''',
+            'film': '''
+                CREATE TABLE IF NOT EXISTS film (
+                    id_film INTEGER PRIMARY KEY,
+                    id_watched_date INTEGER DEFAULT 1,
+                    film TEXT UNIQUE,
+                    work TEXT UNIQUE,
+                    release_date TEXT,
+                    duration TEXT,
+                    to_rewatch BOOLEAN, 
+                    with_mom BOOLEAN,
+                    cinema BOOLEAN, 
+                    description TEXT
+                    FOREIGN KEY (id_watched_date) REFERENCES watched_date(id_watched_date),
+                )
+            ''',
             'film__press': '''
                 CREATE TABLE IF NOT EXISTS film_press (
                     id_press INTEGER,
-                    id_film INTEGER DEFAULT 1,
+                    id_film INTEGER,
                     rating INTEGER,
                     PRIMARY KEY (id_press, id_film),
                     FOREIGN KEY (id_press) REFERENCES press(id_press),
                     FOREIGN KEY (id_film) REFERENCES film(id_film)
-                )
-            ''',
-            'genre': '''
-                CREATE TABLE IF NOT EXISTS genre (
-                    id_genre INTEGER PRIMARY KEY,
-                    genre_name TEXT
                 )
             ''',
             'film__genre': '''
@@ -71,30 +110,13 @@ class movie:
                     FOREIGN KEY (id_film) REFERENCES film(id_film)
                 )
             ''',
-            'film': '''
-                CREATE TABLE IF NOT EXISTS film (
-                    id_film INTEGER PRIMARY KEY,
-                    film_name TEXT,
-                    poster_file_data BLOB,
-                    poster_file_name TEXT,
-                    poster_file_type TEXT,
-                    release_date TEXT,
-                    duration INTEGER,
-                    déjà_vu BOOLEAN,
-                    watched BOOLEAN,
-                    to_rewatch BOOLEAN,
-                    for_mom BOOLEAN,
-                    cinema BOOLEAN,
-                    description TEXT,
-                    best_scenes TEXT,
-                    best_scenes_links TEXT,
-                    anime BOOLEAN
-                )
-            ''',
-            'recommendation': '''
-                CREATE TABLE IF NOT EXISTS recommendation (
-                    id_recommendation INTEGER PRIMARY KEY,
-                    recommendation_name TEXT
+            'film__watched_date': '''
+                CREATE TABLE IF NOT EXISTS film_watched_date (
+                    id_film INTEGER,
+                    id_watched_date INTEGER,
+                    PRIMARY KEY (id_film, id_watched_date),
+                    FOREIGN KEY (id_film) REFERENCES film(id_film),
+                    FOREIGN KEY (id_watched_date) REFERENCES watched_date(id_watched_date)
                 )
             ''',
             'film__recommendation': '''
@@ -108,24 +130,11 @@ class movie:
                     FOREIGN KEY (id_recommendation) REFERENCES recommendation(id_recommendation)
                 )
             ''',
-            'job': '''
-                CREATE TABLE IF NOT EXISTS job (
-                    id_job INTEGER PRIMARY KEY,
-                    job_name TEXT
-                )
-            ''',
-            'employee': '''
-                CREATE TABLE IF NOT EXISTS employee (
-                    id_employee INTEGER PRIMARY KEY,
-                    first_name TEXT,
-                    last_name TEXT
-                )
-            ''',
             'film__employee__job': '''
                 CREATE TABLE IF NOT EXISTS film_employee_job (
                     id_job INTEGER,
-                    id_film INTEGER,
-                    id_employee INTEGER,
+                    id_film INTEGER DEFAULT 1,
+                    id_employee INTEGER DEFAULT 1,
                     PRIMARY KEY (id_job, id_film, id_employee),
                     FOREIGN KEY (id_job) REFERENCES job(id_job),
                     FOREIGN KEY (id_film) REFERENCES film(id_film),
@@ -151,21 +160,18 @@ class movie:
             schema[table] = {col[1]: col[0] for col in columns_info}
             types[table] = {col[1]: col[2] for col in columns_info}
             conditions[table] = {col[1]: "" for col in columns_info}
-
-        conditions["work"]["rating"] = "(1-6)"
-        conditions["artist"]["artist"] = "(!)"
-        conditions["artist"]["linktree"] = "(!)"
-        conditions["convention_name"]["convention_name"] = "(!)"
+        # (1-6)      (!)      (url)      (YYYY-MM-DD)        (path)       (HH-MM)  
+        # conditions["work"]["rating"] = "(1-6)"
+        conditions["press"]["press"] = "(!)"
         conditions["genre"]["genre"] = "(!)"
-        conditions["style"]["style"] = "(!)"
-        conditions["PG"]["PG"] = "(!)"
-        conditions["site"]["site"] = "(!)"
-        conditions["to_draw"]["to_draw"] = "(!)"
-        conditions["see_in_convention"]["see_in_convention"] = "(!)"
+        conditions["watched_date"]["watched_date"] = "(!)"
+        conditions["recommandation"]["recommandation"] = "(!)"
+        conditions["employee"]["employee"] = "(!)"
+        conditions["job"]["job"] = "(!)"
+        conditions["film"]["film"] = "(!)"
+        conditions["work"]["work"] = "(!)"
         conditions["work"]["work"] = "(path)"
-        conditions["work"]["website"] = "(url)"
-        conditions["convention"]["website"] = "(url)"
-        conditions["convention"]["date"] = "(YYYY-MM-DD)"
+        conditions["watched_date"]["watched_date"] = "(YYYY-MM)"
         
         return [schema, conditions, types]
 
@@ -180,7 +186,7 @@ class movie:
         
         tables = {"Artiste": "artist", "Artiste - Convention": "artist__convention", "Artiste - Site": "artist__site", "Artiste - Style Artiste": "artist__style", 
                   "Convention": "convention", "Nom Convention": "convention_name", "Oeuvre": "work", "PG": "PG", "Site": "site", "Style Oeuvre": "style"}
-        fields = {"Artiste": {"Id Artiste": "id_artist", "Artiste": "artist", "Convention": "id_see_in_convention"},
+        fields = {"Artiste": {"Id Artiste": "id_artist", "Artiste": "artist"},
                   "Artiste - Convention": {"Id Artiste": "id_artist", "Id Convention": "id_convention"},
                   "Artiste - Site": {"Id Artiste": "id_artist", "Id Site": "id_site"}, 
                   "Artiste - Style Artiste": {"Id Artiste": "id_artist", "Id Style Artiste": "id_style"}, 
@@ -242,16 +248,15 @@ class artist:
         self.cursor = self.conn.cursor()
         self.helper = helper
         
-    def create_tables(self):# DEFAULT 'unknown_artist'
+    def create_tables(self):
         tables = {  
             'artist': '''
                 CREATE TABLE IF NOT EXISTS artist (
                     id_artist INTEGER PRIMARY KEY,
-                    id_see_in_convention INTEGER DEFAULT 1,
                     artist TEXT UNIQUE,
+                    see_in_convention BOOLEAN DEFAULT 0,
                     linktree TEXT UNIQUE,
-                    rating INTEGER,
-                    FOREIGN KEY(id_see_in_convention) REFERENCES see_in_convention(id_see_in_convention)
+                    rating INTEGER
                 )
             ''',
             'work': '''
@@ -367,13 +372,6 @@ class artist:
                     PRIMARY KEY (id_to_draw)
                 )
             ''',
-            'see_in_convention': '''
-                CREATE TABLE IF NOT EXISTS see_in_convention (
-                    id_see_in_convention INTEGER,
-                    see_in_convention TEXT UNIQUE, 
-                    PRIMARY KEY (id_see_in_convention)
-                )
-            ''',
             }
         for table_name, create_statement in tables.items():
             self.cursor.execute(create_statement)
@@ -403,26 +401,42 @@ class artist:
         conditions["PG"]["PG"] = "(!)"
         conditions["site"]["site"] = "(!)"
         conditions["to_draw"]["to_draw"] = "(!)"
-        conditions["see_in_convention"]["see_in_convention"] = "(!)"
         conditions["work"]["work"] = "(path)"
         conditions["work"]["website"] = "(url)"
         conditions["convention"]["website"] = "(url)"
+        conditions["artist__site"]["website"] = "(url)"
+        conditions["artist"]["linktree"] = "(url)"
         conditions["convention"]["date"] = "(YYYY-MM-DD)"
         
         return [schema, conditions, types]
 
-    def import_values(self): 
-        L_see_in_convention = ['True', 'False']
-        dictio = {'see_in_convention' : L_see_in_convention}
-        self.helper.loop_insert(self.db_path, 'see_in_convention', dictio)
-        
+    def import_values(self):         
         L_to_draw = ['No', 'Chara Design', "Simple", "Exercise", "FOV", "Various"]
         dictio = {'to_draw' : L_to_draw}
         self.helper.loop_insert (self.db_path, 'to_draw', dictio)
         
+        # genre
+        L_genre = ['', 'Cyberpunk', 'Portrait', 'Fantasie', 'Paysage']
+        dictio = {'genre' : L_genre}
+        self.helper.loop_insert (self.db_path, 'genre', dictio)
+        
+        # work_type
+        L_work_type = ['', 'Illustrat', 'Artbook', 'BD']
+        dictio = {'work_type' : L_work_type}
+        self.helper.loop_insert (self.db_path, 'work_type', dictio)
+        
+        # style
+        L_style = ['', 'Lineart', 'Photorealisme', 'Chibi', 'Cell Shading', 'Grunge', 'Sketch', 'Minimaliste', 'Retro 80s', 'Art Deco', 'Pixel Art', 'Psychedelique', 'Digital Painting', 'Anime']
+        dictio = {'style' : L_style}
+        self.helper.loop_insert (self.db_path, 'style', dictio)
+        
+        # PG
+        L_PG = ['', 'SFW', 'NSFW', 'VNSFW']
+        dictio = {'PG' : L_PG}
+        
         tables = {"Artiste": "artist", "Artiste - Convention": "artist__convention", "Artiste - Site": "artist__site", "Artiste - Style Artiste": "artist__style", 
                   "Convention": "convention", "Nom Convention": "convention_name", "Oeuvre": "work", "PG": "PG", "Site": "site", "Style Oeuvre": "style"}
-        fields = {"Artiste": {"Id Artiste": "id_artist", "Artiste": "artist", "Convention": "id_see_in_convention"},
+        fields = {"Artiste": {"Id Artiste": "id_artist", "Artiste": "artist"},
                   "Artiste - Convention": {"Id Artiste": "id_artist", "Id Convention": "id_convention"},
                   "Artiste - Site": {"Id Artiste": "id_artist", "Id Site": "id_site"}, 
                   "Artiste - Style Artiste": {"Id Artiste": "id_artist", "Id Style Artiste": "id_style"}, 
@@ -452,9 +466,7 @@ class artist:
                         if field_access == "Convention":
                             value = 1 if value else 2
                         if field_access == "Lien" and value is not None:
-                            print(value)
                             value = value.replace("#", "")
-                            print(value)
                         if "Id" in field_access : value += 1
                         if blank_id_bool == True:
                             if blank_value[table_name_access] == db_field : 
@@ -507,6 +519,11 @@ class artist:
         L_genre = ['', 'Cyberpunk', 'Portrait', 'Fantasie', 'Paysage']
         dictio = {'genre' : L_genre}
         self.helper.loop_insert (path, 'genre', dictio)
+        
+        # work_type
+        L_work_type = ['', 'Illustrat', 'Artbook', 'BD']
+        dictio = {'work_type' : L_work_type}
+        self.helper.loop_insert (path, 'work_type', dictio)
         
         # style
         L_style = ['', 'Lineart', 'Photorealisme', 'Chibi', 'Cell Shading', 'Grunge', 'Sketch', 'Minimaliste', 'Retro 80s', 'Art Deco', 'Pixel Art', 'Psychedelique', 'Digital Painting', 'Anime']
