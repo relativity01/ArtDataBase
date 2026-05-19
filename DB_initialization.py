@@ -16,24 +16,24 @@ class DB_initialization:
         self.cursor = self.conn.cursor()
 
     def create_tables(self):
-        tables = { # DEFAULT 'unknown_author' 
-            'author': '''
-                CREATE TABLE IF NOT EXISTS author (
-                    id_author INTEGER PRIMARY KEY,
-                    author TEXT UNIQUE 
+        tables = { # DEFAULT 'unknown_artist' 
+            'artist': '''
+                CREATE TABLE IF NOT EXISTS artist (
+                    id_artist INTEGER PRIMARY KEY,
+                    artist TEXT UNIQUE 
                 )
             ''',
             'image': '''
                 CREATE TABLE IF NOT EXISTS image (
                     id_image INTEGER PRIMARY KEY,
-                    id_author INTEGER,
+                    id_artist INTEGER,
                     id_convention INTEGER,
                     id_PG INTEGER,
                     id_style INTEGER,
                     id_genre INTEGER,
                     rating INTEGER,
                     image TEXT UNIQUE,
-                    FOREIGN KEY(id_author) REFERENCES author(id_author)
+                    FOREIGN KEY(id_artist) REFERENCES artist(id_artist)
                     FOREIGN KEY(id_convention) REFERENCES convention(id_convention)
                     FOREIGN KEY(id_PG) REFERENCES convention(id_PG)
                     FOREIGN KEY(id_style) REFERENCES convention(id_style)
@@ -43,24 +43,42 @@ class DB_initialization:
             'convention': '''
                 CREATE TABLE IF NOT EXISTS convention (
                     id_convention INTEGER PRIMARY KEY,
-                    id_nom_convention INTEGER,
+                    id_convention_name INTEGER,
                     date TEXT,
-                    FOREIGN KEY(id_nom_convention) REFERENCES nom_convention(id_nom_convention)
+                    FOREIGN KEY(id_convention_name) REFERENCES convention_name(id_convention_name)
                 )
             ''',
-            'nom_convention': '''
-                CREATE TABLE IF NOT EXISTS nom_convention (
-                    id_nom_convention INTEGER PRIMARY KEY,
-                    nom_convention TEXT UNIQUE
+            'convention_name': '''
+                CREATE TABLE IF NOT EXISTS convention_name (
+                    id_convention_name INTEGER PRIMARY KEY,
+                    convention_name TEXT UNIQUE
                 )
             ''',
-            'author__convention': '''
-                CREATE TABLE IF NOT EXISTS author__convention (
-                    id_author INTEGER,
+            'artist__convention': '''
+                CREATE TABLE IF NOT EXISTS artist__convention (
+                    id_artist INTEGER,
                     id_convention INTEGER,
-                    PRIMARY KEY (id_author, id_convention),
-                    FOREIGN KEY (id_author) REFERENCES authors(id_author),
-                    FOREIGN KEY (id_convention) REFERENCES conventions(id_convention)
+                    PRIMARY KEY (id_artist, id_convention),
+                    FOREIGN KEY (id_artist) REFERENCES artist(id_artist),
+                    FOREIGN KEY (id_convention) REFERENCES convention(id_convention)
+                )
+            ''',
+            'artist__style': '''
+                CREATE TABLE IF NOT EXISTS artist__style (
+                    id_artist INTEGER,
+                    id_style INTEGER,
+                    PRIMARY KEY (id_artist, id_style),
+                    FOREIGN KEY (id_artist) REFERENCES artist(id_artist),
+                    FOREIGN KEY (id_style) REFERENCES style(id_style)
+                )
+            ''',
+            'artist__site': '''
+                CREATE TABLE IF NOT EXISTS artist__site (
+                    id_artist INTEGER,
+                    id_site INTEGER,
+                    PRIMARY KEY (id_artist, id_site),
+                    FOREIGN KEY (id_artist) REFERENCES artist(id_artist),
+                    FOREIGN KEY (id_site) REFERENCES site(id_site)
                 )
             ''',
             'style': '''
@@ -82,6 +100,13 @@ class DB_initialization:
                     id_PG INTEGER,
                     PG TEXT UNIQUE, 
                     PRIMARY KEY (id_PG)
+                )
+            ''',
+            'site': '''
+                CREATE TABLE IF NOT EXISTS site (
+                    id_site INTEGER,
+                    site TEXT UNIQUE, 
+                    PRIMARY KEY (id_site)
                 )
             '''
             }
@@ -111,11 +136,12 @@ class DB_initialization:
             conditions[table] = {col[1]: "" for col in columns_info}
 
         conditions["image"]["rating"]="(1-5)"
-        conditions["author"]["author"]="(!)"
-        conditions["nom_convention"]["nom_convention"]="(!)"
+        conditions["artist"]["artist"]="(!)"
+        conditions["convention_name"]["convention_name"]="(!)"
         conditions["genre"]["genre"]="(!)"
         conditions["style"]["style"]="(!)"
         conditions["PG"]["PG"]="(!)"
+        conditions["site"]["site"]="(!)"
         conditions["image"]["image"]="(path)"
         
         return schema, conditions, types
@@ -132,15 +158,15 @@ class DB_initialization:
                     dict_to_insert[key] = dictio[key][index]
                 table.insert(dict_to_insert)
 
-        # author
-        L_author = ['Alan Smithee', 'Judas Booth', 'John Smith', 'Kenneth Brannah']
-        dictio = {'author' : L_author}
-        loop_insert (path, 'author', dictio)
+        # artist
+        L_artist = ['Alan Smithee', 'Judas Booth', 'John Smith', 'Kenneth Brannah']
+        dictio = {'artist' : L_artist}
+        loop_insert (path, 'artist', dictio)
 
-        # nom_convention
-        L_nom_convention = ['', 'Harajuku', 'Japan Expo', 'Salon Fantastique', 'Jonetsu', 'Y-con', 'Le Raincy']
-        dictio = {'nom_convention' : L_nom_convention}
-        loop_insert (path, 'nom_convention', dictio)
+        # convention_name
+        L_convention_name = ['', 'Harajuku', 'Japan Expo', 'Salon Fantastique', 'Jonetsu', 'Y-con', 'Le Raincy']
+        dictio = {'convention_name' : L_convention_name}
+        loop_insert (path, 'convention_name', dictio)
         
         # genre
         L_genre = ['', 'Cyberpunk', 'Portrait', 'Fantasie', 'Paysage']
@@ -157,22 +183,45 @@ class DB_initialization:
         dictio = {'PG' : L_PG}
         loop_insert (path, 'PG', dictio)
         
+        # Site
+        L_site = ['', 'Perso', 'Insta', 'X', 'Etchy', 'Kofee']
+        dictio = {'Site' : L_site}
+        loop_insert (path, 'site', dictio)
+        
         # convention
-        len_convention = len(L_nom_convention)
-        author__convention = Table('test.db', 'convention')
+        len_convention = len(L_convention_name)
+        artist__convention = Table('test.db', 'convention')
         for index in range(len_convention):
-            author__convention.insert({
-                'id_nom_convention': (index % len(L_nom_convention)) + 1, 
+            artist__convention.insert({
+                'id_convention_name': (index % len(L_convention_name)) + 1, 
                 'date': f'2024-08-{index}'
             })
             
-        # author_convention
-        len_author_convention = 9
-        author__convention = Table('test.db', 'author__convention')
-        for index in range(len_author_convention):
-            author__convention.insert({
-                'id_author': (index % len(L_author)) + 1,
+        # artist_convention
+        len_artist_convention = 9
+        artist__convention = Table('test.db', 'artist__convention')
+        for index in range(len_artist_convention):
+            artist__convention.insert({
+                'id_artist': (index % len(L_artist)) + 1,
                 'id_convention': (index % len_convention) + 1
+            })
+            
+        # artist_style
+        len_artist_style = 9
+        artist__style = Table('test.db', 'artist__style')
+        for index in range(len_artist_style):
+            artist__style.insert({
+                'id_artist': (index % len(L_artist)) + 1,
+                'id_style': (index % len(L_style)) + 1
+            })
+            
+        # artist_site
+        len_artist_site = 9
+        artist__site = Table('test.db', 'artist__site')
+        for index in range(len_artist_site):
+            artist__site.insert({
+                'id_artist': (index % len(L_artist)) + 1,
+                'id_site': (index % len(L_site)) + 1
             })
 
         # image
@@ -181,7 +230,7 @@ class DB_initialization:
         L_image = natsorted(image_directory.glob('*'))
         for index, image in enumerate(L_image):
             image_table.insert({
-                'id_author': (index % len(L_author)) + 1,
+                'id_artist': (index % len(L_artist)) + 1,
                 'id_convention': (index % len_convention) + 1,
                 'id_PG': (index % len(L_PG)) + 1,
                 'id_style': (index % len(L_style)) + 1,

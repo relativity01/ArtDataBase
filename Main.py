@@ -65,27 +65,36 @@ class Main:
                 ("Display Image", lambda: self.display_manager.show_display_image(mouse_over=False, click_callback=False)),
                 ("Edit Image", self.create_edit_image_button)
             ],
-            "Author": [
-                ("Add Author", lambda: self.add_edit_manager.show_add_item("author")),
-                ("Display Author Int", lambda: self.display_manager.show_display_author(mouse_over=True, click_callback=True)),
-                ("Edit Author", self.create_edit_author_button)
+            "Artist": [
+                ("Add Artist", lambda: self.add_edit_manager.show_add_item("artist")),
+                ("Display Artist Int", lambda: self.display_manager.show_display_artist(mouse_over=True, click_callback=True)),
+                ("Edit Artist", lambda frame: self.create_edit_button_helper("artist", frame))    
             ],
             "Convention": [
                 ("Add Convention", lambda: self.add_edit_manager.show_add_item("convention")),
                 ("Display Conv", lambda: self.display_manager.show_display_convention(mouse_over=False, click_callback=True)),
-                ("Add Nom Conv", lambda: self.add_edit_manager.show_add_item("nom_convention")),
-                ("Display Nom Conv", lambda: self.display_manager.show_display_helper('nom_convention', mouse_over=False, click_callback=True)),
-                ("Edit Conv", self.create_edit_convention_button)
+                ("Add Conv Name", lambda: self.add_edit_manager.show_add_item("convention_name")),
+                ("Display Conv Name", lambda: self.display_manager.show_display_helper('convention_name', mouse_over=False, click_callback=True)),
+                ("Edit Conv", self.create_edit_convention_button),
+                ("Edit Conv Name", lambda frame: self.create_edit_button_helper("convention_name", frame))    
             ],
             "Style / Genre": [
                 ("Add Style", lambda: self.add_edit_manager.show_add_item("style")),
                 ("Display Style", lambda: self.display_manager.show_display_helper('style', mouse_over=False, click_callback=True)),
                 ("Add Genre", lambda: self.add_edit_manager.show_add_item("genre")),
                 ("Display Genre", lambda: self.display_manager.show_display_helper('genre', mouse_over=False, click_callback=True)),
+                ("Edit Style", lambda frame: self.create_edit_button_helper("style", frame)),
+                ("Edit Genre", lambda frame: self.create_edit_button_helper("genre", frame)) 
             ],
             "PG": [
                 ("Add PG", lambda: self.add_edit_manager.show_add_item("PG")),
                 ("Display PG", lambda: self.display_manager.show_display_helper('PG', mouse_over=False, click_callback=True)),
+                ("Edit PG", lambda frame: self.create_edit_button_helper("PG", frame)) 
+            ],
+            "Site": [
+                ("Add Site", lambda: self.add_edit_manager.show_add_item("site")),
+                ("Display Site", lambda: self.display_manager.show_display_helper('site', mouse_over=False, click_callback=True)),
+                ("Edit Site", lambda frame: self.create_edit_button_helper("site", frame)) 
             ]
         }
 
@@ -102,8 +111,8 @@ class Main:
 
             # Ajouter les boutons du groupe
             for text, command in buttons:
-                if "Edit" in text :
-                    command(group_frame)
+                if "Edit" in text:
+                    command(group_frame) 
                 else:                     
                     button = ctk.CTkButton(group_frame, text=text, command=command, width=180, height=30, font=self.font_button)
                     button.pack(pady=5)
@@ -116,16 +125,23 @@ class Main:
 
     def create_edit_image_button(self, frame):
         query = '''
-            SELECT i.id_image, i.image, a.author 
+            SELECT i.id_image, i.image, a.artist 
             FROM image i
-            JOIN author a ON i.id_author = a.id_author
+            JOIN artist a ON i.id_artist = a.id_artist
         '''
         self.add_edit_manager.edit_image_from_cbbx(frame, query, 50, "image")
 
-    def create_edit_author_button(self, frame):
+    def create_edit_artist_button(self, frame):
         query = '''
-            SELECT id_author, author 
-            FROM author 
+            SELECT id_artist, artist 
+            FROM artist 
+        '''
+        self.add_edit_manager.edit_text_from_cbbx(frame, query)
+        
+    def create_edit_button_helper(self, table_name, frame):
+        query = f'''
+            SELECT id_{table_name}, {table_name} 
+            FROM {table_name} 
         '''
         self.add_edit_manager.edit_text_from_cbbx(frame, query)
         
@@ -186,18 +202,18 @@ class ButtonManager:
             item_main_value = [row[1] for row in item_data]
             item_id = [row[0] for row in item_data]
 
-        author_combobox = idStyledAutocompleteCombobox(frame, values=[item_main_value, item_id], font=self.default_font, dropdown_in_frame=False)
-        author_combobox.pack(side="left", padx=5, fill="x", expand=True)
-        return author_combobox
+        artist_combobox = idStyledAutocompleteCombobox(frame, values=[item_main_value, item_id], font=self.default_font, dropdown_in_frame=False)
+        artist_combobox.pack(side="left", padx=5, fill="x", expand=True)
+        return artist_combobox
     
     def dropdown_convention_query(self):
         query = """
             SELECT 
                 convention.id_convention,
-                nom_convention.nom_convention || ', ' || convention.date
+                convention_name.convention_name || ', ' || convention.date
             FROM convention
-            JOIN nom_convention ON nom_convention.id_nom_convention = convention.id_nom_convention
-            ORDER BY nom_convention.nom_convention, convention.date DESC
+            JOIN convention_name ON convention_name.id_convention_name = convention.id_convention_name
+            ORDER BY convention_name.convention_name, convention.date DESC
         """
         return (query)
 
@@ -557,19 +573,19 @@ class AddEditManager:
         self.entry.set(f"Edit {table_name_to_name(table_name_of_image)}")
     
     def edit_text_from_cbbx(self, frame, query):
-        L_id_author, L_author = [], []
+        L_id_artist, L_artist = [], []
         for row in self.db_manager.cursor.execute(query):
-            L_id_author.append(row[0])
-            L_author.append(row[1])
+            L_id_artist.append(row[0])
+            L_artist.append(row[1])
         
         L = query.split(" ")
         table_name_of_image = L[L.index("FROM") + 1]
         table_name_of_image = table_name_of_image.strip()
 
-        L_data_author = [L_author, L_id_author]
+        L_data_artist = [L_artist, L_id_artist]
         self.entry = idStyledAutocompleteCombobox(
             frame, 
-            values=L_data_author, 
+            values=L_data_artist, 
             command=lambda id: self.show_edit_item(table_name_of_image, id), 
             font=self.font_button, 
             width=300, 
@@ -721,36 +737,36 @@ class DisplayManager:
     def show_display_image(self, **kwargs):
         table_name = "image"
         query = """
-            SELECT i.id_image, i.id_author, i.image, a.author 
+            SELECT i.id_image, i.id_artist, i.image, a.artist 
             FROM image i
-            JOIN author a ON i.id_author = a.id_author
-            WHERE ? IS NULL OR ? = 'ALL' OR a.id_author = ?
+            JOIN artist a ON i.id_artist = a.id_artist
+            WHERE ? IS NULL OR ? = 'ALL' OR a.id_artist = ?
         """
-        params = ("id_author", "id_author", "id_author")
-        all_combobox_table_name = ["author"]
+        params = ("id_artist", "id_artist", "id_artist")
+        all_combobox_table_name = ["artist"]
         self.show_display_item(table_name, query, params, all_combobox_table_name, is_image=True, **kwargs)
 
-    def show_display_author(self, **kwargs):
-        table_name = "author"
+    def show_display_artist(self, **kwargs):
+        table_name = "artist"
         query = """ 
-            SELECT a.id_author, a.author, i.image
-            FROM author a
+            SELECT a.id_artist, a.artist, i.image
+            FROM artist a
             LEFT JOIN (
-                SELECT id_author, image, id_image
+                SELECT id_artist, image, id_image
                 FROM image i1
                 WHERE rating = (
                     SELECT MAX(rating)
                     FROM image i2
-                    WHERE i2.id_author = i1.id_author
+                    WHERE i2.id_artist = i1.id_artist
                 )
                 AND id_image = (
                     SELECT MIN(id_image)
                     FROM image i3
-                    WHERE i3.id_author = i1.id_author
+                    WHERE i3.id_artist = i1.id_artist
                     AND i3.rating = i1.rating
                 )
-            ) i ON a.id_author = i.id_author
-            ORDER BY a.author
+            ) i ON a.id_artist = i.id_artist
+            ORDER BY a.artist
         """
         params = ()
         all_combobox_table_name = []
@@ -789,7 +805,7 @@ class ToolkitManager:
             tooltip.destroy()
         self.active_tooltips.clear()
 
-    def show_toolkit(self, event, id_author):
+    def show_toolkit(self, event, id_artist):
         self.destroy_all_tooltips()  # Ensure all existing tooltips are destroyed
         x, y = event.x_root, event.y_root
         tooltip = ctk.CTkToplevel(self.master) # utilisée pour des éléments d'interface utilisateur qui doivent apparaître au-dessus de la fenêtre principale
@@ -798,12 +814,12 @@ class ToolkitManager:
         tooltip.configure(fg_color="#333333")  # Dark background
         tooltip.attributes("-alpha", 0.0)  # Start fully transparent
         
-        if not is_path(id_author, self.ui_manager.valid_extensions) :
-            label = ctk.CTkLabel(tooltip, text=str(id_author), text_color="#FFFFFF", 
+        if not is_path(id_artist, self.ui_manager.valid_extensions) :
+            label = ctk.CTkLabel(tooltip, text=str(id_artist), text_color="#FFFFFF", 
                                 font=self.ui_manager.default_font, corner_radius=8)
             label.pack(padx=10, pady=5)
         else : 
-            image = Image.open(id_author)
+            image = Image.open(id_artist)
             ctk_img = resize_image(image, 200, dimension = "height")
             label = ctk.CTkLabel(tooltip, image=ctk_img, text="", text_color="#FFFFFF", 
                                 font=self.ui_manager.default_font, corner_radius=8)
