@@ -5,10 +5,21 @@ from PIL import Image
 import io
 from tkinter import filedialog
 import numpy as np
+
+import sys
+import os
+current_file_path = os.path.abspath(__file__)
+current_directory = os.path.dirname(current_file_path)
+utils_directory = os.path.join(current_directory, "Utils")
+sys.path.insert(1, utils_directory)
+sys.path.insert(1, current_directory)
+
+from DB_utils import Table, DB
 from AutocompleteCombobox import StyledAutocompleteCombobox, ImageAutocompleteCombobox
+from DB_initialization import DB_initialization
 
 class ImageManagerApp:
-    def __init__(self, master):
+    def __init__(self, master, test=False):
         self.master = master
         self.master.title("Image Manager")
         
@@ -27,9 +38,15 @@ class ImageManagerApp:
         ctk.set_default_color_theme("green")
 
         # Set up database connection
-        self.conn = sqlite3.connect('images.db')
+        if test == False:
+            self.conn = sqlite3.connect('images.db')
+        else : 
+            self.conn = sqlite3.connect('test.db')
         self.cursor = self.conn.cursor()
-        self.create_table()
+        initialization = DB_initialization(self.conn, self.cursor)
+        initialization.create_table()
+        if test : initialization.create_value()
+        
         
         # Initialize tooltip attribute
         self.tooltip = None
@@ -43,19 +60,6 @@ class ImageManagerApp:
         
         # Create main layout
         self.create_main_layout()
-    
-    
-    def create_table(self):
-        self.cursor.execute('''
-            CREATE TABLE IF NOT EXISTS images
-            (id INTEGER PRIMARY KEY,
-             author TEXT,
-             link BLOB,
-             rating INTEGER,
-             classification TEXT)
-        ''')
-        self.conn.commit()
-
 
     def exit_fullscreen(self, geometry):
         # Exit fullscreen mode and return to initial geometry
@@ -107,8 +111,9 @@ class ImageManagerApp:
             img = self.resize_image(img, 50, dimension="height")  
             images.append({"image": img, "text": str(row[0])})
 
-        self.entry = ImageAutocompleteCombobox(self.frame_sidebar, images=images, command=self.show_edit_image, width=158, dropdown_height=300)
-        self.entry.pack(pady=10, padx=10)        
+        self.entry = ImageAutocompleteCombobox(self.frame_sidebar, images=images, command=self.show_edit_image, font=self.font_button, width=158, dropdown_height=300)
+        self.entry.pack(pady=10, padx=10)     
+        self.entry.set("Edit Image")   
         
         self.scaling_optionemenu = StyledAutocompleteCombobox (self.frame_sidebar, font=self.font_button, values=["80%", "100%", "120%"], command=self.change_scaling_event, width=158)
         self.scaling_optionemenu.pack(side="bottom", pady=10)
@@ -231,7 +236,7 @@ class ImageManagerApp:
     def delete_image(self, id):
         # Delete the image from the database
         self.cursor.execute("DELETE FROM images WHERE id=?", (id,))
-        self.connection.commit()
+        self.conn.commit()
         
         # Clear the frame and provide feedback
         self.clear_frame(self.frame_main_content)
@@ -651,5 +656,5 @@ class ImageManagerApp:
 
 if __name__ == "__main__":
     root = ctk.CTk()
-    app = ImageManagerApp(root)
+    app = ImageManagerApp(root, test=True)
     root.mainloop()
