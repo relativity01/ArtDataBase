@@ -111,7 +111,7 @@ class BaseAutocompleteCombobox(ctk.CTkFrame):
     def set(self, value):
         self.current_value.set(value)
 
-class StyledAutocompleteCombobox(BaseAutocompleteCombobox):
+class idStyledAutocompleteCombobox(BaseAutocompleteCombobox):
     def __init__(self, master: any, values: List[List[str]], command: Optional[Callable] = None, 
                  width: int = 140, height: int = 28, dropdown_height: int = 100, 
                  font=None, **kwargs):
@@ -133,15 +133,35 @@ class StyledAutocompleteCombobox(BaseAutocompleteCombobox):
                             font=self.font)
         btn.pack(fill="x", padx=2, pady=1)
 
-    def get(self):
+    def get_id_from_value(self):
         display_value = super().get()
         return self.value_dict.get(display_value)
 
-    def set(self, value):
+    def set_value_from_id(self, value):
         for display_value, id_value in self.value_dict.items():
             if id_value == value:
                 super().set(display_value)
                 break
+
+class StyledAutocompleteCombobox(BaseAutocompleteCombobox):
+    def __init__(self, master: any, values: List[str], command: Optional[Callable] = None, 
+                 width: int = 140, height: int = 28, dropdown_height: int = 100, 
+                 font=None, **kwargs):
+        self.values = values
+        self.font = font
+        super().__init__(master, command=command, width=width, height=height, dropdown_height=dropdown_height, font=font, **kwargs)
+
+    def filter_values(self, value: str):
+        return [v for v in self.values if value in v.lower()]
+
+    def get_all_values(self):
+        return self.values
+
+    def create_dropdown_item(self, value):
+        btn = ctk.CTkButton(self.dropdown_listbox, text=value, anchor="w",
+                            command=lambda v=value: self.select_value(v),
+                            font=self.font)
+        btn.pack(fill="x", padx=2, pady=1)
 
 class ImageAutocompleteCombobox(BaseAutocompleteCombobox):
     def __init__(self, master: any, images: List[List], command: Optional[Callable] = None, 
@@ -177,17 +197,18 @@ class ImageAutocompleteCombobox(BaseAutocompleteCombobox):
         if self.command:
             self.command(self.ids[index])
 
-    def get(self):
+    def get_all (self):
         description = self.current_value.get()
         if description in self.descriptions:
             index = self.descriptions.index(description)
             return self.ids[index]
         return None
 
-    def set(self, value):
+    def set_all (self, value):
         if value in self.ids:
             index = self.ids.index(value)
             self.current_value.set(self.descriptions[index])
+
 # Example usage
 class App(ctk.CTk):
     def __init__(self):
@@ -198,7 +219,7 @@ class App(ctk.CTk):
 
         ids = ["ID001", "ID002", "ID003", "ID004", "ID005", "ID006", "ID007", "ID008", "ID009", "ID010"]
         values = ["001", "002", "003", "004", "005", "006", "007", "008", "009", "010"]
-        self.combo = StyledAutocompleteCombobox(self, values=[values, ids], command=self.show_edit_image, width=180, dropdown_height=100)
+        self.combo = idStyledAutocompleteCombobox(self, values=[values, ids], command=self.show_edit_image, width=180, dropdown_height=100)
         self.combo.pack(pady=20, padx=20, anchor="n")
 
     def show_edit_image(self, value):

@@ -1,12 +1,13 @@
 # parent_color = scroll_frame.cget("fg_color") 
+# image.open(img) -> image.open(io.BytesIO(img)) & Db ini : image_byte = self._path_to_byte(image_path) & field_conditions[table][field2] != "(path)" -> field_types != "BLOB"
 import customtkinter as ctk
 import tkinter as tk
 from tkinter import font as tkFont
 import sqlite3
 from PIL import Image
-import io
 from tkinter import filedialog
 import numpy as np
+from copy import deepcopy
 
 import sys
 import os
@@ -16,9 +17,11 @@ utils_directory = os.path.join(current_directory, "Utils")
 sys.path.insert(1, utils_directory)
 sys.path.insert(1, current_directory)
 
+
 from DB_utils import Table, DB
-from AutocompleteCombobox import StyledAutocompleteCombobox, ImageAutocompleteCombobox
+from AutocompleteCombobox import StyledAutocompleteCombobox, ImageAutocompleteCombobox, idStyledAutocompleteCombobox
 from DB_initialization import DB_initialization
+from Utils import is_path
 
 class ImageManagerApp:
     def __init__(self, master, test=False):
@@ -50,9 +53,11 @@ class ImageManagerApp:
         if test :   
             table = Table ('test.db', "images")
             if not table.value_exists() : initialization.create_values()
-        
         self.field_positions, self.field_conditions, self.field_types = initialization.get_column_positions()
+        # print(self.field_types)
         
+        self.valid_extensions = ['.jpg', '.png', '.jpeg', '.gif', '.bmp', '.webp']
+
         self.tooltip = None
         self.tooltip_task = None
         self.active_tooltips = [] 
@@ -101,14 +106,15 @@ class ImageManagerApp:
         L_id_image = []
         L_description = []
         
-        for row in self.cursor.execute("SELECT id_image, image, id_author__images FROM images"):
-            img = Image.open(io.BytesIO(row[1]))
+        for row in self.cursor.execute('''
+                    SELECT i.id_image, i.image, a.author 
+                    FROM images i
+                    JOIN authors a ON i.id_author__images = a.id_author'''):
+            img = Image.open(row[1])
             img = self.resize_image(img, 50, dimension="height")
-            ctk_img = ctk.CTkImage(light_image=img, size=(50, 50))
-            
-            L_image.append(ctk_img)
+            L_image.append(img)
             L_id_image.append(row[0])
-            L_description.append(f"Image ID: {row[0]}, Author ID: {row[2]}")
+            L_description.append(row[2])
         
         L_data_images = [L_image, L_id_image, L_description]
 
@@ -203,18 +209,18 @@ class ImageManagerApp:
     def field_showed(self, table_name, fields_data: list, edit=True, **kwargs):
         form_frame = ctk.CTkFrame(self.frame_main_content)
         form_frame.pack(pady=20, padx=20, fill="x")
-        
-        field_conditions, field_positions, field_types = self.field_conditions, self.field_positions, self.field_types
+        field_conditions, field_positions, field_types = deepcopy(self.field_conditions), deepcopy(self.field_positions), deepcopy(self.field_types)
+
         # Suppression des conditions de champs à supprimer
         delete = kwargs.get("delete", None)
-        if delete is not None : 
+        if delete is not None:
             for i in delete:  # delete de la forme [[a, b]]
                 table, field = i[0], i[1]
                 del field_conditions[table][field]
                 del field_positions[table][field]
                 del field_types[table][field]
 
-        fields = self.field_positions[table_name].keys()
+        fields = field_positions[table_name].keys()
         fields=list(fields)
         
         self.add_image_entries = {}
@@ -241,14 +247,20 @@ class ImageManagerApp:
                     data2 = fields_data[field_positions[table][field]]
                 field2=field
             
-            if field_types[table][field2]!="BLOB":
+            if field_conditions[table][field2] != "(path)":
                 label = label.title() + " " + condition
                 # Création de la ligne dans le formulaire
                 row = ctk.CTkFrame(form_frame)
                 row.pack(fill="x", pady=5)
                 ctk.CTkLabel(row, text=label, width=120, font=self.default_font).pack(side="left", padx=5)
                 # Gestion de l'entrée selon si c'est une édition ou un ajout
-                if edit:
+                if foreign_key:
+                    if not edit:
+                        entry = self.m_author_combobox(row, all_author=False)
+                    else : 
+                        entry = self.m_author_combobox(row, all_author=False)
+                        entry.set(str(data2))
+                elif edit:
                     if "Id" in label:
                         entry = ctk.CTkLabel(row, text="  " + str(data2), anchor="w", font=self.default_font)
                     else:
@@ -256,25 +268,23 @@ class ImageManagerApp:
                         entry.insert(0, data2)  # Pré-remplir le champ avec les données existantes
                 else:
                     entry = ctk.CTkEntry(row, font=self.default_font)  # Champ vide pour ajout
-
                 entry.pack(side="left", expand=True, fill="x", padx=5)
-                if not edit:
-                    if not foreign_key : self.add_image_entries[field] = entry
-                    # else : 
+
+                if not edit: 
+                    self.add_image_entries[field] = entry
                 
             else :
                 self.image_preview = ctk.CTkLabel(self.frame_main_content, text="No image selected", width=200, height=200, font=self.font_button)
                 self.image_preview.pack(pady=10)
                 
                 if edit :
-                    image_bytes = data2
-                    img = Image.open(io.BytesIO(image_bytes)) 
+                    img = Image.open(data2) 
                     ctk_image = self.resize_image (img, 200, dimension = "height")
                     self.image_preview.configure(image=ctk_image, text="")
                     self.image_preview.image = ctk_image  
 
     def add_image(self):
-        id_author__images = self.add_image_entries['id_author__images'].get()
+        id_author__images = self.add_image_entries['id_author__images'].get_id_from_value()
         rating = self.add_image_entries['rating'].get()
         classification = self.add_image_entries['classification'].get()
 
@@ -306,15 +316,12 @@ class ImageManagerApp:
             print(f"Error adding image: {e}")    
 
     def delete_image(self, id_image):
-        # Delete the image from the database
         self.cursor.execute("DELETE FROM images WHERE id_image=?", (id_image,))
         self.conn.commit()
-        
-        # Clear the frame and provide feedback
+
         self.clear_frame(self.frame_main_content)
         ctk.CTkLabel(self.frame_main_content, text="Image supprimée avec succès.", font=("Helvetica", 20)).pack(pady=20)
 
-        # Optionally, you can refresh the image list or return to a different view
         self.show_display_images()
 
     def update_image(self,id_image):
@@ -343,22 +350,24 @@ class ImageManagerApp:
         # Create a frame to hold the column selection entry and button
         top_frame = ctk.CTkFrame(self.frame_main_content)
         top_frame.pack(fill="x", padx=10, pady=10)
-
+        
         def update_display():
             self.clear_frame(scroll_frame)
             self.destroy_all_tooltips()
 
             cols = int(cols_entry.get())
-            selected_author_id = author_combobox.get()
+
+            # Get the selected author ID or name without overwriting the combobox widget
+            selected_author = author_combobox.get_id_from_value()
 
             # Fetch images based on selected author ID
-            if selected_author_id:
+            if selected_author:
                 images = self.cursor.execute("""
                     SELECT i.id_image, i.id_author__images, i.image, a.author 
                     FROM images i
                     JOIN authors a ON i.id_author__images = a.id_author
                     WHERE a.id_author = ?
-                """, (selected_author_id,)).fetchall()
+                """, (selected_author,)).fetchall()
             else:
                 images = self.cursor.execute("""
                     SELECT i.id_image, i.id_author__images, i.image, a.author 
@@ -382,7 +391,7 @@ class ImageManagerApp:
             def display_row(row_images, fixed_height=None):
                 if fixed_height is None:
                     fixed_height = 1000
-                    total_width = sum(Image.open(io.BytesIO(img[2])).width * (fixed_height / Image.open(io.BytesIO(img[2])).height) for img in row_images)
+                    total_width = sum(Image.open(img[2]).width * (fixed_height / Image.open(img[2]).height) for img in row_images)
                     scale = (max_width - cols * 10) / total_width
                     fixed_height *= scale
 
@@ -390,14 +399,14 @@ class ImageManagerApp:
                 row.pack(fill="x", padx=0, pady=5)
 
                 for img_data in row_images:
-                    img = Image.open(io.BytesIO(img_data[2]))
+                    img = Image.open(img_data[2])
                     ratio = fixed_height / img.height
                     new_width = int(img.width * ratio)
                     resized = img.resize((new_width, int(fixed_height)))
                     ctk_img = ctk.CTkImage(light_image=resized, size=(new_width, int(fixed_height)))
                     label = ctk.CTkLabel(row, image=ctk_img, text="", font=self.default_font)
                     label.pack(side="left", padx=5)
-                    
+
                     mouse_over(img_data[3], img_data[0], label)
 
                 return int(fixed_height)
@@ -421,14 +430,7 @@ class ImageManagerApp:
 
         # Author selection
         ctk.CTkLabel(top_frame, text="Author:", font=self.default_font).pack(side="left", padx=5)
-        
-        # Fetch authors from database
-        authors_data = self.cursor.execute("SELECT id_author, author FROM authors ORDER BY author").fetchall()
-        author_names = [""] + [row[1] for row in authors_data]
-        author_ids = [0] + [row[0] for row in authors_data]  # 0 represents no selection
-        
-        author_combobox = StyledAutocompleteCombobox(top_frame, values=[author_names, author_ids], width=150, font=self.default_font)
-        author_combobox.pack(side="left", padx=5)
+        author_combobox = self.m_author_combobox(top_frame, all_author=True)
 
         # Create a scrollable frame to hold the images
         scroll_frame = ctk.CTkScrollableFrame(self.frame_main_content)
@@ -440,6 +442,18 @@ class ImageManagerApp:
         # Bind the destroy_all_tooltips method to clicks on the main window
         self.master.bind("<Button-1>", lambda event: self.destroy_all_tooltips())
     
+    def m_author_combobox(self, frame, all_author=False):
+        authors_data = self.cursor.execute("SELECT id_author, author FROM authors ORDER BY author").fetchall()
+        if all_author :
+            author_names = [""] + [row[1] for row in authors_data]
+            author_ids = [0] + [row[0] for row in authors_data]
+        else : 
+            author_names = [row[1] for row in authors_data]
+            author_ids = [row[0] for row in authors_data]  # 0 represents no selection
+        author_combobox = idStyledAutocompleteCombobox(frame, values=[author_names, author_ids], width=150, font=self.default_font)
+        author_combobox.pack(side="left", padx=5)
+        return(author_combobox)
+
     def show_display_images_mouse_over(self):
         self.show_display_images(mouse_over=True, click_callback=None)
         
@@ -482,7 +496,8 @@ class ImageManagerApp:
             widget.destroy()
             
     def select_image(self):
-        file_path = filedialog.askopenfilename(filetypes=[("Image files", "*.jpg *.jpeg *.png *.gif *.bmp *.webp")])
+        filetypes_string = " ".join(f"*{ext}" for ext in self.valid_extensions)
+        file_path = filedialog.askopenfilename(filetypes=[("Image files", filetypes_string)])
         if file_path:
             self.selected_image_path = file_path
             image = Image.open(file_path)

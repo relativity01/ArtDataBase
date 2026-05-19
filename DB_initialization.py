@@ -3,7 +3,6 @@ import os
 import sys
 from pathlib import Path
 from typing import List, Dict
-
 current_directory = Path(__file__).parent.resolve()
 utils_directory = current_directory / "Utils"
 sys.path.extend([str(utils_directory), str(current_directory)])
@@ -29,7 +28,7 @@ class DB_initialization:
                     id_author__images INTEGER,
                     rating INTEGER,
                     classification TEXT,
-                    image BLOB,
+                    image TEXT,
                     FOREIGN KEY(id_author__images) REFERENCES authors(id_author)
                 )
             '''
@@ -61,6 +60,7 @@ class DB_initialization:
 
         conditions["images"]["rating"]="(1-5)"
         conditions["authors"]["author"]="(!)"
+        conditions["images"]["image"]="(path)"
         
         return schema, conditions, types
 
@@ -71,31 +71,26 @@ class DB_initialization:
         authors_table.insert({'author': 'Alan Smithee'})
 
         images_table = Table("test.db", 'images')
-        image_directory = current_directory / "Image"
-        
+        image_directory = Path("Image")
+
         for i in range(1):
             for image_path in image_directory.glob('*'):
-                image_byte = self._path_to_byte(image_path)
                 images_table.insert({
                     'id_author__images': 1,
                     'rating': 4,
                     'classification': 'portrait',
-                    'image': image_byte
+                    'image': str(image_path)  # `image_path` already includes "Image/"
                 })
+                print(image_path)
 
         for i in range(1):
             for image_path in image_directory.glob('*'):
-                image_byte = self._path_to_byte(image_path)
                 images_table.insert({
                     'id_author__images': 2,
                     'rating': 3,
                     'classification': 'photo',
-                    'image': image_byte
+                    'image': str(image_path)
                 })
-
-    @staticmethod
-    def _path_to_byte(image_path: Path) -> bytes:
-        return image_path.read_bytes()
 
     def close_connection(self):
         self.conn.close()
@@ -107,4 +102,4 @@ if __name__ == "__main__":# Utilisation
     schema, conditions, types = db.get_column_positions()
 
     # Affiche les positions des colonnes
-    print(schema, conditions, types)
+    print(schema, "\n", conditions, "\n", types)
