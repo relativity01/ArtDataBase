@@ -14,6 +14,7 @@ from CTkMessagebox import CTkMessagebox
 import time
 import numpy as np
 import re
+import pyautogui
 
 import sys
 import os
@@ -25,12 +26,12 @@ sys.path.insert(1, current_directory)
 
 ### TODO long term : query pour verif si pas de pb genre (enc cours pour vrai faux)
 ### TODO optimiser
-### TODO click molette ouvre l'image choisit en grand (full screen avec le plus grand qui rentre) ou alors ouvre le fichier original avec photo en fullscreen
+### TODO remplace click molette par click right pour ouvrir l'image, et coder click molette pour ouvrir dans une nouvelle fenêtre le edit
 
 from DB_utils import Table, DB, print_all_tables_and_columns
 from AutocompleteCombobox import StyledAutocompleteCombobox, ImageAutocompleteCombobox, idStyledAutocompleteCombobox
 from DB_initialization import DB_initialization
-from Utils import is_path, resize_image
+from Utils import is_path, resize_image, get_text_width
 
 class Main:
     def __init__(self, master, db_name):
@@ -51,7 +52,7 @@ class Main:
         self.navigation_manager = NavigationManager(new_window=new_window)
         self.db_manager = DatabaseManager(self.db_name)
         self.ui_manager = UIManager(self.master, self.navigation_manager, self.db_manager, self.show_choose_db, scaling=int(self.scaling.replace("%", "")) / 100)
-        self.button_manager = ButtonManager(self.master, self.db_manager, self.ui_manager)
+        self.button_manager = ButtonManager(self, self.master, self.db_manager, self.ui_manager)
         self.utils = Utils(self.db_manager)
         self.query_joiner = SQLQueryJoiner(self.utils)
         list_of_table_name_with_displayed_bitable = ["work", "artist", "convention"]
@@ -453,7 +454,8 @@ class NavigationManager:
         self.current_kwargs = None
 
 class ButtonManager:
-    def __init__(self, master, db_manager, ui_manager):
+    def __init__(self, main, master, db_manager, ui_manager):
+        self.main = main
         self.master = master
         self.db_manager = db_manager
         self.ui_manager = ui_manager
@@ -497,6 +499,20 @@ class ButtonManager:
         button = ctk.CTkButton(frame, text=f"Internet", command=lambda : webbrowser.open(url), font=self.default_font)
         return(button)
 
+    def show_in_new_window(self):
+        new_window_toplevel = ctk.CTkToplevel(master=self.master)
+        new_window_toplevel.grab_set()  
+        new_window_toplevel.geometry("800x600")
+        
+        self.main.change_master(new_window_toplevel)            
+        
+        def on_closing():
+            self.main.comeback_master()
+            new_window_toplevel.destroy()
+
+        # Bind the on_closing function to window close event
+        new_window_toplevel.protocol("WM_DELETE_WINDOW", on_closing)
+        return new_window_toplevel
 
 class AddEditManager:
     def __init__(self, main_instance, navigation_manager, utils, db_manager, ui_manager, button_manager, show_choose_db, show_artist_table, list_of_table_name_with_displayed_bitable=[]):
@@ -616,33 +632,26 @@ class AddEditManager:
         if bitable_name:
             self.add_item_entries[table_name][field].append(entry)
         else:
-            self.add_item_entries[table_name][field] = entry
-            
-        def show_in_new_window(event=None):
-            new_window_toplevel = ctk.CTkToplevel(master=self.master)
-            new_window_toplevel.grab_set()  
-            new_window_toplevel.geometry("800x600")
-            
-            self.main.change_master(new_window_toplevel)            
-            
-            def on_closing():
-                self.main.comeback_master()
-                new_window_toplevel.destroy()
-
-            # Bind the on_closing function to window close event
-            new_window_toplevel.protocol("WM_DELETE_WINDOW", on_closing)
-
-            self.show_artist_table(second_page=self.utils.table_name_to_name(foreign_table), new_window=new_window_toplevel)            
+            self.add_item_entries[table_name][field] = entry                       
 
         edit_button = ctk.CTkButton(
             row, 
             text="Edit", 
-            command=lambda: self.show_artist_table(second_page=self.utils.table_name_to_name(foreign_table)), 
+            command=lambda: self.navigation_manager.navigate_to(
+                self.show_artist_table,
+                second_page=self.utils.table_name_to_name(foreign_table),
+                new_window=self.button_manager.show_in_new_window()
+            ), 
             width=100, 
             font=self.default_font
         )
 
-        edit_button.bind('<Button-2>', lambda event: show_in_new_window(event))
+        edit_button.bind('<Button-2>', lambda event: self.navigation_manager.navigate_to(
+            self.show_artist_table,
+            second_page=self.utils.table_name_to_name(foreign_table),
+            new_window=self.button_manager.show_in_new_window()
+        ))
+        edit_button.pack(side="left", padx=5, pady=0)
         edit_button.pack(side="left", padx=5, pady=0)
 
            
@@ -749,33 +758,26 @@ class AddEditManager:
         value_frame = ctk.CTkFrame(row, fg_color="transparent")
         value_frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
         entry = self.button_manager.create_cbbx_from_table_name(value_frame, foreign_table_name, all_item=False)
-        entry.pack(side="top", expand=True, fill="x", padx=0, pady=0)
-            
-        def show_in_new_window(event=None):
-            new_window_toplevel = ctk.CTkToplevel(master=self.master)
-            new_window_toplevel.grab_set()  
-            new_window_toplevel.geometry("800x600")
-            
-            self.main.change_master(new_window_toplevel)            
-            
-            def on_closing():
-                self.main.comeback_master()
-                new_window_toplevel.destroy()
-
-            # Bind the on_closing function to window close event
-            new_window_toplevel.protocol("WM_DELETE_WINDOW", on_closing)
-
-            self.show_artist_table(second_page=self.utils.table_name_to_name(foreign_table_name), new_window=new_window_toplevel)            
+        entry.pack(side="top", expand=True, fill="x", padx=0, pady=0)         
 
         edit_button = ctk.CTkButton(
             row, 
             text="Edit", 
-            command=lambda: self.show_artist_table(second_page=self.utils.table_name_to_name(foreign_table_name)), 
+            command=lambda: self.navigation_manager.navigate_to(
+                self.show_artist_table,
+                second_page=self.utils.table_name_to_name(foreign_table_name),
+                new_window=self.button_manager.show_in_new_window()
+            ), 
             width=100, 
             font=self.default_font
         )
 
-        edit_button.bind('<Button-2>', lambda event: show_in_new_window(event))
+        edit_button.bind('<Button-2>', lambda event: self.navigation_manager.navigate_to(
+            self.show_artist_table,
+            second_page=self.utils.table_name_to_name(foreign_table_name),
+            new_window=self.button_manager.show_in_new_window()
+        ))
+        edit_button.pack(side="left", padx=5, pady=0)
         edit_button.pack(side="left", padx=5, pady=0)
 
         if related_item:
@@ -835,11 +837,11 @@ class AddEditManager:
             nav_frame = ctk.CTkFrame(self.frame_button, fg_color="transparent")
             nav_frame.pack(side="right", padx=10)
             ctk.CTkButton(nav_frame, text="<", 
-                        command=lambda: self.navigate_to_id(table_name, id, direction="backward"),  # On spécifie direction "backward"
+                        command=lambda: self.navigation_manager.navigate_to(self.navigate_to_id, table_name, id, direction="backward"),  # On spécifie direction "backward"
                         font=self.font_button, width=30).pack(side="left", padx=5)
 
             ctk.CTkButton(nav_frame, text=">", 
-                        command=lambda: self.navigate_to_id(table_name, id, direction="forward"),  # On spécifie direction "forward"
+                        command=lambda:self.navigation_manager.navigate_to(self.navigate_to_id, table_name, id, direction="forward"),  # On spécifie direction "forward"
                         font=self.font_button, width=30).pack(side="left", padx=5)
 
 
@@ -1071,7 +1073,6 @@ class AddEditManager:
         relations_to_delete = existing_relations - new_relations
         for row in relations_to_delete:
             dict_to_delete = dict(zip(data.keys(), row))
-            print(dict_to_delete)
             bitable.delete(dict_to_delete)
 
         # Add new relations
@@ -1079,7 +1080,6 @@ class AddEditManager:
         relations_to_add = new_relations - existing_relations
         for row in relations_to_add:
             dict_to_add = dict(zip(data.keys(), row))
-            print(dict_to_add)
             bitable.insert(dict_to_add) 
                     
     def delete_and_actualize(self, table_name, id):
@@ -1257,7 +1257,7 @@ class AddEditManager:
         self.entry = idStyledAutocompleteCombobox(
             frame, 
             values=L_data_artist, 
-            command=lambda id: self.navigation_manager.navigate_to(table_name_of_work, id), 
+            command=lambda id: self.navigation_manager.navigate_to(self.show_edit_item, table_name_of_work, id), 
             font=self.font_button, 
             width=300, 
             dropdown_height=350
@@ -1287,6 +1287,7 @@ class DisplayManager:
         self.ui_manager.clear()
         self.ui_manager.classical_display()
         self.ui_manager.title(f"Display {self.utils.table_name_to_name(table_name)}")
+        print("show display params", params)
         
         self.frame_main_content = self.ui_manager.frame_main_content
 
@@ -1294,24 +1295,24 @@ class DisplayManager:
                     command=lambda: self.navigation_manager.navigate_to(self.add_edit_manager.show_add_item, table_name), 
                     font=self.font_button).pack(side="right", padx=10)
             
+        # Store references at class level
+        self.current_all_cbbx = {}
+        self.current_all_entry = {}
+        self.init_query = query
+        self.current_query = query
+            
         def update():
-            return self.update_display(table_name, query, params, all_cbbx, all_entry, scroll_frame, cols_entry, is_work, **kwargs)
+            return self.update_display(table_name, self.current_query, params, self.current_all_cbbx, self.current_all_entry, scroll_frame, cols_entry, is_work, **kwargs)
         
         top_frame, first_row_frame, cols_entry, scroll_frame = self._create_display_layout(update, is_work)
         
-        if not is_work:
-            table_name_key = f"id_{table_name}"       
-            params = 3*[table_name_key] + list(params)
-            params = tuple(params)
-            query = self.query_joiner.add_interrogation_to_query(query, table_name)
-            
-            all_cbbx_table_name += [table_name]
+        self._create_dynamic_layout(top_frame, first_row_frame, table_name, all_cbbx_table_name, all_entry_condition)
         
-        all_cbbx, all_entry = self._create_dynamic_layout(top_frame, first_row_frame, all_cbbx_table_name, all_entry_condition)
         update()
         self.master.bind("<Button-1>", lambda event: self.tk_manager.destroy_all_tooltips())
 
-    def _create_dynamic_layout(self, top_frame, first_row_frame, all_cbbx_table_name, all_entry_condition):
+    def _create_dynamic_layout(self, top_frame, first_row_frame, table_name, all_cbbx_table_name, all_entry_condition):
+        self.minimal_cbbx_width = 200
         all_cbbx = {}
         all_entry = {}
         current_row_frame = first_row_frame
@@ -1321,74 +1322,175 @@ class DisplayManager:
             new_row_frame.pack(side="top", fill="x", padx=5, pady=(0,5))
             return new_row_frame
 
-        def will_overflow(widget):
+        def will_overflow(current_row_frame, widget):
             total_width = sum(child.winfo_reqwidth() for child in current_row_frame.winfo_children()) + widget.winfo_reqwidth()
             return total_width > self.master.winfo_width() - 20
 
-        for table_name_cbbx in all_cbbx_table_name:
-            label = ctk.CTkLabel(current_row_frame, text=f"{self.utils.table_name_to_name(table_name_cbbx)}:", font=self.default_font)
-            cbbx = self.button_manager.create_cbbx_from_table_name(current_row_frame, table_name_cbbx, width=200, pack=False, all_item=True)
-           
+        def create_control_buttons(parent_frame, table_name_cbbx):
+            button_frame = ctk.CTkFrame(parent_frame, fg_color="pink")
+            button_frame.pack(side="left", padx=5)
+            
+            def add_new_cbbx():
+                print("\n", "press on +")
+                new_table_names = list(all_cbbx_table_name)
+                current_indices = [i for i, name in enumerate(new_table_names) if name == table_name_cbbx]
+                last_index = current_indices[-1] if current_indices else -1
+                new_table_names.insert(last_index + 1, table_name_cbbx)
+                
+                clear_layout()
+                self._create_dynamic_layout(top_frame, first_row_frame, table_name, new_table_names, all_entry_condition)
+            
+            def remove_last_cbbx():
+                current_indices = [i for i, name in enumerate(all_cbbx_table_name) if name == table_name_cbbx]
+                if len(current_indices) > 1:
+                    new_table_names = list(all_cbbx_table_name)
+                    index_to_remove = current_indices[-1]
+                    new_table_names.pop(index_to_remove)
+                    
+                    clear_layout()
+                    self._create_dynamic_layout(top_frame, first_row_frame, new_table_names, all_entry_condition)
+            
+            add_btn = ctk.CTkButton(button_frame, text="+", width=35, font=self.default_font, command=add_new_cbbx)
+            remove_btn = ctk.CTkButton(button_frame, text="-", width=35, font=self.default_font, command=remove_last_cbbx)
+            remove_btn.pack(side="left", padx=(0, 2))
+            add_btn.pack(side="left", padx=(2, 0))
+            
+            return button_frame
+
+        def clear_layout():
+            # Clear all existing frames except first_row_frame
+            for child in top_frame.winfo_children():
+                if child != first_row_frame:
+                    child.destroy()
+            # Clear first_row_frame
+            for child in first_row_frame.winfo_children():
+                if isinstance(child, ctk.CTkFrame):
+                    child.destroy()
+
+        def handle_overflow(current_row_frame, label_and_value_frame, label, cbbx_or_entry, text=None, table_name_cbbx=None):
+            if will_overflow(current_row_frame, label) or will_overflow(current_row_frame, cbbx_or_entry):
+                current_row_frame = create_new_row()
+                label_and_value_frame.destroy()
+                
+                if text is None:
+                    label_and_value_frame, label, cbbx_or_entry = handle_table_name_cbbx(current_row_frame, table_name_cbbx)
+                else:
+                    label_and_value_frame, label, cbbx_or_entry = handle_table_name_entry(current_row_frame, text)
+
+            return current_row_frame, label_and_value_frame, cbbx_or_entry
+
+        def handle_table_name_cbbx(current_row_frame, table_name_cbbx):
+            label_and_value_frame = ctk.CTkFrame(current_row_frame, fg_color="orange")
+            label_and_value_frame.pack(side="left", padx=0, pady=0, fill="x", expand=True)
+            
+            label = ctk.CTkLabel(label_and_value_frame, text=f"{self.utils.table_name_to_name(table_name_cbbx)}:", font=self.default_font)
+            cbbx = self.button_manager.create_cbbx_from_table_name(label_and_value_frame, table_name_cbbx, width=self.minimal_cbbx_width, pack=False, all_item=True)
+            
             label.pack(side="left", padx=5)
             cbbx.pack(side="left", padx=5, fill="x", expand=True)
             
-            # Forcer la mise à jour de l'interface graphique pour calculer les dimensions
-            self.master.update_idletasks()
-
-            if will_overflow(label) or will_overflow(cbbx):
-                current_row_frame = create_new_row()
-                label.destroy()
-                cbbx.destroy()
-                label = ctk.CTkLabel(current_row_frame, text=f"{self.utils.table_name_to_name(table_name_cbbx)}:", font=self.default_font)
-                cbbx = self.button_manager.create_cbbx_from_table_name(current_row_frame, table_name_cbbx, width=200, pack=False, all_item=True)
-                
-                label.pack(side="left", padx=5)
-                cbbx.pack(side="left", padx=5)
-                self.master.update_idletasks()
-
-            all_cbbx[table_name_cbbx] = cbbx
-
-        for label, default in all_entry_condition.items():
-            label_widget = ctk.CTkLabel(current_row_frame, text=label, font=self.default_font)
-            entry = ctk.CTkEntry(current_row_frame, font=self.default_font)
-            entry.insert(0, f"{default}")
-
-            # Mesurer la largeur du texte et ajuster l'entrée
-            font = tkFont.Font(family=self.default_font[0], size=self.default_font[1])
-            text_width = font.measure(default)
-            entry_width = text_width + 20  # Ajouter 20 pixels de marge
-            if entry_width > 400:
-                entry_width = 400  # Limiter la largeur à 400 pixels si elle dépasse
-
-            entry.configure(width=entry_width)  # Configurer la largeur de l'entrée
+            # Create control buttons after the combobox is packed
+            create_control_buttons(label_and_value_frame, table_name_cbbx)
             
-            label_widget.pack(side="left", padx=5)
+            # Force geometry update
+            label_and_value_frame.update_idletasks()
+            
+            return label_and_value_frame, label, cbbx
+
+        def handle_table_name_entry(current_row_frame, text):
+            label_and_value_frame = ctk.CTkFrame(current_row_frame, fg_color="blue")
+            label_and_value_frame.pack(side="left", padx=0, pady=0)
+            
+            label = ctk.CTkLabel(label_and_value_frame, text=text, font=self.default_font)
+            entry = ctk.CTkEntry(label_and_value_frame, font=self.default_font)
+            entry.insert(0, f"{all_entry_condition[text]}")
+            
+            text_width = get_text_width(all_entry_condition[text], self.default_font)
+            entry_width = min(text_width + 20, 400)
+            entry.configure(width=entry_width)
+            
+            label.pack(side="left", padx=5)
             entry.pack(side="left", padx=5)
-            self.master.update_idletasks()
+            
+            # Force geometry update
+            label_and_value_frame.update_idletasks()
+            
+            return label_and_value_frame, label, entry
 
-            if will_overflow(label_widget) or will_overflow(entry):
-                current_row_frame = create_new_row()
-                label_widget.destroy()
-                entry.destroy()
-                label_widget = ctk.CTkLabel(current_row_frame, text=label, font=self.default_font)
-                entry = ctk.CTkEntry(current_row_frame, font=self.default_font, width=entry_width)
-                entry.insert(0, f"{default}")
+        def no_oversize_cbbx(table_name_cbbx, cbbx):
+            if not cbbx.winfo_exists():
+                return cbbx
+                
+            text = f"{self.utils.table_name_to_name(table_name_cbbx)}:"
+            button_frame = [widget for widget in cbbx.master.winfo_children()][-1]
+            button_frame.destroy()
+            cbbx.destroy()
+            
+            label_and_value_frame = cbbx.master
+            label_and_value_frame.pack_forget()
+            label_and_value_frame.configure(width=get_text_width(text, self.default_font) + 400 + 5*2)
+            label_and_value_frame.pack(side="left", padx=0, pady=0)
+            
+            new_cbbx = self.button_manager.create_cbbx_from_table_name(label_and_value_frame, table_name_cbbx, width=self.minimal_cbbx_width, pack=False, all_item=True)
+            new_cbbx.pack(side="left", padx=5)
+            
+            if table_name_cbbx is not None:
+                create_control_buttons(label_and_value_frame, table_name_cbbx)
+                
+            return new_cbbx
 
-                # Pack à nouveau les widgets dans la nouvelle ligne
-                label_widget.pack(side="left", padx=5)
-                entry.pack(side="left", padx=5)
-                self.master.update_idletasks()
+        # Create initial layout
+        for table_name_cbbx in all_cbbx_table_name:
+            all_cbbx[table_name_cbbx] = []
+        for table_name_cbbx in all_cbbx_table_name:
+            label_and_value_frame, label, cbbx = handle_table_name_cbbx(current_row_frame, table_name_cbbx)
+            current_row_frame, label_and_value_frame, cbbx = handle_overflow(
+                current_row_frame, label_and_value_frame, label, cbbx, table_name_cbbx=table_name_cbbx
+            )
+            all_cbbx[table_name_cbbx].append(cbbx)
+        
+        # Adjust size immediately if needed
+        for table_name_cbbx in all_cbbx_table_name:
+            top_frame.update_idletasks()
+            if cbbx.winfo_exists() and cbbx.winfo_width() > 500:
+                new_cbbx = no_oversize_cbbx(table_name_cbbx, cbbx)
+                all_cbbx[table_name_cbbx] = new_cbbx
 
-            all_entry[label] = entry
+        # Now create entries after all comboboxes are properly sized
+        for text in all_entry_condition:
+            label_and_value_frame, label, entry = handle_table_name_entry(current_row_frame, text)
+            current_row_frame, label_and_value_frame, entry = handle_overflow(
+                current_row_frame, label_and_value_frame, label, entry, text=text
+            )
+            all_entry[text] = entry
+            
+        self.current_all_cbbx = all_cbbx
+        self.current_all_entry = all_entry
 
-        return all_cbbx, all_entry
+        print("before", self.init_query)
+        query = self.init_query
+        for foreign_table_name in self.current_all_cbbx.keys():
+            # Only add the JOIN once per foreign table, regardless of how many comboboxes
+            if self.utils.is_foreign_key(table_name, f"id_{foreign_table_name}"):
+                query = self.query_joiner.add_join_foreign_table_to_query(query, table_name, foreign_table_name)
+            else:
+                query = self.query_joiner.add_join_bitable_to_query(query, table_name, self.utils.get_bitable_name(table_name, foreign_table_name))
+            # Add interrogation marks for each instance of the combobox
+            for i in range(len(self.current_all_cbbx[foreign_table_name])):
+                print(i)
+                query = self.query_joiner.add_interrogation_to_query(query, foreign_table_name)
+        
+        print("after", query)
+        self.current_query = query
 
+                
+        
     def _create_display_layout(self, update, is_work):
         top_frame = ctk.CTkFrame(self.frame_main_content, fg_color="transparent")
         top_frame.pack(side="top", fill="both", padx=0, pady=0)
 
         first_row_frame = ctk.CTkFrame(top_frame, fg_color="transparent")
-        first_row_frame.pack(side="top", fill="x", padx=10, pady=0)
+        first_row_frame.pack(side="top", fill="x", padx=5, pady=0)
 
         update_button = ctk.CTkButton(first_row_frame, text="Update", command=update, font=self.font_button)
         update_button.pack(side="left", padx=(0, 5))
@@ -1411,15 +1513,24 @@ class DisplayManager:
         self.tk_manager.destroy_all_tooltips()
 
         nb_cols = int(cols_entry.get())
-        cbbx_id = {f"id_{table_name_cbbx}": cbbx.get_id() for table_name_cbbx, cbbx in all_cbbx.items()}
+        cbbx_id = {f"id_{table_name_cbbx}": [cbbx.get_id() for cbbx in cbbx_list] for table_name_cbbx, cbbx_list in all_cbbx.items()}
+        print("cbbx_id", cbbx_id)
         if "id_PG" in cbbx_id.keys():  # by default put id_PG as SFW (so that it is not cringe)
-            if cbbx_id["id_PG"] == None: cbbx_id["id_PG"] = 2
-        true_params = [cbbx_id[param] for param in params]
+            if cbbx_id["id_PG"] == [None]: cbbx_id["id_PG"] = [2]
+        true_params = []
+        for param in params:
+            L_sublist_value = cbbx_id[param]
+            value = L_sublist_value[0]
+            true_params += 3*[value] + (len(L_sublist_value)-1)*[value]
+        print(true_params)
+        print(len(true_params))
+        tuple_params = tuple(true_params)
 
         for label, entry in all_entry.items():
             query = query.replace("ORDER", f"AND {table_name}.{label.lower()}{entry.get()} ORDER")
-        print("update_display \n",query, tuple(true_params), "\n")
-        items = self.db_manager.cursor.execute(query, tuple(true_params)).fetchall()
+        print(query, tuple_params)
+        # print(len(true_params))
+        items = self.db_manager.cursor.execute(query, tuple_params).fetchall()
         main_grid, extra_items, max_width = self._update_helper(items, nb_cols, scroll_frame)
 
         if is_work :
@@ -1673,28 +1784,17 @@ class DisplayManager:
 
         for foreign_key in all_foreign_key:
             foreign_table_name = foreign_key.replace("id_", "")
-            query = self.query_joiner.add_interrogation_to_query(query, foreign_table_name)
-            print("\n end add_interrogation_to_query ", query, "\n")
-            query = self.query_joiner.add_join_foreign_table_to_query(query, table_name, foreign_table_name)
-            params += 3*[foreign_key]
+            params += [foreign_key]
             all_cbbx_table_name.append(foreign_table_name)
-            print("\n end add_join_foreign_table_to_query ", query, "\n")
-        
-        print("1/2 show_display_helper_helper \n",query, tuple(params), "\n")
         
         for bitable_name in bitables:
             foreign_table_name = self.utils.get_foreign_table_name(bitable_name, table_name)
             foreign_key = f"id_{foreign_table_name}"          
-            query = self.query_joiner.add_interrogation_to_query(query, foreign_table_name)
-            query = self.query_joiner.add_join_bitable_to_query(query, table_name, bitable_name)
-            params += 3*[foreign_key]
+            params += [foreign_key]
             all_cbbx_table_name.append(foreign_table_name)
-        
-        print("show_display_helper_helper \n",query, tuple(params), "\n")
             
         return (query, tuple(params), all_cbbx_table_name)
             
-
         
 class ToolkitManager:
     def __init__(self, master, navigation_manager, ui_manager, add_edit_manager):
@@ -1751,24 +1851,27 @@ class ToolkitManager:
 
     def click_callback(self, item_to_mouse_over, label_to_bind, table_name, relative_path=None):
         label_to_bind.bind("<Button-1>", lambda event: self.navigation_manager.navigate_to(self.add_edit_manager.show_edit_item, table_name, item_to_mouse_over))
+        label_to_bind.bind('<Button-2>', lambda event: self.button_manager.show_in_new_window())
         
         if relative_path:
             def open_image(event):
-                if event.num == 2:  # 2 correspond au clic de la molette
+                if event.num == 3:  # Right click
                     file_path = os.path.join(self.base_path, relative_path)
                     if os.path.exists(file_path):
                         try:
                             work = Image.open(file_path)
-                            work.show()  # Ceci ouvrira l'image avec le visualiseur par défaut
+                            work.show()  # Opens in default viewer
+                            pyautogui.press('f11')
                         except Exception as e:
-                            print(f"Erreur lors de l'ouverture de l'image: {e}")
+                            print(f"Error opening image: {e}")
                     else:
-                        print(f"Le fichier {file_path} n'existe pas.")
-            
-            label_to_bind.bind("<Button-2>", open_image)
+                        print(f"File {file_path} does not exist.")
+
+            # Bind to label
+            label_to_bind.bind("<Button-3>", open_image)  # Right click
 
 class UIManager:
-    def __init__(self, master, navigation_manager, db_manager, show_choose_db, scaling=1.3):
+    def __init__(self, master, navigation_manager, db_manager, show_choose_db, scaling=1):
         self.master = master
         self.navigation_manager = navigation_manager
         self.db_manager = db_manager
@@ -1930,13 +2033,13 @@ class Utils:
         self.field_types = self.db_manager.field_types
         
     def is_primary_key(self, table_name, field):
-        return "id_" in field and table_name == field.replace("id_", "")
+        return "id_" in field and table_name == field.replace("id_", "") and field in self.field_positions[table_name].keys()
     
     def is_bitable_key(self, table_name, field):
-        return "id_" in field and "__" in table_name
+        return "id_" in field and "__" in table_name and field in self.field_positions[table_name].keys()
     
     def is_foreign_key(self, table_name, field):
-        return "id_" in field and table_name!=field.replace("id_", "")
+        return "id_" in field and table_name!=field.replace("id_", "") and field in self.field_positions[table_name].keys()
 
     def is_boolean_field(self, table_name, field):
         return self.field_types[table_name][field] == "BOOLEAN"
@@ -1965,6 +2068,10 @@ class Utils:
         for field in self.get_all_field(table_name):
             if self.is_foreign_key(table_name, field): all_foreign_key.append(field)
         return all_foreign_key
+    
+    def get_bitable_name (self, table_name, foreign_table_name):
+        bitable_name = f"{table_name}__{foreign_table_name}" if f"{table_name}__{foreign_table_name}" in self.field_positions.keys() else f"{foreign_table_name}__{table_name}"
+        return bitable_name
 
     def is_bitable(self, table_name):
         return "__" in table_name
@@ -1987,7 +2094,6 @@ class SQLQueryJoiner:
     def split_subqueries(self, query):
         # Convert to uppercase for easier SELECT detection
         i = 0
-        result = ""
         while i < len(query):
             if query[i] == "(":
                 # Look ahead to check if this is followed by SELECT
@@ -2025,8 +2131,55 @@ class SQLQueryJoiner:
                         if query[i] == " " and count==2:
                             count += 1
                         i += 1
-                    
                     return query[:start_pos], query[start_pos:i], query[i:]
+            i += 1
+            
+        i = 0
+        join_bool=False
+        while i < len (query):
+            start_pos = i
+            # Look backwards to remove any JOIN clause associated with this subquery
+            prev_text = query[:start_pos]
+            join_keywords = ["INNER JOIN", "LEFT JOIN", "RIGHT JOIN", "LEFT OUTER JOIN", "RIGHT OUTER JOIN", "JOIN"]
+            
+            for join in join_keywords:
+                if prev_text.strip().endswith(join):
+                    # Remove the JOIN clause
+                    start_pos = start_pos - len(join) - 2 # for blank space since i use strip
+                    join_bool=True
+                    break
+            
+            if join_bool:
+                count = 0
+                while i < len(query) and count != 3:
+                    if query[i] == "=" and count==0:
+                        count += 1
+                    if query[i] == "." and count==1:
+                        count += 1
+                    if query[i] == " " and count==2:
+                        count += 1
+                    for join in join_keywords:
+                        prev_text = query[:i]
+                        if prev_text.strip().endswith(join):
+                            count=0
+                    i += 1
+                return query[:start_pos], query[start_pos:i], query[i:]
+            i += 1
+            
+        i = 0
+        while i < len (query):
+            start_pos = i
+            prev_text = query[:i]
+            if prev_text.strip().endswith("FROM"):
+                # Remove the FROM clause
+                start_pos = start_pos - len("FROM")
+                
+                count = 0
+                while i < len(query) and count != 2:
+                    if query[i] == " ":
+                        count += 1
+                    i += 1            
+                return query[:start_pos], query[start_pos:i], query[i:]
             i += 1
 
     def add_join_bitable_to_query(self, query, table_name, bitable_name):        
@@ -2050,28 +2203,48 @@ class SQLQueryJoiner:
         return split_query[0] + f"FROM {table_name}" + "".join(L) + split_query[1]
 
     def add_interrogation_to_query(self, query, table_name_condition):
-        # First remove any subqueries to simplify the query
-        before_sub_query, sub_query, after_sub_query = self.split_subqueries(query)
-        
         table_name_key = f"id_{table_name_condition}"
-        
-        if "ORDER BY " in after_sub_query:
-            item_to_split = "ORDER BY "
-        elif "GROUP BY " in after_sub_query:
-            item_to_split = "GROUP BY "
-        else:
-            item_to_split = ""
-            
-        query_order = after_sub_query.split(item_to_split) if item_to_split != "" else [after_sub_query, ""]
         condition = f"( ? IS NULL OR ? = 'ALL' OR {table_name_condition}.{table_name_key} = ? )"
         
-        if "WHERE" in after_sub_query:
-            query_add = " AND "
-        else:
-            query_add = " WHERE "
+        # For AND condition (& sign)
         
-        query = before_sub_query + sub_query + query_add + condition + item_to_split + query_order[1]
+        # EXISTS (SELECT 1 FROM work__ambiance wa1 
+        #         JOIN ambiance a1 ON wa1.id_ambiance = a1.id_ambiance 
+        #         WHERE wa1.id_work = work.id_work AND a1.id_ambiance = ?)
+        # AND 
+        # EXISTS (SELECT 1 FROM work__ambiance wa2 
+        #         JOIN ambiance a2 ON wa2.id_ambiance = a2.id_ambiance 
+        #         WHERE wa2.id_work = work.id_work AND a2.id_ambiance = ?)
+        
+        if condition in query:
+            print("ok")
+            query = query.replace(condition, condition.replace(")", f"OR {table_name_condition}.{table_name_key} = ? )"))
+        
+        else :
+            # First remove any subqueries to simplify the query
+            # print ("query", "\n", query, "\n")
+            before_sub_query, sub_query, after_sub_query = self.split_subqueries(query)
+            # print("split_query", "\n", before_sub_query, "\n", sub_query, "\n", after_sub_query, "\n")
+            
+            
+            if "GROUP BY " in after_sub_query:
+                item_to_split = "GROUP BY "
+            elif "ORDER BY " in after_sub_query:
+                item_to_split = "ORDER BY "
+            else:
+                item_to_split = ""
+                
+            query_order = after_sub_query.split(item_to_split) if item_to_split != "" else [after_sub_query, ""]
+            
+            if "WHERE" in after_sub_query:
+                query_add = " AND "
+            else:
+                query_add = " WHERE "
+                            
+            # print("add_interrogation_to_query", "\n", before_sub_query, "\n",sub_query, "\n", query_order[0], "\n", query_add, "\n", condition, "\n", item_to_split, "\n", query_order[1])
+            query = before_sub_query + sub_query + query_order[0] + query_add + condition + item_to_split + query_order[1]
         return query
+
 
 class DatabaseManager:
     def __init__(self, db_name : bool):

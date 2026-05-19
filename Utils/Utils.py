@@ -1,4 +1,6 @@
 import customtkinter as ctk
+import tkinter as tk
+from tkinter import font as tkFont
 
 def is_path (whatever, valid_extensions):
     if isinstance(whatever,str):
@@ -8,9 +10,6 @@ def is_path (whatever, valid_extensions):
         return(False)
     return(False)
 
-def table_name_to_name(table_name):
-        name = table_name.replace("_"," ")
-        return name.title()
 
 def resize_image(img, length_goal, dimension="height"):
     dim_map = {
@@ -21,4 +20,8 @@ def resize_image(img, length_goal, dimension="height"):
     resized = img.resize(new_size)
     return ctk.CTkImage(light_image=resized, size=new_size)
 
+def get_text_width (text, font):
+    font = tkFont.Font(family=font[0], size=font[1])
+    text_width = font.measure(text)
+    return(text_width)
 
