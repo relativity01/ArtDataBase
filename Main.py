@@ -49,7 +49,7 @@ class Main:
     def initialisation(self, new_window=True):
         self.navigation_manager = NavigationManager(new_window=new_window)
         self.db_manager = DatabaseManager(self.db_name)
-        self.ui_manager = UIManager(self.master, self.navigation_manager, self.db_manager, self.show_choose_db)
+        self.ui_manager = UIManager(self.master, self.navigation_manager, self.db_manager, self.show_choose_db, scaling=1.3)# scaling = int(self.scaling.replace("%", "")) / 100)
         self.button_manager = ButtonManager(self.master, self.db_manager, self.ui_manager)
         self.utils = Utils(self.db_manager)
         self.add_edit_manager = AddEditManager(self, self.navigation_manager, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.show_choose_db, self.show_artist_table)
@@ -745,8 +745,33 @@ class AddEditManager:
         value_frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
         entry = self.button_manager.create_cbbx_from_table_name(value_frame, foreign_table_name, all_item=False)
         entry.pack(side="top", expand=True, fill="x", padx=0, pady=0)
-        ctk.CTkButton(row, text="Edit", command= lambda : self.show_artist_table(second_page=self.utils.table_name_to_name(foreign_table_name)), width=100, font=self.default_font).pack(side="left", padx=(0,5), pady=0)
+            
+        def show_in_new_window(event=None):
+            new_window_toplevel = ctk.CTkToplevel(master=self.master)
+            new_window_toplevel.grab_set()  
+            new_window_toplevel.geometry("800x600")
+            
+            self.main.change_master(new_window_toplevel)            
+            
+            def on_closing():
+                self.main.comeback_master()
+                new_window_toplevel.destroy()
 
+            # Bind the on_closing function to window close event
+            new_window_toplevel.protocol("WM_DELETE_WINDOW", on_closing)
+
+            self.show_artist_table(second_page=self.utils.table_name_to_name(foreign_table_name), new_window=new_window_toplevel)            
+
+        edit_button = ctk.CTkButton(
+            row, 
+            text="Edit", 
+            command=lambda: self.show_artist_table(second_page=self.utils.table_name_to_name(foreign_table_name)), 
+            width=100, 
+            font=self.default_font
+        )
+
+        edit_button.bind('<Button-2>', lambda event: show_in_new_window(event))
+        edit_button.pack(side="left", padx=5, pady=0)
 
         if related_item:
             id_value, value = related_item[0], related_item[1]
@@ -1431,6 +1456,8 @@ class DisplayManager:
         def display_row(row_media, fixed_height=None):
             if fixed_height is None:
                 fixed_height = 1000
+                for img in row_media:
+                    print("\n", current_directory, "\n", img[2], "\n", "\n") 
                 total_width = sum(
                     get_media_dimensions(os.path.join(current_directory, img[2]))[0] * (fixed_height / get_media_dimensions(os.path.join(current_directory, img[2]))[1])
                     for img in row_media
@@ -1743,7 +1770,7 @@ class ToolkitManager:
             label_to_bind.bind("<Button-2>", open_image)
 
 class UIManager:
-    def __init__(self, master, navigation_manager, db_manager, show_choose_db):
+    def __init__(self, master, navigation_manager, db_manager, show_choose_db, scaling=1.3):
         self.master = master
         self.navigation_manager = navigation_manager
         self.db_manager = db_manager
@@ -1763,7 +1790,7 @@ class UIManager:
 
         ctk.set_appearance_mode("light")
         ctk.set_default_color_theme("blue")
-        ctk.set_widget_scaling(1)
+        ctk.set_widget_scaling(scaling)
         self.font_title = ("Helvetica", 50)
         self.font_button = ("Helvetica", 35)
         self.fg_color = ctk.ThemeManager.theme["CTk"]["fg_color"]
