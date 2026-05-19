@@ -11,6 +11,7 @@ from copy import deepcopy
 import webbrowser
 import cv2
 from CTkMessagebox import CTkMessagebox
+import time
 
 import sys
 import os
@@ -35,7 +36,7 @@ class Main:
         self.db_manager = DatabaseManager(db_name)
         self.ui_manager = UIManager(self.master, self.navigation_manager, self.db_manager, self.show_choose_db)
         self.button_manager = ButtonManager(self.master, self.db_manager, self.ui_manager)
-        self.utils = Utils(self.db_manager, self.button_manager)
+        self.utils = Utils(self.db_manager)
 
         self.font_title = self.ui_manager.font_title
         self.font_button = self.ui_manager.font_button
@@ -423,61 +424,75 @@ class AddEditManager:
 
         self.handle_n_n_relations(form_frame, table_name, item_data)
 
-    def create_field(self, form_frame, table_name, field, item_data):
+    def create_field(self, form_frame, table_name, field, item_data, bitable_name=False):
         if self.utils.is_media_field(table_name, field):
-            self.create_media_field(table_name, field, item_data)
+            self.create_media_field(table_name, field, item_data, bitable_name=bitable_name)
         else:
             row = ctk.CTkFrame(form_frame)
             row.pack(fill="x", pady=5, padx=5)
-            label = self.utils.get_field_label(table_name, field)
+            label = self.utils.field_name_to_name(table_name, field)
             ctk.CTkLabel(row, text=label, width=self.ctklable_width, font=self.default_font).pack(side="left", padx=5)
             
             if self.utils.is_primary_key(table_name, field):
-                self.create_primary_key_field(row, table_name, field, item_data)
+                self.create_primary_key_field(row, table_name, field, item_data, bitable_name=bitable_name)
             elif self.utils.is_foreign_key(table_name, field):
-                self.create_foreign_key_field(row, table_name, field, item_data)
+                self.create_foreign_key_field(row, table_name, field, item_data, bitable_name=bitable_name)
             elif self.utils.is_url_field(table_name, field):
-                self.create_url_field(row, table_name, field, item_data)
+                self.create_url_field(row, table_name, field, item_data, bitable_name=bitable_name)
             elif self.utils.is_boolean_field(table_name, field):
-                self.create_boolean_field(row, table_name, field, item_data)
+                self.create_boolean_field(row, table_name, field, item_data, bitable_name=bitable_name)
             else:
-                self.create_regular_field(row, table_name, field, item_data)
+                self.create_regular_field(row, table_name, field, item_data, bitable_name=bitable_name)
 
-    def create_primary_key_field(self, row, table_name, field, item_data):
+    def create_primary_key_field(self, row, table_name, field, item_data, bitable_name):
         entry = ctk.CTkLabel(row, text=str(item_data[self.field_positions[table_name][field]]), font=self.default_font)
         entry.pack(side="left", fill="x", padx=0)
-        self.add_item_entries[table_name][field] = entry
+        if bitable_name : self.add_item_entries[table_name][field].append(entry)
+        else : self.add_item_entries[table_name][field] = entry
 
-    def create_url_field(self, row, table_name, field, item_data):
-        button = self.button_manager.clickable_url(row, item_data[self.field_positions[table_name][field]])
+    def create_url_field(self, row, table_name, field, item_data, bitable_name):
+        if item_data : url = item_data[self.field_positions[table_name][field]]
+        else : url = None
+        button = self.button_manager.clickable_url(row, url)
         button.pack(side="left", fill="x", padx=0)
-        self.create_regular_field(row, table_name, field, item_data)
+        self.create_regular_field(row, table_name, field, item_data, bitable_name)
 
-    def create_foreign_key_field(self, row, table_name, field, item_data):
+    def create_foreign_key_field(self, row, table_name, field, item_data, bitable_name):
         foreign_table = field.split("id_")[1]
         entry = self.button_manager.create_cbbx_from_table_name(row, foreign_table, all_item=False)
         if item_data:
-            foreign_value = self.utils.get_foreign_key_value(foreign_table, field, item_data[self.field_positions[table_name][field]])
+            foreign_value = self.get_foreign_key_value(foreign_table, field, item_data[self.field_positions[table_name][field]])
             entry.set_with_id(str(foreign_value))
         entry.pack(side="left", expand=True, fill="x", padx=0) 
-        self.add_item_entries[foreign_table][field] = entry
+        if bitable_name : self.add_item_entries[table_name][field].append(entry)
+        else : self.add_item_entries[table_name][field] = entry
         ctk.CTkButton(row, text="Edit", command= lambda : self.show_artist_table(second_page=table_name_to_name(foreign_table)), width=100, font=self.default_font).pack(side="left", padx=0, pady=0)
-
-    def create_boolean_field(self, row, table_name, field, item_data):
+           
+    def get_foreign_key_value(self, table_name, field, id):
+        if table_name=="convention":
+            query = self.button_manager.dropdown_convention_query().split('ORDER')
+            query = query[0].replace(f'{table_name}.id_{table_name},', '') + f"WHERE {table_name}.id_{table_name} = ?" + 'ORDER' + query[1]
+        else : query = f"SELECT {table_name} FROM {table_name} WHERE {field} = ?"
+        data = self.db_manager.cursor.execute(query, (id,)).fetchone()[0]
+        return data
+    
+    def create_boolean_field(self, row, table_name, field, item_data, bitable_name):
         var = ctk.BooleanVar()
         if item_data:
             var.set(bool(item_data[self.field_positions[table_name][field]]))
         checkbox = ctk.CTkCheckBox(row, text="", variable=var, font=self.default_font)
         checkbox.pack(side="left", padx=0)
-        self.add_item_entries[table_name][field] = var
+        if bitable_name : self.add_item_entries[table_name][field].append(var)
+        else : self.add_item_entries[table_name][field] = var
     
-    def create_media_field(self, table_name, field, item_data):
+    def create_media_field(self, table_name, field, item_data, bitable_name):
         self.work_preview = ctk.CTkLabel(self.frame_main_content, text="No work selected", width=200, height=200, font=self.font_button)
         self.work_preview.pack(pady=10)
         
         if item_data:
             selected_work_path = item_data[self.field_positions[field][field]]
-            self.add_item_entries[table_name][field] = selected_work_path
+            if bitable_name : self.add_item_entries[table_name][field].append(selected_work_path)
+            else : self.add_item_entries[table_name][field] = selected_work_path
             if selected_work_path:
                 self.update_work_preview(selected_work_path)
         
@@ -485,14 +500,15 @@ class AddEditManager:
         button_frame.pack(pady=10)
         ctk.CTkButton(button_frame, text="Select Work", command=lambda: self.select_work(table_name, field), font=self.font_button).pack(side="left")
 
-    def create_regular_field(self, row, table_name, field, item_data):
+    def create_regular_field(self, row, table_name, field, item_data, bitable_name):
         entry = ctk.CTkEntry(row, font=self.default_font)
         if item_data:
             placeholder = str(item_data[self.field_positions[table_name][field]])
             if placeholder is None : placeholder = ""
             entry.insert(0, placeholder)
         entry.pack(side="left", expand=True, fill="x", padx=0)
-        self.add_item_entries[table_name][field] = entry
+        if bitable_name : self.add_item_entries[table_name][field].append(entry)
+        else : self.add_item_entries[table_name][field] = entry
     
     def handle_n_n_relations(self, form_frame, table_name, item_data):
         for bitable_name in self.utils.get_related_bitables(table_name):
@@ -504,12 +520,11 @@ class AddEditManager:
         row.pack(fill="x", pady=5, padx=5)
         ctk.CTkLabel(row, text=table_name_to_name(foreign_table_name), width=self.ctklable_width, font=self.default_font).pack(side="left", padx=5)
         
-        self.add_item_entries[foreign_table_name] = []
         self.add_item_entries[bitable_name] = {}
         fields = list(self.field_positions[bitable_name].keys())
         for field in fields:
             self.add_item_entries[bitable_name][field]= []
-        
+
         # Create a container for the entries
         entries_container = ctk.CTkFrame(form_frame, fg_color="yellow", height=0)
         entries_container.pack(fill="x", pady=2, padx=(self.ctklable_width+15, 5))
@@ -540,16 +555,27 @@ class AddEditManager:
             fields = list(self.field_positions[bitable_name].keys())
             for field in fields:
                 if not self.utils.is_bitable_key(bitable_name, field):
-                    self.create_field(new_container, bitable_name, field, related_item[2:])
+                    self.create_field(new_container, bitable_name, field, related_item[2:], bitable_name=True)
         
-        self.add_item_entries[foreign_table_name].append(entry)
+        else:
+            fields = list(self.field_positions[bitable_name].keys())
+            for field in fields:
+                if not self.utils.is_bitable_key(bitable_name, field):
+                    self.create_field(new_container, bitable_name, field, None, bitable_name=True)
         
-        ctk.CTkButton(new_container, text="-", width=30, command=lambda: self.remove_n_n_entry(new_container, foreign_table_name, entry)).pack(side="left", padx=0)
+        self.add_item_entries[bitable_name][f"id_{foreign_table_name}"].append(entry)
+        
+        ctk.CTkButton(new_container, text="-", width=30, command=lambda: self.remove_n_n_entry(new_container, bitable_name, foreign_table_name, entry)).pack(side="left", padx=0)
         
         return entry
 
-    def remove_n_n_entry(self, row, foreign_table_name, entry):
-        self.add_item_entries[foreign_table_name].remove(entry)
+    def remove_n_n_entry(self, row, bitable_name, foreign_table_name, entry):
+        index = self.add_item_entries[bitable_name][f"id_{foreign_table_name}"].index(entry)
+        for field in self.add_item_entries[bitable_name].keys():
+            table_name = self.utils.get_foreign_table_name(bitable_name, foreign_table_name)
+            if not self.utils.is_primary_key(table_name, field):
+                self.add_item_entries[bitable_name][field].pop(index)
+        
         row.destroy()
 
     def create_action_buttons(self, table_name, id=None):
@@ -558,7 +584,7 @@ class AddEditManager:
         
         action = "Update" if id else "Add"
         ctk.CTkButton(button_frame, text=f"{action} {table_name_to_name(table_name)}", 
-                    command=lambda: self.add_or_edit_item(table_name, id), 
+                    command=lambda: self.handle_button_action(table_name, id), 
                     font=self.font_button).pack(side="left", padx=10)
 
         if id:
@@ -576,23 +602,47 @@ class AddEditManager:
                         fg_color="red", command=lambda: self.delete_and_actualize(table_name, id), 
                         font=self.font_button).pack(side="right", padx=10)
 
+    def handle_button_action(self, table_name, id):
+        try:
+            self.add_or_edit_item(table_name, id)
+        except ValidationCancelled:
+            pass
+
     def navigate_to_id(self, table_name, current_id, direction="forward", update=True):
-        if update : self.add_or_edit_item(table_name, current_id)
+        if update:
+            update_success = self.add_or_edit_item(table_name, current_id, return_new_id=True)
+            if not update_success:
+                return  # Stop if update failed
+
         error = True
         if direction == "forward":
-            id_range = range(current_id + 1, current_id + 101)  # De id+1 à id+100
+            id_range = range(current_id + 1, current_id + 101)
         else:
-            id_range = range(current_id - 1, current_id - 101, -1)  # De id-1 à id-100 (par pas de -1)
+            id_range = range(current_id - 1, current_id - 101, -1)
         
-        # Parcourir la plage d'ID dans le sens spécifié
         for new_id in id_range:
             if self.check_id_exists(table_name, new_id):
                 self.show_edit_item(table_name, new_id)
+                if update:
+                    self.ui_manager.show_popup_message(
+                        message="Updated successfully!",
+                        title="Success",
+                        icon="check",
+                        fg_color="green",
+                        delay=1500
+                    )
                 error = False
-                break
-            
-        # Si l'ID n'existe pas, affichez un message d'erreur
-        if error : self.show_temporary_message(f"Erreur")
+                return new_id
+
+        if error:
+            self.ui_manager.show_popup_message(
+                message="Error: No valid ID found",
+                title="Error",
+                icon="cancel",
+                fg_color="brawn",
+                delay=1500  
+            )
+            return None
 
     def check_id_exists(self, table_name, id):
         try:
@@ -602,22 +652,38 @@ class AddEditManager:
         except sqlite3.Error as e:
             return False
 
-    def add_or_edit_item(self, table_name, id=None):
-        data = self.gather_form_data(table_name)
-        
+    def add_or_edit_item(self, table_name, id=None, return_new_id=False):
         try:
+            data = self.gather_form_data(table_name, id)
             self.validate_data(data, id)
             self.save_data(table_name, data, id)
-            self.show_temporary_message(f"{'Updated' if id else 'Added'} successfully!")
+            
+            if not return_new_id:
+                self.ui_manager.show_popup_message(
+                    message=f"{'Updated' if id else 'Added'} successfully!",
+                    title="Success",
+                    icon="check",
+                    fg_color="green",
+                    delay=1500
+                )
+            return True  # Indicate success
+        except ValidationCancelled:
+            return False
         except ValueError as e:
-            print(f"Error: {e}")
+            self.ui_manager.show_popup_message(
+                message=f"Error: {e}",
+                title="Error",
+                icon="cancel",
+                fg_color="brawn",
+                delay=1500  
+            )
+            return False
 
-    def gather_form_data(self, table_name) : #-> Dict[str, Any]
+    def gather_form_data(self, table_name, id) : #-> Dict[str, Any]
+        print("\n", "\n", self.add_item_entries, "\n")
         data = {table_name: {}}
-        print(self.add_item_entries)
         for field in self.field_positions[table_name].keys():
-            if field in self.add_item_entries and not self.utils.is_primary_key(table_name, field):
-                print(table_name, field)
+            if not self.utils.is_primary_key(table_name, field):
                 if self.utils.is_foreign_key(table_name, field):
                     data[table_name][field] = self.add_item_entries[table_name][field].get_id()
                 elif self.utils.is_media_field(table_name, field):
@@ -629,57 +695,92 @@ class AddEditManager:
                     data[table_name][field] = self.add_item_entries[table_name][field].get()
         
         for bitable_name in self.utils.get_related_bitables(table_name):
-            foreign_table_name = self.utils.get_foreign_table_name(bitable_name, table_name)
-            data[foreign_table_name] = {"id_" + foreign_table_name: [entry.get_id() for entry in self.add_item_entries[foreign_table_name] if entry.get()]}
-            # for field in self.utils.field_positions[bitable_name].keys():
-            #     data[bitable_name] = {"id_" + foreign_table_name: [entry.get_id() for entry in self.add_item_entries[foreign_table_name] if entry.get()]}
-        
+            data[bitable_name] = {}
+            for field in self.utils.field_positions[bitable_name].keys():
+                data[bitable_name][field] = []
+                if self.utils.is_bitable_key(bitable_name, field):
+                    for entry in self.add_item_entries[bitable_name][field]:
+                        data[bitable_name][f"id_{table_name}"].append(id)
+                        data[bitable_name][field].append(entry.get_id())
+                else :
+                    for entry in self.add_item_entries[bitable_name][field]:
+                        data[bitable_name][field].append(entry.get())
+        print(data)
         return data
 
     def validate_data(self, data, id):
-        print("validate data", data)
+        def validate_one_value(table_name, field, value):
+            if value is None or value == "" or value == "None" or (value==1 and self.utils.is_foreign_key(table_name, field)):
+                dialog = self.ui_manager.show_popup_message(
+                    message=f"{self.utils.field_name_to_name(table_name, field)} is empty, \n do you want to continue?",
+                    title="No value",
+                    icon="question",
+                    option_1="Yes",
+                    option_2="No",
+                    fg_color="grey",
+                    button_width=150,  
+                    button_height=70, 
+                )   
+        
+                user_response = dialog.get()
+
+                if user_response == "Yes":
+                    pass
+                else:
+                    raise ValidationCancelled("User cancelled the operation")
+            
+            condition = self.field_conditions[table_name].get(field)
+            type=self.db_manager.field_types[table_name].get(field)
+            if value is None or value == "" or value == "None":
+                if value == "None": value=None
+                pass
+            else : 
+                if type == "INTEGER":
+                    value = int(value)
+                if condition == '(!)':
+                    if not self.is_unique(table_name, field, value, id):
+                        raise ValueError(f"{field} must be unique")
+                elif isinstance(condition, str) and '(' in condition and ')' in condition:
+                    try:
+                        min_val, max_val = map(int, condition[1:-1].split('-'))
+                        if not (min_val <= int(value) <= max_val):
+                            raise ValueError(f"{field} must be between {min_val} and {max_val}")
+                    except ValueError:
+                        # Si la conversion en int échoue, on ignore cette condition
+                        pass
+                    if condition == "(url)":
+                        if value[:8] != "https://" :
+                            raise ValueError(f"{value} is not an url")
+                    if condition == "(YYYY-MM-DD)":
+                        try :
+                            year, month, day = value.split("-")
+                            if int(year) > 2030 : raise ValueError(f"{year} is above 2030")
+                            if int(month) > 12 : raise ValueError(f"{month} is above 12")
+                            if int(day) > 31 : raise ValueError(f"{day} is above 31")
+                        except: raise ValueError (f'{value} is not in format YYYY-MM-DD')
+                    if condition == "(YYYY-MM)":
+                        try :
+                            year, month = value.split("-")
+                            if int(year) > 2030 : raise ValueError(f"{year} is above 2030")
+                            if int(month) > 12 : raise ValueError(f"{month} is above 12")
+                        except: raise ValueError (f'{value} is not in format YYYY-MM')
+                    if condition == "(HH-MM)":
+                        try :
+                            hours, minutes = value.split("-")
+                            if int(year) > 24 : raise ValueError(f"{hours} is above 24")
+                            if int(minutes) > 60 : raise ValueError(f"{minutes} is above 60")
+                        except: raise ValueError (f'{value} is not in format HH-MM')
+            return value
+
         for table_name, table_data in data.items():
             for field, value in table_data.items():
-                if value is None or value == "":
-                    raise ValueError(f"Please fill all fields for {table_name}")
+                if isinstance(value, list):
+                    L = []
+                    for one_value in value:
+                        L.append(validate_one_value(table_name, field, one_value))
+                    data[table_name][field] = L
+                else : data[table_name][field] = validate_one_value(table_name, field, value)
                 
-                condition = self.field_conditions[table_name].get(field)
-                if condition:
-                    if condition == '(!)':
-                        # Vérifier l'unicité du champ
-                        if not self.is_unique(table_name, field, value, id):
-                            raise ValueError(f"{field} must be unique")
-                    elif isinstance(condition, str) and '(' in condition and ')' in condition:
-                        try:
-                            min_val, max_val = map(int, condition[1:-1].split('-'))
-                            if not (min_val <= int(value) <= max_val):
-                                raise ValueError(f"{field} must be between {min_val} and {max_val}")
-                        except ValueError:
-                            # Si la conversion en int échoue, on ignore cette condition
-                            pass
-                        if condition == "(url)":
-                            if value[:8] != "https://" :
-                                raise ValueError(f"{value} is not an url")
-                        if condition == "(YYYY-MM-DD)":
-                            try :
-                                year, month, day = value.split("-")
-                                if int(year) > 2030 : raise ValueError(f"{year} is above 2030")
-                                if int(month) > 12 : raise ValueError(f"{month} is above 12")
-                                if int(day) > 31 : raise ValueError(f"{day} is above 31")
-                            except: raise ValueError (f'{value} is not in format YYYY-MM-DD')
-                        if condition == "(YYYY-MM)":
-                            try :
-                                year, month = value.split("-")
-                                if int(year) > 2030 : raise ValueError(f"{year} is above 2030")
-                                if int(month) > 12 : raise ValueError(f"{month} is above 12")
-                            except: raise ValueError (f'{value} is not in format YYYY-MM')
-                        if condition == "(HH-MM)":
-                            try :
-                                hours, minutes = value.split("-")
-                                if int(year) > 24 : raise ValueError(f"{hours} is above 24")
-                                if int(minutes) > 60 : raise ValueError(f"{minutes} is above 60")
-                            except: raise ValueError (f'{value} is not in format HH-MM')
-
     def is_unique(self, table_name, field, value, id):
         if id is None : 
             query = f"SELECT COUNT(*) FROM {table_name} WHERE {field} = ?"
@@ -693,12 +794,10 @@ class AddEditManager:
 
     def save_data(self, table_name, data, id=None):
         for table, table_data in data.items():
-            if self.utils.is_bitable(table):
-                pass
-            elif table == table_name:
+            if table == table_name:
                 self.save_main_table_data(table, table_data, id)
             else:
-                self.save_related_table_data(table_name, table, table_data, id)
+                self.save_bitable_data(table_name, table, table_data, id)
 
     def save_main_table_data(self, table_name, data, id):
         table = self.db_manager.get_table(table_name)
@@ -707,46 +806,49 @@ class AddEditManager:
         else:
             table.insert(data)
 
-    def save_related_table_data(self, main_table, related_table, data, main_id):
-        bitable_name = f"{main_table}__{related_table}"
-        if bitable_name not in self.field_positions:
-            bitable_name = f"{related_table}__{main_table}"
-        
+    def save_bitable_data(self, main_table, bitable_name, data, main_id):        
         bitable = self.db_manager.get_table(bitable_name)
         
         # Récupère les relations existantes
-        existing_relations = set(self.db_manager.cursor.execute(f"SELECT id_{related_table} FROM {bitable_name} WHERE id_{main_table} = ?", (main_id,)).fetchall())
-        existing_relations = {relation[0] for relation in existing_relations}
-        
-        # Prépare les nouvelles relations
+        existing_relations = set(self.db_manager.cursor.execute(f"SELECT * FROM {bitable_name} WHERE id_{main_table} = ?", (main_id,)).fetchall())
+        existing_relations = {tuple(relation) for relation in existing_relations}
+        print("Existing relations:", existing_relations)
+
+        # Prepare new relations
         new_relations = set()
-        for entry in self.add_item_entries[related_table]:
-            related_id = entry.get_id()
-            if related_id:
-                new_relations.add(related_id)
-        
-        # Supprime les relations qui n'existent plus
+        nb_rows = len(next(iter(data.values())))  # Get the number of rows
+        for index in range(nb_rows):
+            row = tuple(data[field][index] for field in data.keys())
+            new_relations.add(row)
+        print("New relations:", new_relations)
+
+        # Delete relations that no longer exist
+        print("Relations to delete:")
         relations_to_delete = existing_relations - new_relations
-        for relation_id in relations_to_delete:
-            bitable.delete({f"id_{main_table}": main_id, f"id_{related_table}": relation_id})
-        
-        # Ajoute les nouvelles relations
+        for row in relations_to_delete:
+            dict_to_delete = dict(zip(data.keys(), row))
+            print(dict_to_delete)
+            bitable.delete(dict_to_delete)
+
+        # Add new relations
+        print("Relations to add:")
         relations_to_add = new_relations - existing_relations
-        for relation_id in relations_to_add:
-            bitable.insert({f"id_{main_table}": main_id, f"id_{related_table}": relation_id})
+        for row in relations_to_add:
+            dict_to_add = dict(zip(data.keys(), row))
+            print(dict_to_add)
+            bitable.insert(dict_to_add) 
                     
     def delete_and_actualize(self, table_name, id):
         # Créer une fenêtre de dialogue de confirmation avec boutons "Yes" et "No"
-        dialog = CTkMessagebox(
-            message=f"⚠️ Are you sure you want to delete {table_name_to_name(table_name)}?",
-            title="⚠️ Deletion Warning!",
-            icon="question",  # This could also be 'warning' or custom icon
+        dialog = self.ui_manager.show_popup_message(
+            message=f"Are you sure you want to delete {table_name_to_name(table_name)}?",
+            title="Deletion Warning!",
+            icon="warning",  # This could also be 'warning' or custom icon
             option_1="Yes",
             option_2="No",
-            font=("Arial", 16, "bold"),  # Larger and bold title for emphasis
-            button_color="red",  # Makes all buttons red (if supported)
-            button_width=140,  # Ensures both buttons are the same width
-            button_height=40,  # Optional: Makes the buttons larger
+            fg_color="brawn",
+            button_width=150,  
+            button_height=70,  
         )
         
         user_response = dialog.get()
@@ -771,17 +873,17 @@ class AddEditManager:
         
         if return_to is None:
             return_to = self.navigation_manager.go_back
-        
+
         self.master.after(1500, return_to)
+
 
     def select_work(self, table_name, field):
         filetypes_string = " ".join(f"*{ext}" for ext in self.ui_manager.valid_extensions)
         file_path = filedialog.askopenfilename(filetypes=[("Work files", filetypes_string)])
         if file_path:
             relative_path = os.path.relpath(file_path, self.base_path)
-            self.add_item_entries[table_name] = {field : relative_path}
+            self.add_item_entries[table_name][field] = relative_path
             self.update_work_preview(relative_path)
-            self.add_item_entries[field] = relative_path
 
     def update_work_preview(self, relative_path):
         file_path = os.path.join(self.base_path, relative_path)
@@ -1359,6 +1461,7 @@ class ToolkitManager:
     def click_callback(self, item_to_mouse_over, label_to_bind, table_name):
             label_to_bind.bind("<Button-1>", lambda event : self.navigation_manager.navigate_to(self.add_edit_manager.show_edit_item, table_name, item_to_mouse_over))
 
+
 class UIManager:
     def __init__(self, master, navigation_manager, db_manager, show_choose_db):
         self.master = master
@@ -1431,11 +1534,14 @@ class UIManager:
         ctk.CTkButton(self.frame_home, text="DB", command=lambda : self.show_choose_db(), font=self.font_button, fg_color="brown", corner_radius=20, width = self.frame_home_width/2-2).pack(side="left", fill="both", expand=True, padx=(0,2))
         ctk.CTkButton(self.frame_home, text="Back", command=lambda : self.navigation_manager.go_back(), font=self.font_button, fg_color="brown", corner_radius=20, width = self.frame_home_width/2-2).pack(side="left", fill="both", expand=True, padx=(2,0))
 
+    def show_popup_message(self, delay=None, **kwargs):
+        dialog = CustomPopupMessagebox(self.default_font, delay=delay, **kwargs)
+        return dialog
+
 
 class Utils:
-    def __init__(self, db_manager, button_manager):
+    def __init__(self, db_manager):
         self.db_manager = db_manager
-        self.button_manager = button_manager
         
         self.field_positions = self.db_manager.field_positions
         self.field_conditions = self.db_manager.field_conditions
@@ -1459,7 +1565,7 @@ class Utils:
     def is_url_field(self, table_name, field):
         return self.field_conditions[table_name][field] == "(url)"
 
-    def get_field_label(self, table_name, field):
+    def field_name_to_name(self, table_name, field):
         if self.is_foreign_key(table_name, field):
             return field.split("id_")[1].replace("_", " ").title()
         else:
@@ -1477,14 +1583,6 @@ class Utils:
         for field in self.get_all_field(table_name):
             if self.is_foreign_key(table_name, field): all_foreign_key.append(field)
         return all_foreign_key
-            
-    def get_foreign_key_value(self, table_name, field, id):
-        if table_name=="convention":
-            query = self.button_manager.dropdown_convention_query().split('ORDER')
-            query = query[0].replace(f'{table_name}.id_{table_name},', '') + f"WHERE {table_name}.id_{table_name} = ?" + 'ORDER' + query[1]
-        else : query = f"SELECT {table_name} FROM {table_name} WHERE {field} = ?"
-        data = self.db_manager.cursor.execute(query, (id,)).fetchone()[0]
-        return data
 
     def is_bitable(self, table_name):
         return "__" in table_name
@@ -1508,6 +1606,23 @@ class DatabaseManager:
 
     def get_table(self, table_name):
         return Table(self.path, table_name)
+
+
+class CustomPopupMessagebox(CTkMessagebox):
+    def __init__(self, default_font, master=None, delay=None, **kwargs):
+        kwargs.setdefault("button_color", None)
+        kwargs.setdefault("button_hover_color", None)
+        kwargs.setdefault("font", default_font)
+        kwargs.setdefault("fg_color", None)
+        kwargs.setdefault("width", 800)
+        kwargs.setdefault("height", 400)
+        
+        super().__init__(master, **kwargs)
+
+        if delay : self.after(delay, self.destroy)
+        
+class ValidationCancelled(Exception):
+    pass
 
 
 if __name__ == "__main__":

@@ -24,6 +24,7 @@ class DB_initialization:
         db_name = db_path.split(".")[0]
         table = Table (db_path, db_name)
         if not table.value_exists(): 
+            self.helper.create_blank_values()
             class_.import_values()
         self.get_column_positions = class_.get_column_positions()
         
@@ -201,8 +202,6 @@ class movie:
         blank_value = {"Artiste" : "artist", "PG" : "PG", "Style Oeuvre" : "style",
                     "Nom Convention" : "convention_name"}
         export = export_from_access(database_path = os.path.join(current_directory, "Access", "Artistes.accdb"))
-        
-        self.helper.create_blank_values()
         
         value2 = "blaaaaaaaaaaaank to delete"
         blank_id_bool = False
@@ -418,22 +417,22 @@ class artist:
         self.helper.loop_insert (self.db_path, 'to_draw', dictio)
         
         # genre
-        L_genre = ['', 'Cyberpunk', 'Portrait', 'Fantasie', 'Paysage']
+        L_genre = ['Cyberpunk', 'Portrait', 'Fantasie', 'Paysage']
         dictio = {'genre' : L_genre}
         self.helper.loop_insert (self.db_path, 'genre', dictio)
         
         # work_type
-        L_work_type = ['', 'Illustrat', 'Artbook', 'BD']
+        L_work_type = ['Illustrat', 'Artbook', 'BD']
         dictio = {'work_type' : L_work_type}
         self.helper.loop_insert (self.db_path, 'work_type', dictio)
         
         # style
-        L_style = ['', 'Lineart', 'Photorealisme', 'Chibi', 'Cell Shading', 'Grunge', 'Sketch', 'Minimaliste', 'Retro 80s', 'Art Deco', 'Pixel Art', 'Psychedelique', 'Digital Painting', 'Anime']
+        L_style = ['Lineart', 'Photorealisme', 'Chibi', 'Cell Shading', 'Grunge', 'Sketch', 'Minimaliste', 'Retro 80s', 'Art Deco', 'Pixel Art', 'Psychedelique', 'Digital Painting', 'Anime']
         dictio = {'style' : L_style}
         self.helper.loop_insert (self.db_path, 'style', dictio)
         
         # PG
-        L_PG = ['', 'SFW', 'NSFW', 'VNSFW']
+        L_PG = ['SFW', 'NSFW', 'VNSFW']
         dictio = {'PG' : L_PG}
         
         tables = {"Artiste": "artist", "Artiste - Convention": "artist__convention", "Artiste - Site": "artist__site", "Artiste - Style Artiste": "artist__style", 
@@ -454,7 +453,6 @@ class artist:
                     "Nom Convention" : "convention_name"}
         export = export_from_access(database_path = os.path.join(current_directory, "Access", "Artistes.accdb"))
         
-        self.helper.create_blank_values()
         
         value2 = "blaaaaaaaaaaaank to delete"
         blank_id_bool = False
@@ -618,22 +616,20 @@ class helper:
         return tables
     
     def create_blank_values(self):
-        cursor = self.cursor
-
-        cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
-        tables = cursor.fetchall()
-
+        schema = {}
+        tables = self.get_table_names()
         for table in tables:
-            table_name = table[0]
-            
-            cursor.execute(f"PRAGMA table_info({table_name})")
-            columns = cursor.fetchall()
+            self.cursor.execute(f"PRAGMA table_info({table})")
+            columns_info = self.cursor.fetchall()
+            schema[table] = {col[1]: col[0] for col in columns_info}
 
+        
+        for table_name in schema.keys():
             column_names = []
             values = []
-            for col in columns:
-                column_names.append(col[1])  # col[1] is the column name
-                if col[5] == 1 or 'id_' in col[1].lower():  # Primary key or foreign key (assuming 'id_' prefix)
+            for field in schema[table_name]:
+                column_names.append(field)  # col[1] is the column name
+                if self.is_primary_key(table_name, field) or self.is_foreign_key(table_name, field):  # Primary key or foreign key (assuming 'id_' prefix)
                     values.append(1)
                 else:  
                     values.append(None)
@@ -642,12 +638,23 @@ class helper:
             insert_sql = f"INSERT OR IGNORE INTO {table_name} ({','.join(column_names)}) VALUES ({placeholders})"
             
             try:
-                cursor.execute(insert_sql, values)
+                print(insert_sql, values)
+                self.cursor.execute(insert_sql, values)
                 self.conn.commit()
             except sqlite3.Error as e:
                 print(f"Error inserting blank value into {table_name}: {e}")
 
         print("Blank values created for all tables.")
+
+                
+    def is_primary_key(self, table_name, field):
+        return "id_" in field and table_name == field.replace("id_", "")
+    
+    def is_bitable_key(self, table_name, field):
+        return "id_" in field and "__" in table_name
+    
+    def is_foreign_key(self, table_name, field):
+        return "id_" in field and table_name!=field.replace("id_", "")
 
     def loop_insert(self, path, table_name, dictio):
         table = Table(path, table_name)
