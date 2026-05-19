@@ -8,6 +8,8 @@ current_directory = os.path.dirname(current_file_path)
 parent_directory = os.path.dirname(current_directory)
 grand_parent_directory = os.path.dirname(parent_directory)
 sys.path.insert(1, parent_directory)
+dict_of_media = {"Anime": "anime", "Comic": "comic", "Film": "film", "Manga": "manga", "Novel": "novel", "TV_Series": "tv_series", "Video_Game": "video_game"}
+
 import sqlite3
 from typing import Dict, List, Tuple, Union
 
@@ -464,7 +466,256 @@ def print_all_tables_and_columns(db_path, conn=None):
             
         # Print the result dictionary
         return(result)
-    
+
+# if __name__ == "__main__":
+#     # Modify {db_name}__press table to add auto-incrementing primary key
+#     for (subdirectory, db_name) in dict_of_media.items():
+#         db_path = os.path.join(grand_parent_directory, "Ressources", subdirectory, f"{db_name}.db")
+#         old_table_name = f"{db_name}__press"
+#         temp_table_name = f"{db_name}__press_temp"
+#         backup_table_name = f"{old_table_name}_backup"
+        
+#         old_table = Table(db_path, old_table_name)
+#         temp_table = Table(db_path, temp_table_name)
+        
+#         try:
+#             # --- get old table schema ---
+#             old_table_info = old_table._get_table_info()
+#             cols = list(old_table_info.keys())
+            
+#             # build column definitions for new table
+#             col_defs = []
+            
+#             # add the new auto-incrementing primary key first
+#             col_defs.append(f"id_{db_name}__press INTEGER PRIMARY KEY AUTOINCREMENT")
+            
+#             # add all existing columns (except any existing primary key)
+#             for col, info in old_table_info.items():
+#                 # skip if this column was previously a primary key
+#                 if info.get('pk') == 1:
+#                     # convert it to a regular column (foreign key)
+#                     col_defs.append(f"{col} {info['type']}")
+#                 else:
+#                     col_defs.append(f"{col} {info['type']}")
+            
+#             # add foreign key constraints
+#             col_defs.append(f"FOREIGN KEY (id_{db_name}) REFERENCES {db_name}(id_{db_name})")
+#             col_defs.append("FOREIGN KEY (id_press) REFERENCES press(id_press)")
+            
+#             print(f"New schema for {old_table_name}:")
+#             print(col_defs)
+            
+#             # create temporary table with new schema
+#             temp_table.create_new_table(", ".join(col_defs))
+            
+#             # --- copy all data from old table to temp table ---
+#             rows = old_table.select("*")
+#             print(f"Found {len(rows)} rows to migrate from {old_table_name}")
+            
+#             for row in rows:
+#                 row_dict = dict(zip(cols, row))
+                
+#                 # prepare data for insertion (exclude the new auto-incrementing PK)
+#                 insert_data = {}
+#                 for col in cols:
+#                     if col in row_dict:
+#                         # Handle None values properly for SQL
+#                         value = row_dict[col]
+#                         if value == 'None' or value == '':
+#                             value = None
+#                         insert_data[col] = value
+                
+#                 print(f"Inserting row: {insert_data}")
+                
+#                 # Use direct SQL insertion to avoid issues with your Table class
+#                 try:
+#                     # Build the INSERT statement manually
+#                     columns = list(insert_data.keys())
+#                     placeholders = ['?' for _ in columns]
+#                     values = [insert_data[col] for col in columns]
+                    
+#                     insert_sql = f"INSERT INTO {temp_table_name} ({', '.join(columns)}) VALUES ({', '.join(placeholders)})"
+                    
+#                     # Use direct sqlite connection for insertion
+#                     import sqlite3
+#                     conn = sqlite3.connect(db_path)
+#                     cursor = conn.cursor()
+#                     cursor.execute(insert_sql, values)
+#                     conn.commit()
+#                     cursor.close()
+#                     conn.close()
+                    
+#                 except Exception as insert_error:
+#                     print(f"Error inserting row {insert_data}: {insert_error}")
+#                     # Try using your Table class as fallback
+#                     try:
+#                         temp_table.insert(insert_data)
+#                     except Exception as fallback_error:
+#                         print(f"Fallback insertion also failed: {fallback_error}")
+            
+#             # Verify data was copied
+#             import sqlite3
+#             conn = sqlite3.connect(db_path)
+#             cursor = conn.cursor()
+#             cursor.execute(f"SELECT COUNT(*) FROM {temp_table_name}")
+#             temp_count = cursor.fetchone()[0]
+#             cursor.execute(f"SELECT COUNT(*) FROM {old_table_name}")
+#             old_count = cursor.fetchone()[0]
+#             cursor.close()
+#             conn.close()
+            
+#             print(f"Data migration check: {old_count} rows in original table, {temp_count} rows in temp table")
+            
+#             # --- replace old table with new table ---
+#             print(f"Starting table replacement process for {old_table_name}")
+            
+#             # Check if tables exist using a different approach
+#             # Use direct SQL execution instead of execute_query for SELECT statements
+#             import sqlite3
+#             conn = sqlite3.connect(db_path)
+#             cursor = conn.cursor()
+            
+#             check_query = "SELECT name FROM sqlite_master WHERE type='table' AND name IN (?, ?, ?)"
+#             cursor.execute(check_query, (old_table_name, temp_table_name, backup_table_name))
+#             existing_tables = cursor.fetchall()
+#             existing_table_names = [table[0] for table in existing_tables]
+#             print(f"Existing tables before rename: {existing_table_names}")
+            
+#             # Step 1: Rename old table to backup
+#             if old_table_name in existing_table_names:
+#                 print(f"Renaming {old_table_name} to {backup_table_name}")
+#                 cursor.execute(f"ALTER TABLE {old_table_name} RENAME TO {backup_table_name}")
+#                 conn.commit()
+            
+#             # Step 2: Rename temp table to original name
+#             if temp_table_name in existing_table_names:
+#                 print(f"Renaming {temp_table_name} to {old_table_name}")
+#                 cursor.execute(f"ALTER TABLE {temp_table_name} RENAME TO {old_table_name}")
+#                 conn.commit()
+            
+#             # Step 3: Drop the backup table
+#             print(f"Dropping backup table {backup_table_name}")
+#             cursor.execute(f"DROP TABLE IF EXISTS {backup_table_name}")
+#             conn.commit()
+            
+#             cursor.close()
+#             conn.close()
+            
+#             print(f"Successfully modified {old_table_name} with new auto-incrementing primary key")
+            
+#         except Exception as e:
+            # print(f"Error during table modification for {db_name}: {e}")
+            
+            # # Cleanup and recovery
+            # try:
+            #     import sqlite3
+            #     conn = sqlite3.connect(db_path)
+            #     cursor = conn.cursor()
+                
+            #     # Check what tables exist after error
+            #     check_query = "SELECT name FROM sqlite_master WHERE type='table' AND name IN (?, ?, ?)"
+            #     cursor.execute(check_query, (old_table_name, temp_table_name, backup_table_name))
+            #     existing_tables = cursor.fetchall()
+            #     existing_table_names = [table[0] for table in existing_tables]
+            #     print(f"Tables after error: {existing_table_names}")
+                
+            #     # If backup exists but original doesn't, restore from backup
+            #     if backup_table_name in existing_table_names and old_table_name not in existing_table_names:
+            #         print(f"Restoring {old_table_name} from backup")
+            #         cursor.execute(f"ALTER TABLE {backup_table_name} RENAME TO {old_table_name}")
+            #         conn.commit()
+                
+            #     # Clean up temp table if it still exists
+            #     if temp_table_name in existing_table_names:
+            #         print(f"Cleaning up temp table {temp_table_name}")
+            #         cursor.execute(f"DROP TABLE IF EXISTS {temp_table_name}")
+            #         conn.commit()
+                
+            #     cursor.close()
+            #     conn.close()
+                    
+            # except Exception as cleanup_error:
+            #     print(f"Error during cleanup: {cleanup_error}")
+            
+            # print(f"Skipping {db_name} due to error, continuing with next database...")
+            # continue  # Continue with the next database instead of raising
+        
+# if __name__ == "__main__": # from bitable to tritable (the field becomes a table)
+#     for (subdirectory, db_name) in dict_of_media.items():
+#         db_path = os.path.join(grand_parent_directory, "Ressources", subdirectory, f"{db_name}.db")
+#         bitable_name = f"{db_name}__experienced_date"
+#         bitable = Table(db_path, bitable_name)
+#         tritable_name = f"{db_name}__experienced_date__person"
+#         tritable = Table(db_path, tritable_name)
+        
+#         # --- get bitable schema ---
+#         bitable_info = bitable._get_table_info()
+#         cols = list(bitable_info.keys())
+        
+#         # build column definitions for new table
+#         col_defs = []
+#         for col, info in bitable_info.items():
+#             if col == "with_mom":
+#                 continue  # we will handle this differently
+#             col_defs.append(f"{col} {info['type']}")
+        
+#         # add new columns and constraints
+#         col_defs.insert(0, f"id_{db_name}__experienced_date__person INTEGER PRIMARY KEY AUTOINCREMENT")
+#         col_defs.insert(3, "id_person INTEGER DEFAULT 1")
+#         col_defs.append(f"FOREIGN KEY (id_{db_name}) REFERENCES {db_name}(id_{db_name})")
+#         col_defs.append("FOREIGN KEY (id_experienced_date) REFERENCES person(id_experienced_date)")
+#         col_defs.append("FOREIGN KEY (id_person) REFERENCES person(id_person)")
+        
+#         print(col_defs)
+        
+#         # create person reference table
+#         foreign_table = Table(db_path, "person")
+#         foreign_table.create_new_table('''
+#             id_person INTEGER PRIMARY KEY,
+#             person TEXT UNIQUE
+#         ''')
+#         foreign_table.insert({'id_person': 1, 'person': ''})
+#         foreign_table.insert({'id_person': 2, 'person': 'Mom'})
+#         foreign_table.insert({'id_person': 3, 'person': 'Cyrille'})
+#         foreign_table.insert({'id_person': 4, 'person': 'Dad'})
+#         foreign_table.insert({'id_person': 5, 'person': 'Elea'})
+        
+#         # create tritable
+#         tritable.create_new_table(", ".join(col_defs))
+        
+#         # --- copy data from bitable into tritable ---
+#         rows = bitable.select("*")
+#         for row in rows:
+#             row_dict = dict(zip(cols, row))
+            
+#             # prepare base data (all fields except with_mom and auto-generated PK)
+#             base_data = {}
+#             for col in cols:
+#                 if col == "with_mom":
+#                     continue  # handle separately
+#                 if col == f"id_{db_name}__experienced_date":
+#                     continue  # this will be auto-generated in new table
+#                 if col in row_dict:
+#                     base_data[col] = row_dict[col]
+            
+#             # ensure we keep the foreign key reference
+#             base_data[f"id_{db_name}"] = row_dict[f"id_{db_name}"]
+            
+#             # handle the with_mom logic
+#             if "with_mom" in row_dict and row_dict["with_mom"] == 1:
+#                 # insert record with Mom as person
+#                 mom_data = base_data.copy()
+#                 mom_data["id_person"] = 2
+#                 tritable.insert(mom_data)
+#             else:
+#                 # insert record with default person (id=1, empty string)
+#                 default_data = base_data.copy()
+#                 default_data["id_person"] = 1
+#                 tritable.insert(default_data)
+        
+#         # --- delete old bitable ---
+#         bitable.execute_query(f"DROP TABLE IF EXISTS {bitable_name}")
+
 
 
 
@@ -638,7 +889,7 @@ def print_all_tables_and_columns(db_path, conn=None):
 #         })
     
     
-# if __name__ == "__main__": # Bitable
+# if __name__ == "__main__": # Add Bitable
 #     foreign_table = Table(os.path.join(grand_parent_directory, "Ressources", "Work", "work.db"), "production")
 #     foreign_table.create_new_table('''
 #         id_production INTEGER PRIMARY KEY,

@@ -1,6 +1,14 @@
+"""
+I maintain a personal media and art database that serves as my external memory for creative experiences. It has two main sections:
+Media tracking - I log everything I experience (books, games, shows, films) with my personal ratings and notes. 
+    I track whether I finished something or dropped it early, who recommended it to me, when I experienced it, and how I felt about it. 
+    It pulls key info from online databases (director, date, genre) while filtering out the noise and adding what actually matters to me personally.
+Art collection - I catalog artwork I love, pieces I own from conventions, artists I want to remember, and works that inspire my own drawing.
 
-# parent_color = scroll_frame.cget("fg_color") 
-# image.open(img) -> image.open(io.BytesIO(img)) & Db ini : image_byte = self._path_to_byte(image_path)
+It's essentially my personalized version of Goodreads/IMDb/etc, but tailored to how I actually think about media. 
+Instead of losing track of great discoveries or forgetting why I loved something, I have a system that captures my genuine reactions and helps me make better choices about what to experience next. 
+Friends occasionally ask me for recommendations, and this makes that much easier too.
+"""
 import customtkinter as ctk
 import sqlite3
 from PIL import Image
@@ -28,44 +36,18 @@ utils_directory = os.path.join(current_directory, "Utils")
 sys.path.insert(1, utils_directory)
 sys.path.insert(1, current_directory)
 
+### DONE Change with_mom in a n_n relationship tritable with person
+### DONE in display sort by ...
+### NOT DONE -> create id_{self.db_name}__press (pour avoir deux personal avec des volumes et séries associés, attention à ce que va donner change title rating? (faire comme avec anime avec AVG et MAX))
+### DONE Delete from_... and to included in media__press
 
 
-### DONE Dégager instagram 2,3 ,4 etc pour avoir que instagram (voir avec chatgpt) (la même avec curator, et virer les top)
-### DONE delete the blank
-### DONE uniformiser les query (NULL, )
-### DONE mettre field de bitables dans le display layout cbbx
-### DONE put back (f"{table_name}__experienced_date", "from_volume") in empty field (once the field complete)
-### DONE Experience in progress anime/franchise
-### DONE query next volume to buy + currently experimenting + reexperience
-### DONE ajuster la taille du champs description avec retour à la ligne du texte
-### DONE create an exception for empty field when add_edit error message (in validate_one_value function)
-### DONE translate all the genre into english
-### DONE save changes (add poster)
-### DONE manual
-        # Ajouter Test (si j'ai regardé que un ou deux épisodes
-        # Ajouter lecture roman analyse akira + asterix série
-        # Remplir with mom tv_series
-### DONE to buy again in not in checker/error/complete, and gather all the checker/error under one button
-### DONE  rid of 2, 3, 4 site (and in dl artwork too)
-### DONE après un ADD ne pas arriver sur create a new one (comme refresh) -> used lambda : return_to instead of simply return to
-### DONE Change size buttons
-### DONE correct the history problem "back" froù DB and group
-### DONE faire des rafrachissements locaux
-### DONE put mendatory display n_n relationship (example : always display site for artist)
-### DONE Trier les sites des artistes par importances, et mettre toujours press personal en premier
-
-
-
-### TODO 
 ### TODO from windows to panels
-### TODO Change with_mom in a n_n relationship with people
-### TODO passé en revue toutes les oeuvres vu par le passé (surtout roman manga et série vue avec maman)
+### TODO passé en revue toutes les oeuvres vu par le passé (surtout roman manga et série vue avec maman, et les personnes avec qui je suis allé au ciné + arcane avec elea)
 
-### TODO create id_{self.db_name}__press (pour avoir deux personal avec des volumes et séries associés, attention à ce que va donner change title rating? (faire comme avec anime avec AVG et MAX))
 ### TODO put programs for media to automatically fill the information?
 
 ### TODO manual    
-        # note personal ajouter les volumes et les saisons
         # Complete video vu en 2025 youtube
         
 ### TODO correct site with no total dl (see the txt files)
@@ -78,7 +60,7 @@ sys.path.insert(1, current_directory)
 ### TODO créer une regle pour checker régyulièrement les sites des artistes dont je dl les images
 
 
-### TODO create a planning of things to watch/see next year
+### TODO create a planning of things to watch/see next year (maybe simply everything that is a 10 / reexperience)
 
 
 
@@ -93,11 +75,14 @@ sys.path.insert(1, current_directory)
         # virer les pubisher =1 dans le bitable et remplacer par le vrai publisher
         # in_a_top, recommend (curator)
         # re rate everything
-
+        
+### TODO delete field/table that have not check for a long time
+### TODO adapt the dynamic layout to boolean (not = ... but True or False)
 ### TODO change the field order inside table
 ### TODO long term : fusionner les .db et fusionner les musique/meilleurs moments avec les oeuvres appropriés
 ### TODO do some research about UI to make it look better
-### TODO clean the code (more function/name, more function one after another than one in another)
+### TODO clean the code (more function/name, more function one after another than one in another (create a function that fetch the ofther function one after the other))
+### TODO stop displaying From ... to included when it's not personal or a new line
 
 ### TODO ???
 ### TODO give up is_front? (Replace by the order_index)
@@ -316,8 +301,6 @@ class Main:
                      
         self.show_menu_helper(button_groups, second_page=second_page) 
 
-
-
     def show_generic_tables(self, second_page=None, new_window=None):
         """Generic function that can handle all database types for tables view"""
                 
@@ -374,7 +357,7 @@ class Main:
                 }],
             }]
         else : 
-            common_tables = [db_title, "Curator", "Employee", "Experienced Date", "Image", "Job", "Press"]
+            common_tables = [db_title, "Curator", "Employee", "Experienced Date", "Image", "Job", "Person", "Press"]
             for table in common_tables:
                 main_tables[table] = {}
             
@@ -401,7 +384,6 @@ class Main:
                 }]
             
         self.show_menu_helper(button_groups, second_page=second_page, new_window=new_window) 
-
 
     def show_generic_query(self, second_page=None):
         db_title = self.db_name.replace('_', ' ').title().replace('Tv', 'TV')
@@ -436,16 +418,16 @@ class Main:
         else :
             interface_options = {
                     f"Best {db_title}": lambda: self.display_manager.show_display_item(self.db_name, best=True, mouse_over=True, click_callback=True),
-                    f"{db_title} Rating Poster": lambda: self.display_manager.show_display_item(self.db_name, best=True, change_artwork_rating=True, click_callback=True),
-                    f"{db_title} Rating Title": lambda: self.display_manager.show_display_item(self.db_name, best=True, change_title_rating=True, click_callback=True),
+                    f"{db_title} Rating Poster": lambda: self.display_manager.show_display_item(self.db_name, best=True, max_volume_season=True, change_artwork_rating=True, click_callback=True),
+                    f"{db_title} Rating Title": lambda: self.display_manager.show_display_item(self.db_name, best=True, max_volume_season=True, change_title_rating=True, click_callback=True),
                 }
             if self.db_name == "anime":
                 interface_options = interface_options|{
                     f"Best {db_title}": lambda: self.display_manager.show_display_item(self.db_name, best=True, mouse_over=True, click_callback=True),
                     f"{db_title} Rating Poster": lambda: self.display_manager.show_display_item(self.db_name, mouse_over=True, best=True, change_artwork_rating=True, click_callback=True),
                     f"{db_title} Rating Title": lambda: self.display_manager.show_display_item(self.db_name, mouse_over=True, best=True, change_title_rating=True, click_callback=True),
-                    "Franchise Rating Poster": lambda: self.display_manager.show_display_item("franchise", best=True, max=True, change_artwork_rating=True, click_callback=True),
-                    "Franchise Rating Title": lambda: self.display_manager.show_display_item("franchise", best=True, max=True, change_title_rating=True, click_callback=True),
+                    "Franchise Rating Poster": lambda: self.display_manager.show_display_item("franchise", best=True, max_franchise=True, change_artwork_rating=True, click_callback=True),
+                    "Franchise Rating Title": lambda: self.display_manager.show_display_item("franchise", best=True, max_franchise=True, change_title_rating=True, click_callback=True),
                 }
 
             button_groups = ["Choose the Query", 
@@ -462,8 +444,7 @@ class Main:
             ]
         
         self.show_menu_helper(button_groups, second_page=second_page)
-            
-        
+                    
 
     def button_builder(self, table_name):
         button_groups = ["Choose the Interaction"]
@@ -927,7 +908,7 @@ class ButtonManager:
                 query_add += f"""
                     || ',   '
                     ||"""
-        function = "MAX" if kwargs.get("max") else "AVG"
+        function = "MAX" if kwargs.get("max_franchise") else "AVG"
 
         if kwargs.get("best"):
             if function == "AVG":
@@ -1129,7 +1110,7 @@ class AddEditManager:
                             padx=5, pady=5, 
                             sticky="nsew")
                     
-            self.create_image_field(table_name, field, item_data, container=bitable_grid_frame, media_name__image=True)
+            # self.create_image_field(table_name, field, item_data, container=bitable_grid_frame, media_name__image=True)
                     
 
     def create_field(self, form_frame, table_name, field, item_data, bitable_name=False):
@@ -1314,7 +1295,7 @@ class AddEditManager:
 
     def create_regular_field(self, row, table_name, field, item_data, bitable_name):
         is_desc = field == "description"
-        entry = ctk.CTkTextbox(row, font=self.default_font, height=100) if is_desc else ctk.CTkEntry(row, font=self.default_font)
+        entry = ctk.CTkTextbox(row, font=self.default_font, height=200) if is_desc else ctk.CTkEntry(row, font=self.default_font)
         
         if item_data:
             placeholder = str(item_data[self.main.field_positions[table_name][field]])
@@ -1421,19 +1402,44 @@ class AddEditManager:
             entry = self.button_manager.create_cbbx_from_table_name(value_frame, part_foreign_table_name, all_item=False)
             entry.pack(side="top", expand=True, fill="x", padx=(5,0), pady=0)         
 
+            def refresh_entry():
+                nonlocal entry
+                
+                # Remove the old entry
+                entry.destroy()
+                
+                # Create new entry with FRESH data from database
+                entry = self.button_manager.create_cbbx_from_table_name(row, part_foreign_table_name, all_item=False)
+                entry.pack(side="left", expand=True, fill="x", padx=(5,0), before=edit_button)
+                
+                # Update the reference in add_item_entries
+                if bitable_name:
+                    self.add_item_entries[table_name][field][-1] = entry  # Replace the last one added
+                else:
+                    self.add_item_entries[table_name][field] = entry
+            
             edit_button = ctk.CTkButton(
                 row, 
                 text="Edit", 
-                command=lambda: self.main.show_generic_tables(second_page=self.utils.table_name_to_name(part_foreign_table_name)), # no need navigate to, already used in def of show_generic_tables 
+                command=lambda: self.main.show_generic_tables(second_page=self.utils.table_name_to_name(part_foreign_table_name)),
                 width=100, 
                 font=self.default_font
             )
 
-            def show_generic_tables_in_new_window() :
+            def show_generic_tables_in_new_window():
                 main = self.new_window.show_in_new_window(self)[1]
                 main.navigation_manager.navigate_to(main.show_generic_tables, second_page=main.utils.table_name_to_name(part_foreign_table_name))
             edit_button.bind("<Button-2>", lambda event: show_generic_tables_in_new_window())
             edit_button.pack(side="left", padx=5, pady=0)
+            
+            refresh_button = ctk.CTkButton(
+                row, 
+                text="🔄", 
+                command=refresh_entry,
+                width=100, 
+                font=self.default_font
+            )
+            refresh_button.pack(side="left", padx=5, pady=0)
             
             if related_item:
                 id_value, value = related_item[i*2], related_item[1+i*2]
@@ -1601,6 +1607,7 @@ class AddEditManager:
             return False
 
     def gather_data_from_form(self, table_name, id) : #-> Dict[str, Any]
+        print("self.add_item_entries", self.add_item_entries)
         data = {table_name: {}}
         for field in self.add_item_entries[table_name].keys(): # don't use self.main.field_positions[table_name].keys() since some field deleted (if id_conv=1 for example)
             if not self.utils.is_primary_key(table_name, field):
@@ -1620,24 +1627,29 @@ class AddEditManager:
                             data[table_name][field] = self.add_item_entries[table_name][field].get()
                     else:
                         data[table_name][field] = None
-        # print("data", data)
+        print("data", data)
         
         if table_name in self.main.list_of_table_name_with_displayed_cbbx_bitable.keys():
             for bitable_name in list(self.add_item_entries.keys())[1:]:
+                still_in_same_bitable = False
                 if not any(name in bitable_name for name in self.main.list_of_table_name_with_displayed_cbbx_bitable[table_name]):
                     data[bitable_name] = {}
-                    for field in self.main.field_positions[bitable_name].keys():
-                        data[bitable_name][field] = []
+                    for field in self.main.field_positions[bitable_name].keys(): data[bitable_name][field] = [] # don't put in the next loop
                     for field in self.main.field_positions[bitable_name].keys():
                         if self.utils.is_bitable_key(bitable_name, field):
+                            # print(bitable_name, field)
+                            if not still_in_same_bitable:
+                                for entry in self.add_item_entries[bitable_name][field]:
+                                    # avoid duplicate if tritable (multiply by 2 the number of id_{table_name} -> error
+                                    data[bitable_name][f"id_{table_name}"].append(id)
+                                    still_in_same_bitable = True
                             for entry in self.add_item_entries[bitable_name][field]:
-                                data[bitable_name][f"id_{table_name}"].append(id)
                                 if isinstance(entry, int): data[bitable_name][field].append(entry) #for {self.media.db_name}__image since image.image is inserted and i have to put the value of the id in the bitable
                                 else : data[bitable_name][field].append(entry.get_id())
                         else :
                             for entry in self.add_item_entries[bitable_name][field]:
                                 data[bitable_name][field].append(entry.get())
-        # print("data", data)
+        print("data", data)
         
         return data
 
@@ -1872,6 +1884,8 @@ class AddEditManager:
         existing_relations = set(self.main.cursor.execute(f"SELECT * FROM {bitable_name} WHERE id_{main_table} = ?", (main_id,)).fetchall())
         existing_relations = {tuple(relation) for relation in existing_relations}
         new_relations = set()
+        print(nb_rows)
+        print(bitable_data, "\n")
         
         for index in range(nb_rows):
             row = tuple(bitable_data[field][index] for field in bitable_data.keys())
@@ -2304,16 +2318,6 @@ class DisplayManager:
                 def toggle_experience_buy(**kwargs):
                     self.to_experience_buy(kwargs.get("query_experience_buy_choice"))
             
-            if table_name == "franchise" : 
-                ctk.CTkButton(self.frame_button, text="To: Max" if kwargs.get("max", False)==False else "To: Avg",
-                        command=lambda: toggle_max_avg(**kwargs), 
-                        font=self.main.font_button).pack(side="right", padx=5)
-                
-                def toggle_max_avg(**kwargs):
-                    self.show_display_item("franchise", best=kwargs.get("best",False), max = False if kwargs.get("max", True) else True,
-                                           change_poster_rating=kwargs.get("change_poster_rating",False),
-                                            change_title_rating=kwargs.get("change_title_rating",False), click_callback=kwargs.get("click_callback",False))
-                
 
             ctk.CTkButton(self.main.frame_button, text=f"Add", 
                         command=lambda: self.navigation_manager.navigate_to(self.add_edit_manager.show_add_item, table_name), 
@@ -2324,8 +2328,8 @@ class DisplayManager:
             
             def update(**kwargs): return self.update_display(table_name, query, scroll_frame, **kwargs)
             
-            top_frame, first_row_frame = self._create_display_layout(update, table_name, **kwargs)
-            self._create_dynamic_layout(top_frame, first_row_frame, table_name, cbbx_manager={}, **kwargs)
+            filter_top_frame, filter_first_row_frame, sort_top_frame, sort_first_row_frame = self._create_display_layout(update, table_name, **kwargs)
+            self._create_dynamic_layout(filter_top_frame, filter_first_row_frame, sort_top_frame, sort_first_row_frame, table_name, cbbx_manager={}, **kwargs)
 
             if kwargs.get("update_now",False) : update(**kwargs)
        
@@ -2336,31 +2340,32 @@ class DisplayManager:
 
             def update(**kwargs): return self.update_display(table_name, query, bigger_frame, click_callback=True, no_cbbx=True, **kwargs)
             
-            top_frame, first_row_frame = self._create_display_layout(update, table_name, **kwargs)
+            filter_top_frame, filter_first_row_frame, sort_top_frame, sort_first_row_framee = self._create_display_layout(update, table_name, **kwargs)
             update(first_display=True, **kwargs)
 
-    def _create_dynamic_layout(self, top_frame, first_row_frame, table_name, cbbx_manager : dict, **kwargs):
+    def _create_dynamic_layout(self, filter_top_frame, filter_first_row_frame, sort_top_frame, sort_first_row_frame, table_name, cbbx_manager : dict, **kwargs):
+        parent_locals = locals()
         self.minimal_cbbx_width = 200
-        self.cbbx_manager = cbbx_manager
-        self.entry_manager = {}
-        self.entry_bitable_manager = {}  # For fields from other tables
-        self.current_row_frame = first_row_frame
         
         list_of_table_name_without_bitable = self.utils.get_all_table_name_related_to_specified_table_name(table_name)
         
-        # Build dictionary of fields from other tables
-        # list_of_field_from_other_table = {}
-        # for bitable_name in self.utils.get_related_bitables(table_name):
-        #     list_of_field_from_other_table[bitable_name] = self.utils.get_all_field_but_foreign_key(bitable_name)
+        dict_of_field_from_other_table = {}
+        if self.main.db_name != "artwork":
+            dict_of_field_from_other_table[f"{self.main.db_name}__experienced_date__person"] = ["early_dropout"]
+        if self.main.db_name in ["film", "tv_series", "anime"]:
+            dict_of_field_from_other_table[f"{self.main.db_name}__experienced_date__person"] += ["cinema"]
         
-        list_of_field_from_other_table = {f"{self.main.db_name}__experienced_date": ["with_mom", "cinema"]} if self.main.db_name in ["film", "tv_series", "anime"] else {}
-        # Flatten the field list for the main combobox, prefixed with table name
         flattened_fields_from_other_tables = []
-        for table, fields in list_of_field_from_other_table.items():
+        for table, fields in dict_of_field_from_other_table.items():
             for field in fields:
                 flattened_fields_from_other_tables.append(f"{table}.{field}")
+        display_in_cbbx_fields_from_other_tables = []
+        for table, fields in dict_of_field_from_other_table.items():
+            for field in fields:
+                display_in_cbbx_fields_from_other_tables.append(field)
         
         list_of_field_name = self.utils.get_all_field_but_foreign_key(table_name)
+        
 
         def create_new_row():
             new_row_frame = ctk.CTkFrame(top_frame, fg_color="transparent")
@@ -2368,10 +2373,10 @@ class DisplayManager:
             return new_row_frame
 
         def will_overflow(widget):
-            total_width = sum(child.winfo_reqwidth() for child in self.current_row_frame.winfo_children()) + widget.winfo_reqwidth()
+            total_width = sum(child.winfo_reqwidth() for child in self.current_filter_row_frame.winfo_children()) + widget.winfo_reqwidth()
             return total_width > self.master.winfo_width() - 20
 
-        def create_control_buttons(parent_frame, table_name_or_field_name, widget, and_or_condition="AND", is_bitable_field=False):
+        def create_control_buttons(parent_frame, table_name_or_field_name, widget, and_or_condition="AND", ASC_DESC=None, is_bitable_field=False):
             button_frame = ctk.CTkFrame(parent_frame, fg_color="pink")
             button_frame.pack(side="right", padx=5)
             
@@ -2392,9 +2397,12 @@ class DisplayManager:
                 # Update button text
                 toggle_btn.configure(text="∨" if new_condition == "OR" else "∧")
             
-            def remove_cbbx():
+            def remove_cbbx(ASC_DESC=None):
                 # Remove the widget from the appropriate dictionary
-                if is_bitable_field:
+                if ASC_DESC : 
+                    if widget in self.sort_manager[table_name_or_field_name]:
+                        del self.sort_manager[table_name_or_field_name][widget]
+                elif is_bitable_field:
                     if table_name_or_field_name in self.entry_bitable_manager:
                         if widget in self.entry_bitable_manager[table_name_or_field_name]:
                             del self.entry_bitable_manager[table_name_or_field_name][widget]
@@ -2409,23 +2417,24 @@ class DisplayManager:
                 widget_frame = parent_frame
                 widget_frame.destroy()
             
-            # Add toggle button for tables and bitable fields (not for regular fields)
-            if table_name_or_field_name in list_of_table_name_without_bitable or is_bitable_field:
-                toggle_btn = ctk.CTkButton(
-                    button_frame, 
-                    text="∨" if and_or_condition == "OR" else "∧", 
-                    width=35, 
-                    font=self.default_font, 
-                    command=toggle_and_or
-                )
-                toggle_btn.pack(side="left", padx=(2, 0))
-                
+            if ASC_DESC is None : 
+                # Add toggle button for tables and bitable fields (not for regular fields)
+                if table_name_or_field_name in list_of_table_name_without_bitable or is_bitable_field:
+                    toggle_btn = ctk.CTkButton(
+                        button_frame, 
+                        text="∨" if and_or_condition == "OR" else "∧", 
+                        width=35, 
+                        font=self.default_font, 
+                        command=lambda : toggle_and_or()
+                    )
+                    toggle_btn.pack(side="left", padx=(2, 0))
+                    
             remove_btn = ctk.CTkButton(
                 button_frame, 
                 text="-", 
                 width=35, 
                 font=self.default_font, 
-                command=remove_cbbx
+                command=lambda : remove_cbbx(ASC_DESC=ASC_DESC)
             )
             remove_btn.pack(side="left", padx=(0, 2))
             
@@ -2433,7 +2442,7 @@ class DisplayManager:
 
         def handle_overflow(widget_frame, label, cbbx_or_entry, text=None, table_name_or_field_name=None, and_or_condition="AND", is_bitable_field=False):
             if will_overflow(label) or will_overflow(cbbx_or_entry):
-                self.current_row_frame = create_new_row()
+                self.current_filter_row_frame = create_new_row()
                 widget_frame.destroy()
                 
                 if text is None:
@@ -2453,8 +2462,11 @@ class DisplayManager:
             else:
                 self.cbbx_manager[field_or_table_name][entry_cbbx][1] = sup_eq_inf_condition
 
+        def cbbx_ASC_DESC(ASC_DESC, field_or_table_name, entry):
+                self.sort_manager[field_or_table_name][entry] = ASC_DESC
+
         def handle_table_name_cbbx(table_name, and_or_condition="AND", sup_eq_inf_condition="="):
-            label_and_value_frame = ctk.CTkFrame(self.current_row_frame, fg_color="orange")
+            label_and_value_frame = ctk.CTkFrame(self.current_filter_row_frame, fg_color="orange")
             label_and_value_frame.pack(side="left", padx=0, pady=0, fill="x", expand=True)
             
             label = ctk.CTkLabel(label_and_value_frame, text=f"{self.utils.table_name_to_name(table_name)}:", font=self.default_font)
@@ -2485,7 +2497,7 @@ class DisplayManager:
             return label_and_value_frame, label, cbbx
 
         def handle_table_name_entry(field_name, and_or_condition="AND", sup_eq_inf_condition="="):
-            label_and_value_frame = ctk.CTkFrame(self.current_row_frame, fg_color="blue")
+            label_and_value_frame = ctk.CTkFrame(self.current_filter_row_frame, fg_color="blue")
             label_and_value_frame.pack(side="left", padx=0, pady=0)
             
             label = ctk.CTkLabel(label_and_value_frame, text=field_name, font=self.default_font)
@@ -2522,7 +2534,7 @@ class DisplayManager:
 
         def handle_bitable_field_entry(bitable_field_key, display_text, and_or_condition="AND", sup_eq_inf_condition="="):
             """Handle fields from other tables (bitable fields)"""
-            label_and_value_frame = ctk.CTkFrame(self.current_row_frame, fg_color="green")
+            label_and_value_frame = ctk.CTkFrame(self.current_filter_row_frame, fg_color="green")
             label_and_value_frame.pack(side="left", padx=0, pady=0)
             
             label = ctk.CTkLabel(label_and_value_frame, text=display_text, font=self.default_font)
@@ -2557,100 +2569,187 @@ class DisplayManager:
             
             return label_and_value_frame, label, entry
 
-        def handle_cbbx_and_entry(cbbx_or_entry, and_or_condition="AND", sup_eq_inf_condition="="):
-            if cbbx_or_entry in list_of_table_name_without_bitable:
-                if len(self.cbbx_manager[cbbx_or_entry].keys())>=1 : and_or_condition = "OR"
-                label_and_value_frame, label, cbbx = handle_table_name_cbbx(cbbx_or_entry, and_or_condition=and_or_condition)
-                label_and_value_frame, cbbx = handle_overflow(label_and_value_frame, label, cbbx, table_name_or_field_name=cbbx_or_entry, and_or_condition=and_or_condition)
+        def handle_sorting_entry(field_or_table_name, ASC_DESC="ASC"):
+            label_and_value_frame = ctk.CTkFrame(self.current_sort_row_frame, fg_color="blue")
+            label_and_value_frame.pack(side="left", padx=0, pady=0)
+            
+            label = ctk.CTkLabel(label_and_value_frame, text=field_or_table_name, font=self.default_font)
+            entry = ctk.CTkEntry(label_and_value_frame, font=self.default_font)
+            
+            comparison_cbbx = StyledAutocompleteCombobox(
+                        label_and_value_frame, 
+                        font=self.default_font, 
+                        values=["ASC", "DESC"],
+                        command=lambda ASC_DESC: cbbx_ASC_DESC(ASC_DESC, field_or_table_name, entry),
+                        dropdown_height=350, 
+                        width=110, 
+                        dropdown_in_frame=False, 
+                        pack=False, 
+                        all_item=True
+                        )
+            comparison_cbbx.set(ASC_DESC)
+            
+            text_width = get_text_width("1", self.default_font)
+            entry_width = min(text_width + 20, 400)
+            entry.configure(width=entry_width)
+            entry.insert(0, "1")
+            
+            label.pack(side="left", padx=5)
+            comparison_cbbx.pack(side="left", padx=5)
+            entry.pack(side="left", padx=5)
+            
+            # Create control buttons (no toggle for regular fields)
+            create_control_buttons(label_and_value_frame, field_or_table_name, entry, ASC_DESC=ASC_DESC)
+            
+            # Force geometry update
+            label_and_value_frame.update_idletasks()
+            
+            return label_and_value_frame, label, entry
+
+
+        def handle_cbbx_and_entry(name, id_cbbx_or_entry, and_or_condition="AND", sup_eq_inf_condition="=", ASC_DESC="ASC"):
+            cbbx_or_entry = all_values[id_cbbx_or_entry]
+            if name == "filter":
+                if id_cbbx_or_entry < len(list_of_field_name):
+                    label_and_value_frame, label, entry = handle_table_name_entry(cbbx_or_entry, sup_eq_inf_condition=sup_eq_inf_condition)
+                    label_and_value_frame, entry = handle_overflow(label_and_value_frame, label, entry, text=cbbx_or_entry)
+                    
+                    # Initialize field in entry_manager if it doesn't exist
+                    if cbbx_or_entry not in self.entry_manager:
+                        self.entry_manager[cbbx_or_entry] = {}
+                    self.entry_manager[cbbx_or_entry][entry] = sup_eq_inf_condition
+        
+                    
+                elif id_cbbx_or_entry < len(list_of_field_name) + len(list_of_table_name_without_bitable):
+                    if len(self.cbbx_manager[cbbx_or_entry].keys())>=1 : and_or_condition = "OR"
+                    label_and_value_frame, label, cbbx = handle_table_name_cbbx(cbbx_or_entry, and_or_condition=and_or_condition)
+                    label_and_value_frame, cbbx = handle_overflow(label_and_value_frame, label, cbbx, table_name_or_field_name=cbbx_or_entry, and_or_condition=and_or_condition)
+                    
+                    # Initialize the table in cbbx if it doesn't exist
+                    if cbbx_or_entry not in self.cbbx_manager:
+                        self.cbbx_manager[cbbx_or_entry] = {}
+                    self.cbbx_manager[cbbx_or_entry][cbbx] = [and_or_condition, sup_eq_inf_condition]
+                    
+                elif id_cbbx_or_entry < len(all_values):  # This is a bitable field (format: "table.field")
+                    cbbx_or_entry = flattened_fields_from_other_tables[id_cbbx_or_entry-(len(list_of_field_name) + len(list_of_table_name_without_bitable))]
+                    if len(self.entry_bitable_manager.get(cbbx_or_entry, {})) >= 1:
+                        and_or_condition = "OR"
+                        
+                    label_and_value_frame, label, entry = handle_bitable_field_entry(cbbx_or_entry, all_values[id_cbbx_or_entry], and_or_condition=and_or_condition, sup_eq_inf_condition=sup_eq_inf_condition)
+                    label_and_value_frame, entry = handle_overflow(label_and_value_frame, label, entry, text=cbbx_or_entry, table_name_or_field_name=cbbx_or_entry, and_or_condition=and_or_condition, is_bitable_field=True)
+                    
+                    # Initialize bitable field in self.entry_bitable_manager") if it doesn't exist
+                    if cbbx_or_entry not in self.entry_bitable_manager:
+                        self.entry_bitable_manager[cbbx_or_entry] = {}
+                    self.entry_bitable_manager[cbbx_or_entry][entry] = [and_or_condition, sup_eq_inf_condition]
+                    
+                else:
+                    print(f"Error: Unknown cbbx_or_entry: {cbbx_or_entry}")
                 
-                # Initialize the table in cbbx if it doesn't exist
-                if cbbx_or_entry not in self.cbbx_manager:
-                    self.cbbx_manager[cbbx_or_entry] = {}
-                
-                self.cbbx_manager[cbbx_or_entry][cbbx] = [and_or_condition, sup_eq_inf_condition]
-                
-            elif cbbx_or_entry in list_of_field_name:
-                label_and_value_frame, label, entry = handle_table_name_entry(cbbx_or_entry, sup_eq_inf_condition=sup_eq_inf_condition)
+            else : 
+                label_and_value_frame, label, entry = handle_sorting_entry(cbbx_or_entry, ASC_DESC=ASC_DESC)
                 label_and_value_frame, entry = handle_overflow(label_and_value_frame, label, entry, text=cbbx_or_entry)
                 
-                # Initialize field in entry_manager if it doesn't exist
-                if cbbx_or_entry not in self.entry_manager:
-                    self.entry_manager[cbbx_or_entry] = {}
-                self.entry_manager[cbbx_or_entry][entry] = sup_eq_inf_condition
-                
-            elif "." in cbbx_or_entry:  # This is a bitable field (format: "table.field")
-                bitable_name, field_name = cbbx_or_entry.split(".", 1)
-                if len(self.entry_bitable_manager.get(cbbx_or_entry, {})) >= 1:
-                    and_or_condition = "OR"
+                # Initialize the table in cbbx if it doesn't exist
+                if cbbx_or_entry not in self.sort_manager:
+                    self.sort_manager[cbbx_or_entry] = {}
+                self.sort_manager[cbbx_or_entry][entry] = ASC_DESC
                     
-                label_and_value_frame, label, entry = handle_bitable_field_entry(cbbx_or_entry, cbbx_or_entry, and_or_condition=and_or_condition, sup_eq_inf_condition=sup_eq_inf_condition)
-                label_and_value_frame, entry = handle_overflow(label_and_value_frame, label, entry, text=cbbx_or_entry, table_name_or_field_name=cbbx_or_entry, and_or_condition=and_or_condition, is_bitable_field=True)
-                
-                # Initialize bitable field in entry_bitable_manager if it doesn't exist
-                if cbbx_or_entry not in self.entry_bitable_manager:
-                    self.entry_bitable_manager[cbbx_or_entry] = {}
-                self.entry_bitable_manager[cbbx_or_entry][entry] = [and_or_condition, sup_eq_inf_condition]
-                
-            else:
-                print(f"Error: Unknown cbbx_or_entry: {cbbx_or_entry}")
 
-        # Create the main combobox with all options
-        all_values = list_of_field_name + list_of_table_name_without_bitable + flattened_fields_from_other_tables
-        cbbx = StyledAutocompleteCombobox(
-            first_row_frame, 
-            font=self.default_font, 
-            values=all_values,
-            command=handle_cbbx_and_entry,
-            dropdown_height=350, 
-            width=450, 
-            dropdown_in_frame=False, 
-            pack=False, 
-            all_item=True
-        )
-        cbbx.pack(side="left", padx=5)
         
-        # Initialize managers
-        if not self.cbbx_manager:
-            for table_name in list_of_table_name_without_bitable:
-                self.cbbx_manager[table_name] = {}
-        else:
-            # Recreate existing cbbx layout
-            for_iteration = list(self.cbbx_manager.items())
-            for table_name, dict_of_cbbx in for_iteration:
-                if dict_of_cbbx:  # Only process if there are comboboxes
-                    for_iteration2 = list(dict_of_cbbx.items())
-                    for cbbx_widget, (and_or_condition, sup_eq_inf_condition) in for_iteration2:
-                        handle_cbbx_and_entry(table_name, and_or_condition=and_or_condition, sup_eq_inf_condition=sup_eq_inf_condition)
-                        
-        if not self.entry_manager:
-            for field_name in list_of_field_name:
-                self.entry_manager[field_name] = {}
-        else:
-            # Recreate existing entry layout
-            for_iteration = list(self.entry_manager.items())
-            for field_name, dict_of_entry in for_iteration:
-                if dict_of_entry:  # Only process if there are entries
-                    for_iteration2 = list(dict_of_entry.items())
-                    for entry_widget, sup_eq_inf_condition in for_iteration2:
-                        handle_cbbx_and_entry(field_name, sup_eq_inf_condition=sup_eq_inf_condition)
-        
-        # Initialize bitable entry manager
-        if not hasattr(self, 'entry_bitable_manager') or not self.entry_bitable_manager:
+        def _initialize_create_dynamic_layout():
+            self.cbbx_manager = cbbx_manager
+            self.entry_manager = {}
             self.entry_bitable_manager = {}
-            for bitable_name, fields in list_of_field_from_other_table.items():
-                for field in fields:
-                    bitable_field_key = f"{bitable_name}.{field}"
+            self.sort_manager = {}
+            self.current_filter_row_frame = filter_first_row_frame
+            self.current_sort_row_frame = sort_first_row_frame
+        
+            cbbx = idStyledAutocompleteCombobox(
+                filter_first_row_frame, 
+                font=self.default_font, 
+                values=[all_values, id_values],
+                command=lambda id: handle_cbbx_and_entry("filter", id),
+                dropdown_height=350, 
+                width=450, 
+                dropdown_in_frame=False, 
+                pack=False, 
+                all_item=True
+            )
+            cbbx.pack(side="left", padx=5)
+        
+            cbbx = idStyledAutocompleteCombobox(
+                sort_first_row_frame, 
+                font=self.default_font, 
+                values=[all_values, id_values],
+                command=lambda id: handle_cbbx_and_entry("sort", id),
+                dropdown_height=350, 
+                width=450, 
+                dropdown_in_frame=False, 
+                pack=False, 
+                all_item=True
+            )
+            cbbx.pack(side="left", padx=5)
+            
+            # Initialize managers
+            if not self.cbbx_manager:
+                for table_name in list_of_table_name_without_bitable:
+                    self.cbbx_manager[table_name] = {} # equivalent to self.sort_cbbx_manager[table_name] = {}
+            else:
+                # Recreate existing cbbx layout
+                for_iteration = list(self.cbbx_manager.items())
+                for table_name, dict_of_cbbx in for_iteration:
+                    if dict_of_cbbx:  # Only process if there are comboboxes
+                        for_iteration2 = list(dict_of_cbbx.items())
+                        for cbbx_widget, (and_or_condition, sup_eq_inf_condition) in for_iteration2:
+                            handle_cbbx_and_entry(table_name, and_or_condition=and_or_condition, sup_eq_inf_condition=sup_eq_inf_condition)
+                            
+            if not self.entry_manager:
+                for field_name in list_of_field_name:
+                    self.entry_manager[field_name] = {}
+            else:
+                # Recreate existing entry layout
+                for_iteration = list(self.entry_manager.items())
+                for field_name, dict_of_entry in for_iteration:
+                    if dict_of_entry:  # Only process if there are entries
+                        for_iteration2 = list(dict_of_entry.items())
+                        for entry_widget, sup_eq_inf_condition in for_iteration2:
+                            handle_cbbx_and_entry(field_name, sup_eq_inf_condition=sup_eq_inf_condition)
+            
+            # Initialize bitable entry manager
+            if not hasattr(self, f'entry_bitable_manager') or not self.entry_bitable_manager:
+                self.entry_bitable_manager = {}
+                for bitable_field_key in flattened_fields_from_other_tables:
                     self.entry_bitable_manager[bitable_field_key] = {}
-        else:
-            # Recreate existing bitable entry layout
-            for_iteration = list(self.entry_bitable_manager.items())
-            for bitable_field_key, dict_of_entry in for_iteration:
-                if dict_of_entry:  # Only process if there are entries
-                    for_iteration2 = list(dict_of_entry.items())
-                    for entry_widget, (and_or_condition, sup_eq_inf_condition) in for_iteration2:
-                        handle_cbbx_and_entry(bitable_field_key, and_or_condition=and_or_condition, sup_eq_inf_condition=sup_eq_inf_condition)
+            else:
+                # Recreate existing bitable entry layout
+                for_iteration = list(self.entry_bitable_manager.items())
+                for bitable_field_key, dict_of_entry in for_iteration:
+                    if dict_of_entry:  # Only process if there are entries
+                        for_iteration2 = list(dict_of_entry.items())
+                        for entry_widget, (and_or_condition, sup_eq_inf_condition) in for_iteration2:
+                            handle_cbbx_and_entry(bitable_field_key, and_or_condition=and_or_condition, sup_eq_inf_condition=sup_eq_inf_condition)
+                            
+            if not self.sort_manager:
+                for value in all_values:
+                    self.sort_manager[value] = {}
+            else:
+                # Recreate existing entry layout
+                for_iteration = list(self.sort_manager.items())
+                for value, dict_of_entry in for_iteration:
+                    if dict_of_entry:  # Only process if there are entries
+                        for_iteration2 = list(dict_of_entry.items())
+                        for entry_widget, ASC_DESC in for_iteration2:
+                            handle_cbbx_and_entry(value, ASC_DESC=ASC_DESC)
+               
+        # Create the main combobox with all options
+        all_values = list_of_field_name + list_of_table_name_without_bitable + display_in_cbbx_fields_from_other_tables
+        id_values = [i for i in range (0, len(all_values))]        
+        _initialize_create_dynamic_layout()        
+                        
                                                 
     def _create_display_layout(self, update, table_name, **kwargs):
+        # === MAIN TOP FRAME (for buttons and settings) ===
         top_frame = ctk.CTkFrame(self.frame_main_content, fg_color="transparent")
         top_frame.pack(side="top", fill="both", padx=0, pady=0)
 
@@ -2659,6 +2758,18 @@ class DisplayManager:
 
         update_button = ctk.CTkButton(first_row_frame, text="Update", command=lambda :update(**kwargs), font=self.main.font_button)
         update_button.pack(side="left", padx=(0, 5))
+        
+        if table_name == "franchise" : 
+            ctk.CTkButton(first_row_frame, text="To: Max" if kwargs.get("max_franchise", False)==False else "To: Avg",
+                    command=lambda: toggle_max_avg(**kwargs), 
+                    font=self.main.font_button).pack(side="right", padx=15)
+            
+            def toggle_max_avg(**kwargs):
+                self.show_display_item("franchise", best=kwargs.get("best",False), max_franchise=False if kwargs.get("max_franchise", True) else True,
+                                        change_poster_rating=kwargs.get("change_poster_rating",False),
+                                        change_title_rating=kwargs.get("change_title_rating",False), click_callback=kwargs.get("click_callback",False))
+                
+
         
         if table_name == "album" :
             def add_to_album() :
@@ -2675,7 +2786,7 @@ class DisplayManager:
         self.cols_entry.pack(side="left", padx=5)
         self.cols_entry.insert(0, nb_column)
         
-        self.max_items_entry = ctk.CTkEntry(first_row_frame, width=50, font=self.default_font)
+        self.max_items_entry = ctk.CTkEntry(first_row_frame, width=70, font=self.default_font)
         max_items = "20" if self.is_img else "100"
         if max_items == "100" and (kwargs.get("change_title_rating") or kwargs.get("change_poster_rating")) : max_items = "32"
         self.max_items_entry.pack(side="left", padx=5)
@@ -2683,12 +2794,33 @@ class DisplayManager:
         
         self.ui_manager.register_top_frame(top_frame)
 
-        return top_frame, first_row_frame
+        # === FILTER TOP FRAME (for WHERE conditions) ===
+        filter_top_frame = ctk.CTkFrame(top_frame, fg_color="transparent")
+        filter_top_frame.pack(side="top", fill="both", padx=0, pady=(5,0))
+
+        filter_first_row_frame = ctk.CTkFrame(filter_top_frame, fg_color="transparent")
+        filter_first_row_frame.pack(side="top", fill="x", padx=5, pady=0)
+        
+        ctk.CTkLabel(filter_first_row_frame, text="Filter by:", width=100, font=self.default_font, anchor="w").pack(side="left", padx=5)
+
+        # === SORT TOP FRAME (for ORDER BY conditions) ===
+        sort_top_frame = ctk.CTkFrame(top_frame, fg_color="transparent")
+        sort_top_frame.pack(side="top", fill="both", padx=0, pady=(5,0))
+
+        sort_first_row_frame = ctk.CTkFrame(sort_top_frame, fg_color="transparent")
+        sort_first_row_frame.pack(side="top", fill="x", padx=5, pady=5)
+        
+        ctk.CTkLabel(sort_first_row_frame, text="Sort by:", width=100, font=self.default_font, anchor="w").pack(side="left", padx=5)
+
+        return filter_top_frame, filter_first_row_frame, sort_top_frame, sort_first_row_frame
+
 
     def update_display(self, table_name, query, scroll_frame, **kwargs):
-        # if not kwargs.get("no_cbbx", False):
-        #     print("self.cbbx_manager", self.cbbx_manager) 
-        #     print("self.entry_manager",  self.entry_manager)
+        if not kwargs.get("no_cbbx", False):
+            print("self.cbbx_manager", self.cbbx_manager) 
+            print("self.entry_manager",  self.entry_manager)
+            print("self.entry_bitable_manager",  self.entry_bitable_manager)
+            print("self.sort_manager",  self.sort_manager)
         self.no_PG = False
         id_album = kwargs.get("id_album", None)
         
@@ -2765,6 +2897,7 @@ class DisplayManager:
             non_empty_cbbx_manager = {k: v for k, v in self.cbbx_manager.items() if v}
             non_empty_entry_manager = {k: v for k, v in self.entry_manager.items() if v}
             non_empty_entry_bitable_manager = {k: v for k, v in self.entry_bitable_manager.items() if v}
+            non_empty_sort_manager = {k: v for k, v in self.sort_manager.items() if v}
             
             true_params = []
             # print(cbbx_id)
@@ -2839,7 +2972,8 @@ class DisplayManager:
                         
             print("non_empty_cbbx_manager", non_empty_cbbx_manager) 
             print("non_empty_entry_manager", non_empty_entry_manager)
-            print("non_empty_entry_bitable_manager", non_empty_entry_bitable_manager)  
+            print("non_empty_filter_entry_bitable_manager", non_empty_entry_bitable_manager)  
+            print("non_empty_sort_manager", non_empty_sort_manager) 
             print("cbbx_id", cbbx_id)
             print("cbbx_value", cbbx_value)
             # print(query)
@@ -2919,7 +3053,28 @@ class DisplayManager:
                             if j==0 : true_params += 3*[widget_value]  # Standard 3-parameter pattern
                             else : true_params += [widget_value]
 
-            # if self.no_PG : true_params += 3*[2] #3*["Classique"]
+
+            for (i, (field_name_or_table_name, entry_dict)) in enumerate(non_empty_sort_manager.items(),0):
+                if not any(field_name_or_table_name in key for key in list(non_empty_cbbx_manager.keys()) + list(non_empty_entry_manager.keys()) + list(non_empty_entry_bitable_manager.keys())):
+                    if self.utils.is_foreign_key(table_name, f"id_{field_name_or_table_name}"):
+                        query = self.query_joiner.add_join_foreign_table_to_query(query, table_name, field_name_or_table_name)
+                    elif self.utils.is_field(table_name, field_name_or_table_name) or self.utils.is_primary_key(table_name, field_name_or_table_name):
+                        continue
+                    elif "." in field_name_or_table_name:
+                            bitable_name, field_name = field_name_or_table_name.split(".", 1)
+                            if not any(bitable_name in key for key in non_empty_cbbx_manager.keys()):
+                                bitable_table_name = self.utils.get_bitable_name_from_foreign_table_name(table_name, bitable_name)
+                                query = self.query_joiner.add_join_bitable_to_query(query, table_name, bitable_table_name)
+                    elif table_name!=field_name_or_table_name: 
+                        query = self.query_joiner.add_join_bitable_to_query(query, table_name, self.utils.get_bitable_name_from_foreign_table_name(table_name, field_name_or_table_name))
+
+            for (i, (field_name_or_table_name, entry_dict)) in enumerate(non_empty_sort_manager.items(),0): # can't be put in the previous loop since there is a "continue"
+                for (j, (widget, ASC_DESC)) in enumerate(entry_dict.items(),0):                    
+                    widget_value = widget.get()
+                    if not (widget_value == "" or widget_value is None):
+                        query = self.query_joiner.add_sorting_to_query(query, table_name, field_name_or_table_name, ASC_DESC)          
+            
+            
             
             tuple_params = tuple(true_params)
             # print(true_params)
@@ -2942,7 +3097,7 @@ class DisplayManager:
                 combined_results = []
                 for item_id, item_row in item_dict.items():
                     coeff_row = coeff_dict.get(item_id, (None, None))  # Default if not found
-                    coeff_rating = coeff_row[1] if kwargs.get("max", True) else coeff_row[2]
+                    coeff_rating = coeff_row[1] if kwargs.get("max_franchise", True) else coeff_row[2]
                     combined_row = item_row + (coeff_rating,)
                     combined_results.append(combined_row)
                 
@@ -3379,7 +3534,7 @@ class DisplayManager:
             query = getattr(self.button_manager, f"dropdown_{table_name}_query")(**kwargs)
             if best : query = query.split("ORDER BY")[0]
         else : 
-            query = f""" 
+            query = f"""
                     SELECT {table_name}.id_{table_name},
                     {table_name}.{table_name},
                     {f"{table_name}.poster" if table_name == self.main.db_name and table_name!="artwork" else "NULL"},
@@ -3400,6 +3555,103 @@ class DisplayManager:
                 WHERE press = 'Personal'
                 {f"GROUP BY franchise.id_franchise" if best else ""}
                 ORDER BY anime__press.rating DESC, anime.id_anime DESC"""
+                
+                
+        # In case i want to comeback to rate by volume season though : 
+        # If it's about preserving and recalling your feelings, then single overall ratings make much more sense.
+        # When you're deciding whether to rewatch something years later, you're not thinking "was season 3 specifically good?"
+        # - you're thinking "did I enjoy this show?" or "would I want to experience this again?" Your overall emotional takeaway from the entire series is what matters for that decision.
+        # The mixed-quality problem you mentioned (great arc + terrible arc) actually resolves itself when you think about it this way. 
+        # If a show had some rough patches but left you with positive feelings overall, that's a meaningful data point. 
+        # If those bad parts really soured the whole experience, that's equally valid information for your future self.
+        # Your gut reaction when you finish something - that immediate "wow, I loved that" or "eh, glad it's over" feeling - is probably the most useful thing to capture. 
+        # It's what you'll want to remember when browsing your list later.        
+        
+        # best=kwargs.get("best")
+        # if table_name in ["convention", "anime", "franchise"] : 
+        #     query = getattr(self.button_manager, f"dropdown_{table_name}_query")(**kwargs)
+        #     if best : query = query.split("ORDER BY")[0]
+        # else : 
+        #     if table_name in ["comic", "manga", "novel", "tv_series"]:
+        #         # Determine the correct field name based on table
+        #         from_field = "from_season" if table_name == "tv_series" else "from_volume"
+
+        #         # Handle personal rating logic
+        #         if kwargs.get('max_volume_season', True):
+        #             # Take the best personal rating, or just the rating if from_field/to_included are NULL
+        #             personal_rating_select = f"""
+        #             CASE 
+        #                 WHEN personal_ratings.{from_field} IS NULL OR personal_ratings.to_included IS NULL 
+        #                 THEN personal_ratings.rating
+        #                 ELSE MAX(personal_ratings.rating)
+        #             END
+        #             """
+        #         else:
+        #             # Calculate weighted average, or just the rating if from_field/to_included are NULL
+        #             personal_rating_select = f"""
+        #             CASE 
+        #                 WHEN personal_ratings.{from_field} IS NULL OR personal_ratings.to_included IS NULL 
+        #                 THEN personal_ratings.rating
+        #                 ELSE SUM(personal_ratings.rating * 
+        #                     (personal_ratings.to_included - personal_ratings.{from_field} + 1)) / 
+        #                     MAX(personal_ratings.to_included)
+        #             END
+        #             """
+
+        #         query = f"""
+        #         SELECT {table_name}.id_{table_name},
+        #             {table_name}.{table_name},
+        #             {f"{table_name}.poster" if table_name == self.main.db_name and table_name != "artwork" else "NULL"},
+        #             {f"press_ratings.rating" if best else "NULL"},
+        #             {personal_rating_select} as personal_rating,
+        #             NULL,
+        #             NULL
+        #         FROM {table_name}
+        #         LEFT JOIN (
+        #             SELECT {table_name}__press.id_{table_name}, 
+        #                 {table_name}__press.rating,
+        #                 {table_name}__press.{from_field},
+        #                 {table_name}__press.to_included
+        #             FROM {table_name}__press 
+        #             JOIN press ON {table_name}__press.id_press = press.id_press 
+        #             WHERE press.press = 'personal'
+        #         ) personal_ratings ON {table_name}.id_{table_name} = personal_ratings.id_{table_name}
+        #         {f'''LEFT JOIN (
+        #             SELECT {table_name}__press.id_{table_name}, 
+        #                 {table_name}__press.rating
+        #             FROM {table_name}__press 
+        #             JOIN press ON {table_name}__press.id_press = press.id_press 
+        #             WHERE press.press != 'personal'
+        #         ) press_ratings ON {table_name}.id_{table_name} = press_ratings.id_{table_name}''' if best else ""}
+        #         """
+        #     else : 
+        #         query = f"""
+        #                 SELECT {table_name}.id_{table_name},
+        #                 {table_name}.{table_name},
+        #                 {f"{table_name}.poster" if table_name == self.main.db_name and table_name!="artwork" else "NULL"},
+        #                 {f"{table_name}__press.rating" if best else "NULL"},
+        #                 NULL,
+        #                 NULL,
+        #                 NULL
+        #                 FROM {table_name}"""
+        # if best and table_name!="franchise": 
+        #     query += f"""
+        #         JOIN {table_name}__press ON {table_name}__press.id_{table_name} = {table_name}.id_{table_name}
+        #         JOIN press ON {table_name}__press.id_press = press.id_press
+        #         WHERE press = 'Personal'"""
+        #     if table_name in ["comic", "manga", "novel", "tv_series"] : 
+        #         query += f""",
+        #         GROUP BY {table_name}.id_{table_name}, {table_name}.{table_name}"""
+        #     query += f"""ORDER BY {table_name}__press.rating DESC, {table_name}.id_{table_name} DESC"""
+        # elif best and table_name=="franchise" : 
+        #     query += f"""
+        #         JOIN anime ON anime.id_franchise = franchise.id_franchise
+        #         JOIN anime__press ON anime__press.id_anime = anime.id_anime
+        #         JOIN press ON anime__press.id_press = press.id_press
+        #         WHERE press = 'Personal"""
+        #     query += f""",
+        #         GROUP BY franchise.id_franchise""" if best else ""
+        #     query += f"""ORDER BY anime__press.rating DESC, anime.id_anime DESC"""
                 
         return query  
         
@@ -4090,13 +4342,13 @@ class ToolkitManager:
     def change_title_rating(self, rating, id_display, label_to_bind, rating_dict, coefficiented_rating, **kwargs):
         label_to_bind.update_idletasks()
         width=110
-        if not kwargs.get("max",True): width+=15
+        if not kwargs.get("max_franchise",True): width+=15
         frame = ctk.CTkFrame(label_to_bind, width=width, fg_color=("gray89", "gray11"))
         frame.place(x=label_to_bind.winfo_width(), rely=0, anchor="ne")
         
         # Create entry with right-aligned text
         width=40
-        if not kwargs.get("max",True): width+=15
+        if not kwargs.get("max_franchise",True): width+=15
         entry = ctk.CTkEntry(frame, width=width, height=20, font=self.main.default_font, justify="right")
         entry.pack(side="right", padx=(0, 5), pady=0)
         entry.insert(0, str(rating))
@@ -5001,6 +5253,24 @@ class SQLQueryJoiner:
         return query
 
 
+    def add_sorting_to_query(self, query, table_name, field_name_or_table_name, ASC_DESC) :
+        if field_name_or_table_name in self.main.field_positions[table_name]:
+            sorting_table_name_and_field_name = f"{table_name}.{field_name_or_table_name}"
+        elif field_name_or_table_name in self.main.field_positions:
+            if field_name_or_table_name in ["convention", "anime", "franchise"] : 
+                sorting_table_name_and_field_name = getattr(self.button_manager, f"dropdown_{table_name}_query")().split(",")[1].strip()
+            else : 
+                sorting_table_name_and_field_name = f"{field_name_or_table_name}.{field_name_or_table_name}"
+        if "." in field_name_or_table_name:
+            sorting_table_name_and_field_name = field_name_or_table_name
+        if "ORDER BY " in query : 
+            query = query.replace("ORDER BY ", f"ORDER BY {sorting_table_name_and_field_name} {ASC_DESC}, ")
+        else : query += f"""
+                ORDER BY {sorting_table_name_and_field_name} {ASC_DESC}"""
+        return query 
+            
+
+
 class DatabaseManager:
     def __init__(self, main, comparison_db_path = None):
         self.main = main
@@ -5009,9 +5279,9 @@ class DatabaseManager:
         self.main.cursor = self.main.conn.cursor()
         initialization = DB_initialization(os.path.basename(self.main.db_path).replace(".db", ""))
         self.main.field_positions, self.main.field_conditions, self.main.field_types = initialization.get_column_positions
-        # print(self.main.field_positions)
-        # print(self.main.field_conditions)
-        # print(self.main.field_types)
+        print(self.main.field_positions)
+        print(self.main.field_conditions)
+        print(self.main.field_types)
         self.main.backups_subdir = os.path.join(self.main.backups_dir, self.main.utils.table_name_to_name(os.path.basename(self.main.db_path).replace(".db", "")))
         
         try:
@@ -5151,5 +5421,3 @@ if __name__ == "__main__":
     # app = Main(root, db_name="artwork")
     app = ComparisonMain(root)
     app.run()
-
-    
