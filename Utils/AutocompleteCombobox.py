@@ -4,13 +4,15 @@ from PIL import Image
 
 class BaseAutocompleteCombobox(ctk.CTkFrame):
     def __init__(self, master: any, command: Optional[Callable] = None, 
-                 width: int = 140, height: int = 28, dropdown_height: int = 100, font: int = None, **kwargs):
+                 width: int = 140, height: int = 28, dropdown_height: int = 100, font: int = None,
+                 dropdown_in_frame: bool = False, **kwargs):
         super().__init__(master, fg_color="transparent")
 
         self.command = command
         self.current_value = ctk.StringVar()
         self.width = width
         self.dropdown_height = dropdown_height
+        self.dropdown_in_frame = dropdown_in_frame
 
         self.main_frame = ctk.CTkFrame(self, fg_color="transparent")
         self.main_frame.pack(fill="x", expand=True)
@@ -22,9 +24,15 @@ class BaseAutocompleteCombobox(ctk.CTkFrame):
                                     command=self.toggle_dropdown)
         self.button.pack(side="right")
 
-        self.dropdown_frame = ctk.CTkToplevel(self)
-        self.dropdown_frame.withdraw()
-        self.dropdown_frame.overrideredirect(True)
+        if self.dropdown_in_frame:
+            self.dropdown_frame = ctk.CTkFrame(self)
+            self.dropdown_frame.pack(fill="x", expand=True)
+            self.dropdown_frame.pack_forget()
+        else:
+            self.dropdown_frame = ctk.CTkToplevel(self)
+            self.dropdown_frame.withdraw()
+            self.dropdown_frame.overrideredirect(True)
+
         self.dropdown_listbox = ctk.CTkScrollableFrame(self.dropdown_frame, fg_color="transparent", width=width, height=dropdown_height)
         self.dropdown_listbox._scrollbar.configure(height=0)
         self.dropdown_listbox.pack(fill="both", expand=True)
@@ -36,24 +44,32 @@ class BaseAutocompleteCombobox(ctk.CTkFrame):
         self.entry.bind("<FocusOut>", self.on_focus_out)
         self.entry.bind("<Return>", self.on_select)
 
-        self.bind("<Configure>", self.update_dropdown_position)
+        if not self.dropdown_in_frame:
+            self.bind("<Configure>", self.update_dropdown_position)
 
     def update_dropdown_position(self, event=None):
-        x = self.winfo_rootx()
-        y = self.winfo_rooty() + self.winfo_height()
-        self.dropdown_frame.geometry(f"{self.width}x{self.dropdown_height}+{x}+{y}")
+        if not self.dropdown_in_frame:
+            x = self.winfo_rootx()
+            y = self.winfo_rooty() + self.winfo_height()
+            self.dropdown_frame.geometry(f"{self.width}x{self.dropdown_height}+{x}+{y}")
 
     def show_dropdown(self):
         if not self.dropdown_visible:
-            self.update_dropdown_position()
-            self.dropdown_frame.deiconify()
+            if self.dropdown_in_frame:
+                self.dropdown_frame.pack(fill="x", expand=True)
+            else:
+                self.update_dropdown_position()
+                self.dropdown_frame.deiconify()
             self.dropdown_visible = True
 
     def hide_dropdown(self):
         if self.dropdown_visible:
-            self.dropdown_frame.withdraw()
+            if self.dropdown_in_frame:
+                self.dropdown_frame.pack_forget()
+            else:
+                self.dropdown_frame.withdraw()
             self.dropdown_visible = False
-
+            
     def update_dropdown(self, values: Union[List[str], List[dict]]):
         for widget in self.dropdown_listbox.winfo_children():
             widget.destroy()
@@ -68,7 +84,12 @@ class BaseAutocompleteCombobox(ctk.CTkFrame):
             self.show_all_options()
 
     def on_focus_out(self, event):
-        self.after(100, self.hide_dropdown)
+        if not self.dropdown_in_frame:
+            self.after(100, self.hide_dropdown)
+        else:
+            # For in-frame dropdown, we might want to keep it visible
+            pass
+        
     def check_input(self, event):
         value = self.current_value.get().lower()
         if value:
@@ -114,45 +135,62 @@ class BaseAutocompleteCombobox(ctk.CTkFrame):
 class idStyledAutocompleteCombobox(BaseAutocompleteCombobox):
     def __init__(self, master: any, values: List[List[str]], command: Optional[Callable] = None, 
                  width: int = 140, height: int = 28, dropdown_height: int = 100, 
-                 font=None, **kwargs):
+                 font=None, dropdown_in_frame: bool = False, **kwargs):
         self.display_values = values[0]
         self.id_values = values[1]
-        self.value_dict = dict(zip(self.display_values, self.id_values))
+        self.combined_values = list(zip(self.display_values, self.id_values))
         self.font = font
-        super().__init__(master, command=command, width=width, height=height, dropdown_height=dropdown_height, font=font, **kwargs)
+        self.selected_id = None
+        super().__init__(master, command=command, width=width, height=height, dropdown_height=dropdown_height, font=font, dropdown_in_frame=False, **kwargs)
 
     def filter_values(self, value: str):
-        return [v for v in self.display_values if value.lower() in v.lower()]
+        return [item for item in self.combined_values if value.lower() in item[0].lower()]
 
     def get_all_values(self):
-        return self.display_values
+        return self.combined_values
 
     def create_dropdown_item(self, value):
-        btn = ctk.CTkButton(self.dropdown_listbox, text=value, anchor="w",
-                            command=lambda v=value: self.select_value(v),
+        display_value, id_value = value
+        btn = ctk.CTkButton(self.dropdown_listbox, text=display_value, anchor="w",
+                            command=lambda d=display_value, i=id_value: self.select_value(d, i),
                             font=self.font)
         btn.pack(fill="x", padx=2, pady=1)
 
-    def get_id_from_value(self):
-        display_value = super().get()
-        return self.value_dict.get(display_value)
+    def select_value(self, display_value, id_value):
+        self.current_value.set(display_value)
+        self.selected_id = id_value
+        self.hide_dropdown()
+        self.on_select(None)
 
-    def set_value_from_id(self, value):
-        for display_value, id_value in self.value_dict.items():
-            if id_value == value:
-                super().set(display_value)
-                break
+    def on_select(self, event):
+        if self.command:
+            self.command(self.selected_id)
+
+    def get(self):
+        return self.current_value.get()
+
+    def get_id(self):
+        return self.selected_id
+
+    # def set(self, value):
+    #     for display, id_value in self.combined_values:
+    #         if display == value or id_value == value:
+    #             self.current_value.set(display)
+    #             self.selected_id = id_value
+    #             break
 
 class StyledAutocompleteCombobox(BaseAutocompleteCombobox):
     def __init__(self, master: any, values: List[str], command: Optional[Callable] = None, 
                  width: int = 140, height: int = 28, dropdown_height: int = 100, 
-                 font=None, **kwargs):
+                 font=None, dropdown_in_frame: bool = False, **kwargs):
         self.values = values
         self.font = font
-        super().__init__(master, command=command, width=width, height=height, dropdown_height=dropdown_height, font=font, **kwargs)
+        super().__init__(master, command=command, width=width, height=height, 
+                         dropdown_height=dropdown_height, font=font, 
+                         dropdown_in_frame=dropdown_in_frame, **kwargs)
 
     def filter_values(self, value: str):
-        return [v for v in self.values if value in v.lower()]
+        return [v for v in self.values if value.lower() in v.lower()]
 
     def get_all_values(self):
         return self.values
@@ -165,11 +203,11 @@ class StyledAutocompleteCombobox(BaseAutocompleteCombobox):
 
 class ImageAutocompleteCombobox(BaseAutocompleteCombobox):
     def __init__(self, master: any, images: List[List], command: Optional[Callable] = None, 
-                 width: int = 140, height: int = 28, dropdown_height: int = 150, **kwargs):
+                 width: int = 140, height: int = 28, dropdown_height: int = 150, dropdown_in_frame: bool = False, **kwargs):
         self.images = images[0]  # List of CTkImages
         self.ids = images[1]  # List of IDs
         self.descriptions = images[2]  # List of descriptions
-        super().__init__(master, command=command, width=width, height=height, dropdown_height=dropdown_height, **kwargs)
+        super().__init__(master, command=command, width=width, height=height, dropdown_height=dropdown_height, dropdown_in_frame=dropdown_in_frame, **kwargs)
 
     def filter_values(self, value: str):
         return [i for i, desc in enumerate(self.descriptions) if value.lower() in desc.lower()]

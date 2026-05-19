@@ -7,3 +7,7 @@ def is_path (whatever, valid_extensions):
         return(False)
     return(False)
 
+def table_name_to_name(table_name, title=True):
+        name = table_name.replace("_"," ")[:len(table_name)-1]
+        if title : return (name.title())
+        else : return (name)

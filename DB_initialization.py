@@ -3,6 +3,7 @@ import os
 import sys
 from pathlib import Path
 from typing import List, Dict
+from natsort import natsorted
 current_directory = Path(__file__).parent.resolve()
 utils_directory = current_directory / "Utils"
 sys.path.extend([str(utils_directory), str(current_directory)])
@@ -15,21 +16,29 @@ class DB_initialization:
         self.cursor = self.conn.cursor()
 
     def create_tables(self):
-        tables = {
+        tables = { # DEFAULT 'unknown_author' 
             'authors': '''
                 CREATE TABLE IF NOT EXISTS authors (
                     id_author INTEGER PRIMARY KEY,
-                    author TEXT DEFAULT 'unknown_author'
+                    author TEXT UNIQUE 
                 )
             ''',
             'images': '''
                 CREATE TABLE IF NOT EXISTS images (
                     id_image INTEGER PRIMARY KEY,
                     id_author__images INTEGER,
+                    id_convention__images INTEGER,
                     rating INTEGER,
                     classification TEXT,
-                    image TEXT,
+                    image TEXT UNIQUE,
                     FOREIGN KEY(id_author__images) REFERENCES authors(id_author)
+                    FOREIGN KEY(id_convention__images) REFERENCES authors(id_convention)
+                )
+            ''',
+            'conventions': '''
+                CREATE TABLE IF NOT EXISTS conventions (
+                    id_convention INTEGER PRIMARY KEY,
+                    convention TEXT
                 )
             '''
         }
@@ -69,28 +78,32 @@ class DB_initialization:
         authors_table = Table("test.db", 'authors')
         authors_table.insert({'author': 'Jane Smith'})
         authors_table.insert({'author': 'Alan Smithee'})
+        conventions_table = Table("test.db", 'conventions')
+        conventions_table.insert({'convention': 'Japan Expo'})
+        conventions_table.insert({'convention': 'Harajuku'})
 
         images_table = Table("test.db", 'images')
         image_directory = Path("Image")
 
-        for i in range(1):
-            for image_path in image_directory.glob('*'):
-                images_table.insert({
-                    'id_author__images': 1,
-                    'rating': 4,
-                    'classification': 'portrait',
-                    'image': str(image_path)  # `image_path` already includes "Image/"
-                })
-                print(image_path)
+        for image_path in natsorted(image_directory.glob('*'))[:5]:
+            images_table.insert({
+                'id_author__images': 1,
+                'id_convention__images': 1,
+                'rating': 4,
+                'classification': 'portrait',
+                'image': str(image_path)
+            })
+            print(image_path)
 
-        for i in range(1):
-            for image_path in image_directory.glob('*'):
-                images_table.insert({
-                    'id_author__images': 2,
-                    'rating': 3,
-                    'classification': 'photo',
-                    'image': str(image_path)
-                })
+        for image_path in natsorted(image_directory.glob('*'))[5:]:
+            images_table.insert({
+                'id_author__images': 2,
+                'id_convention__images': 2,
+                'rating': 3,
+                'classification': 'photo',
+                'image': str(image_path)
+            })
+            print(image_path)
 
     def close_connection(self):
         self.conn.close()
