@@ -34,11 +34,10 @@ from Utils import is_path, resize_image
 class Main:
     def __init__(self, master, db_name):
         self.master = master
+        self.db_name = db_name
         self.navigation_manager = NavigationManager()
-        self.db_manager = DatabaseManager(db_name)
+        self.db_manager = DatabaseManager(self.db_name)
         self.ui_manager = UIManager(self.master, self.navigation_manager, self.db_manager, self.show_choose_db)
-        self.button_manager = ButtonManager(self.master, self.db_manager, self.ui_manager)
-        self.utils = Utils(self.db_manager)
 
         self.font_title = self.ui_manager.font_title
         self.font_button = self.ui_manager.font_button
@@ -48,7 +47,12 @@ class Main:
         self.show_test_scaling()
         
     def initialisation(self):
-        self.add_edit_manager = AddEditManager(self.master, self.navigation_manager, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.show_choose_db, self.show_artist_table)
+        self.navigation_manager = NavigationManager()
+        self.db_manager = DatabaseManager(self.db_name)
+        self.ui_manager = UIManager(self.master, self.navigation_manager, self.db_manager, self.show_choose_db)
+        self.button_manager = ButtonManager(self.master, self.db_manager, self.ui_manager)
+        self.utils = Utils(self.db_manager)
+        self.add_edit_manager = AddEditManager(self, self.navigation_manager, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.show_choose_db, self.show_artist_table)
         self.tk_manager = ToolkitManager(self.master, self.navigation_manager, self.ui_manager, self.add_edit_manager)
         self.display_manager = DisplayManager(self.master, self.navigation_manager, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.add_edit_manager, self.tk_manager, self.scaling)
 
@@ -138,9 +142,9 @@ class Main:
 
     def show_artist_difference(self): return
            
-    def show_artist_table(self, second_page=None):
+    def show_artist_table(self, second_page=None, new_window=None):
         button_groups = {
-            "Work": {
+            "Work ": {
                 "Work": {
                     "Add Work": lambda: self.add_edit_manager.show_add_item("work"),
                     "Display Work Int": lambda: self.display_manager.show_display_work(mouse_over=True, click_callback=True),
@@ -190,7 +194,7 @@ class Main:
                     },
                 },
             } ,  
-            "Artist": {
+            "Artist ": {
                 "Artist": {
                     "Add Artist": lambda: self.add_edit_manager.show_add_item("artist"),
                     "Display Artist Int": lambda: self.display_manager.show_display_artist(mouse_over=True, click_callback=True),
@@ -202,7 +206,7 @@ class Main:
                     "Edit Site": lambda frame: self.create_edit_button_helper("site", frame)
                 },
             },
-            "Convention": {
+            "Convention ": {
                 "Convention": {
                     "Convention": {
                         "Add Convention": lambda: self.add_edit_manager.show_add_item("convention"),
@@ -218,7 +222,7 @@ class Main:
             },
         }
         
-        self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, second_page=second_page)     
+        self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, second_page=second_page, new_window=new_window)     
         
     def show_artist_query(self, second_page=None):
         button_groups = {
@@ -229,11 +233,8 @@ class Main:
         self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, second_page=second_page)
 
 
-    def show_menu_helper(self, button_groups, second_page=None, show_choose_db=False):     
-
-
-
-
+    def show_menu_helper(self, button_groups, second_page=None, show_choose_db=False, new_window=None):     
+        if new_window is None : new_window=self.master
         def wrap_command(cmd):
             if callable(cmd):
                 return lambda: self.navigation_manager.navigate_to(cmd)
@@ -242,20 +243,43 @@ class Main:
             else:
                 return cmd  # If it's not a function or dict, return as is
         
-        if not show_choose_db:
-            self.ui_manager.clear()     
+        if not show_choose_db:        
+            frame_home = ctk.CTkFrame(new_window, fg_color="transparent")    
+            if new_window==self.master : self.ui_manager.clear()     
 
             # Creating a frame for the "Choose DB" button
-            frame_home = ctk.CTkFrame(self.master, fg_color="transparent")
+            frame_home = ctk.CTkFrame(new_window, fg_color="transparent")
             frame_home.pack(fill="x", pady=(20, 20))
             
             button_frame = ctk.CTkFrame(frame_home, fg_color="transparent")
             button_frame.pack()
             
-            if second_page:
-                for key in button_groups.keys():
-                    if second_page in key:
-                        button_groups = button_groups[key]
+            def find_key_in_nested_dict(dictionary, target_key):
+                """
+                Recursively search for a key in a nested dictionary and return its value.
+                
+                Args:
+                    dictionary (dict): The nested dictionary to search in
+                    target_key (str): The key to search for
+                
+                Returns:
+                    The value associated with the key if found, None otherwise
+                """
+                if not isinstance(dictionary, dict):
+                    return None
+                    
+                for key, value in dictionary.items():
+                    if key == target_key:
+                        return value
+                        
+                    if isinstance(value, dict):
+                        result = find_key_in_nested_dict(value, target_key)
+                        if result is not None:
+                            return result
+                            
+                return None
+            
+            if second_page : button_groups = find_key_in_nested_dict(button_groups, second_page)
             
             # "Choose DB" button
             choose_db_button = ctk.CTkButton(
@@ -281,7 +305,7 @@ class Main:
             )
             back_button.grid(row=0, column=1, padx=10)
         
-        scrollable_frame = ctk.CTkScrollableFrame(self.master)
+        scrollable_frame = ctk.CTkScrollableFrame(new_window)
         scrollable_frame.pack(expand=True, fill="both", padx=20, pady=20)
         
         # Create buttons with fixed height
@@ -331,6 +355,15 @@ class Main:
 
 
 
+    def change_master(self, new_master):
+        self.original_master = self.master
+        self.master = new_master
+        self.initialisation()
+        
+    def comeback_master(self):
+        self.master = self.original_master
+        self.initialisation()
+        
     def scaling_and_appearance(self, frame):
         frame = ctk.CTkFrame(frame, fg_color="transparent")
         frame.pack(pady=40, anchor="center")
@@ -355,7 +388,17 @@ class Main:
     def run(self):
         self.master.mainloop()
         
+class CustomButton(ctk.CTkButton):
+    def __init__(self, *args, middle_click_command=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.middle_click_command = middle_click_command
+        self.bind('<Button-2>', self._on_middle_click)  # Middle click on most systems
+        self.bind('<Button-3>', self._on_middle_click)  # Middle click on some systems
 
+    def _on_middle_click(self, event):
+        if self.middle_click_command:
+            self.middle_click_command()
+            
 class NavigationManager:
     def __init__(self):
         self.history = []
@@ -433,10 +476,11 @@ class ButtonManager:
 
 
 class AddEditManager:
-    def __init__(self, master, navigation_manager, utils, db_manager, ui_manager, button_manager, show_choose_db, show_artist_table):
+    def __init__(self, main_instance, navigation_manager, utils, db_manager, ui_manager, button_manager, show_choose_db, show_artist_table):
         self.base_path = current_directory
-
-        self.master = master
+        
+        self.main = main_instance
+        self.master = self.main.master
         self.navigation_manager = navigation_manager
         self.utils = utils
         self.db_manager = db_manager
@@ -535,13 +579,49 @@ class AddEditManager:
     def create_foreign_key_field(self, row, table_name, field, item_data, bitable_name):
         foreign_table = field.split("id_")[1]
         entry = self.button_manager.create_cbbx_from_table_name(row, foreign_table, all_item=False)
+        
         if item_data:
-            foreign_value = self.get_foreign_key_value(foreign_table, field, item_data[self.field_positions[table_name][field]])
+            foreign_value = self.get_foreign_key_value(
+                foreign_table, 
+                field, 
+                item_data[self.field_positions[table_name][field]]
+            )
             entry.set_with_id(str(foreign_value))
-        entry.pack(side="left", expand=True, fill="x", padx=(5,0)) 
-        if bitable_name : self.add_item_entries[table_name][field].append(entry)
-        else : self.add_item_entries[table_name][field] = entry
-        ctk.CTkButton(row, text="Edit", command= lambda : self.show_artist_table(second_page=self.utils.table_name_to_name(foreign_table)), width=100, font=self.default_font).pack(side="left", padx=5, pady=0)
+            
+        entry.pack(side="left", expand=True, fill="x", padx=(5,0))
+        
+        if bitable_name:
+            self.add_item_entries[table_name][field].append(entry)
+        else:
+            self.add_item_entries[table_name][field] = entry
+            
+        def show_in_new_window(event=None):
+            new_window_toplevel = ctk.CTkToplevel(master=self.master)
+            new_window_toplevel.grab_set()  
+            new_window_toplevel.geometry("800x600")
+            
+            self.main.change_master(new_window_toplevel)            
+            
+            def on_closing():
+                self.main.comeback_master()
+                new_window_toplevel.destroy()
+
+            # Bind the on_closing function to window close event
+            new_window_toplevel.protocol("WM_DELETE_WINDOW", on_closing)
+
+            self.show_artist_table(second_page=self.utils.table_name_to_name(foreign_table), new_window=new_window_toplevel)            
+
+        edit_button = ctk.CTkButton(
+            row, 
+            text="Edit", 
+            command=lambda: self.show_artist_table(second_page=self.utils.table_name_to_name(foreign_table)), 
+            width=100, 
+            font=self.default_font
+        )
+
+        edit_button.bind('<Button-2>', lambda event: show_in_new_window(event))
+        edit_button.pack(side="left", padx=5, pady=0)
+
            
     def get_foreign_key_value(self, table_name, field, id):
         if table_name=="convention":
@@ -868,12 +948,24 @@ class AddEditManager:
                             if int(year) > 2030 : raise ValueError(f"{year} is above 2030")
                             if int(month) > 12 : raise ValueError(f"{month} is above 12")
                         except: raise ValueError (f'{value} is not in format YYYY-MM')
+                    if condition == "(YYYY)":
+                        try :
+                            year, month = value.split("-")
+                            if int(year) > 2030 : raise ValueError(f"{year} is above 2030")
+                        except: raise ValueError (f'{value} is not in format YYYY')
                     if condition == "(HH-MM)":
                         try :
                             hours, minutes = value.split("-")
-                            if int(year) > 24 : raise ValueError(f"{hours} is above 24")
+                            if int(hours) > 24 : raise ValueError(f"{hours} is above 24")
                             if int(minutes) > 60 : raise ValueError(f"{minutes} is above 60")
                         except: raise ValueError (f'{value} is not in format HH-MM')
+                    if condition == "(HH-MM-SS)":
+                        try :
+                            hours, minutes, secondes = value.split("-")
+                            if int(hours) > 24 : raise ValueError(f"{hours} is above 24")
+                            if int(minutes) > 60 : raise ValueError(f"{minutes} is above 60")
+                            if int(secondes) > 60 : raise ValueError(f"{secondes} is above 60")
+                        except: raise ValueError (f'{value} is not in format HH-MM-SS')
             return value
 
         for table_name, table_data in data.items():
@@ -1117,14 +1209,13 @@ class AddEditManager:
         self.entry = idStyledAutocompleteCombobox(
             frame, 
             values=L_data_artist, 
-            command=lambda id: self.navigation_manager.navigate_to(self.show_edit_item, table_name_of_work, id), 
+            command=lambda id: self.navigation_manager.navigate_to(table_name_of_work, id), 
             font=self.font_button, 
             width=300, 
             dropdown_height=350
         )
         self.entry.pack(pady=5, padx=10)
         self.entry.set(f"Edit {self.utils.table_name_to_name(table_name_of_work)}")     
-
 
 class DisplayManager:
     def __init__(self, master, navigation_manager, utils, db_manager, ui_manager, button_manager, add_edit_manager, tk_manager, scaling):
@@ -1164,7 +1255,8 @@ class DisplayManager:
             table_name_key = f"id_{table_name}"       
             if "ORDER BY " in query: item_to_split = "ORDER BY "
             if "GROUP BY " in query: item_to_split = "GROUP BY "
-            query_order = query.split(item_to_split)
+            else : item_to_split = ""
+            query_order = query.split(item_to_split) if item_to_split!="" else [query, ""]
             condition = f"( ? IS NULL OR ? = 'ALL' OR {table_name}.{table_name_key} = ? )"
             params = 3*[table_name_key] + list(params)
             params = tuple(params)
@@ -1645,7 +1737,8 @@ class UIManager:
         self.enter_increment = 1  # Start in fullscreen mode (state 1)
         initial_geometry = "1000x600"
         self.master.geometry(initial_geometry)
-        self.master.attributes('-fullscreen', True)  # Start in fullscreen
+        if bool(self.master.attributes('-fullscreen')): pass
+        else: self.master.attributes('-fullscreen', True)
         
         self.master.bind("<Escape>", self.handle_escape)
         self.master.bind("<Return>", self.handle_enter)
@@ -1734,6 +1827,7 @@ class UIManager:
 
         # Initialize window state based on current enter_increment
         self.update_window_state()
+        
     def enter_fullscreen(self):
         self.master.attributes('-fullscreen', True)
         self.is_fullscreen = True
@@ -1771,7 +1865,7 @@ class UIManager:
         if return_to is not None:
             self.master.after(1500, return_to)
         return dialog
-
+        
 
 class Utils:
     def __init__(self, db_manager):
@@ -1875,23 +1969,42 @@ class ComparisonMain(Main):
         super().__init__(master, db_name1)
 
     def show_artist(self):
+        # Override only the show_artist method to add the difference button
         self.ui_manager.clear()
         
         home_frame = ctk.CTkFrame(self.master)
         home_frame.pack(fill=ctk.BOTH, expand=True)
         
-        home_frame.grid_columnconfigure(0, weight=1)
-        home_frame.grid_columnconfigure(1, weight=1)
-        home_frame.grid_columnconfigure(2, weight=1)
+        home_frame.grid_columnconfigure((0, 1, 2), weight=1, uniform="col")
         home_frame.grid_rowconfigure(0, weight=1)
 
-        self.left_button = ctk.CTkButton(home_frame, text="Query", font=("Arial", 100), command=lambda : self.show_artist_query(), corner_radius=0)
+        # Reuse the same buttons from parent class
+        self.left_button = ctk.CTkButton(
+            home_frame, 
+            text="Query", 
+            font=("Arial", 100), 
+            command=self.show_artist_query, 
+            corner_radius=0
+        )
         self.left_button.grid(row=0, column=0, sticky="nsew")
 
-        self.middle_button = ctk.CTkButton(home_frame, text="Table", font=("Arial", 100), command=lambda : self.show_artist_table(), corner_radius=0)
+        self.middle_button = ctk.CTkButton(
+            home_frame, 
+            text="Table", 
+            font=("Arial", 100), 
+            command=self.show_artist_table, 
+            corner_radius=0
+        )
         self.middle_button.grid(row=0, column=1, sticky="nsew")
 
-        self.right_button = ctk.CTkButton(home_frame, text="Difference", font=("Arial", 100), command=self.show_difference, corner_radius=0)
+        # Add the new difference button
+        self.right_button = ctk.CTkButton(
+            home_frame, 
+            text="Difference", 
+            font=("Arial", 100), 
+            command=self.show_difference, 
+            corner_radius=0
+        )
         self.right_button.grid(row=0, column=2, sticky="nsew")
 
     def show_difference(self):
@@ -1913,7 +2026,12 @@ class ComparisonMain(Main):
 
         text_widget.configure(state=ctk.DISABLED)
 
-        back_button = ctk.CTkButton(self.master, text="Back", command=self.show_artist, font=self.font_button)
+        back_button = ctk.CTkButton(
+            self.master, 
+            text="Back", 
+            command=self.show_artist, 
+            font=self.font_button
+        )
         back_button.pack(pady=10)
 
     def get_differences(self):
@@ -1937,11 +2055,9 @@ class ComparisonMain(Main):
 
             differences += f"\n\n--- Table '{table}' ---\n"
 
-            # Create a dictionary to store rows by their primary key
             rows_dict1 = {row[0]: row for row in rows1}
             rows_dict2 = {row[0]: row for row in rows2}
 
-            # Find all unique primary keys
             all_keys = set(rows_dict1.keys()) | set(rows_dict2.keys())
 
             for key in all_keys:
@@ -1958,18 +2074,12 @@ class ComparisonMain(Main):
                     differences += "-" * 40 + "\n"
 
         return differences if differences else "No differences found between the databases."
-
-    def run(self):
-        self.master.mainloop()
-        self.db1.close()
-        self.db2.close()
-
-# if __name__ == "__main__":
-#     root = ctk.CTk()
-#     app = ComparisonMain(root, db_name1="work", db_name2="work2")
-#     app.run()
+    
+        
+        
     
 if __name__ == "__main__":
     root = ctk.CTk()
-    app = Main(root, db_name="work")
+    # app = Main(root, db_name="work")
+    app = ComparisonMain(root, db_name1="work", db_name2="work2")
     app.run()

@@ -18,18 +18,23 @@ class DB_initialization:
         self.conn = sqlite3.connect(db_path)
         self.cursor = self.conn.cursor()
         
+        def initialize_the_class(class_):
+            class_.create_tables()
+            db_name = db_path.split(".")[0]
+            table = Table (db_path, "work")
+            if not table.value_exists(): 
+                self.helper.create_blank_values()
+                class_.import_values()
+            self.get_column_positions = class_.get_column_positions()
+        
         self.helper = helper(db_path)
         class_ = artist(db_path, self.helper)
-        class_.create_tables()
-        db_name = db_path.split(".")[0]
-        table = Table (db_path, "work")
-        if not table.value_exists(): 
-            self.helper.create_blank_values()
-            class_.import_values()
-        self.get_column_positions = class_.get_column_positions()
+        initialize_the_class(class_)
+        # class_ = film(db_path, self.helper)
+        # initialize(class_)
         
 
-class movie:
+class film:
     def __init__(self, db_path: str, helper):
         self.db_path = db_path
         self.conn = sqlite3.connect(db_path)
@@ -56,7 +61,7 @@ class movie:
             'watched_date': '''
                 CREATE TABLE IF NOT EXISTS watched_date (
                     id_watched_date INTEGER PRIMARY KEY,
-                    watched_date INTEGER UNIQUE
+                    watched_date TEXT UNIQUE
                 )
             ''',
             'recommendation': '''
@@ -85,11 +90,11 @@ class movie:
                     work TEXT UNIQUE,
                     release_date TEXT,
                     duration TEXT,
+                    watched_date TEXT,
                     to_rewatch BOOLEAN, 
                     with_mom BOOLEAN,
                     cinema BOOLEAN, 
                     description TEXT
-                    FOREIGN KEY (id_watched_date) REFERENCES watched_date(id_watched_date),
                 )
             ''',
             'film__press': '''
@@ -161,36 +166,36 @@ class movie:
             schema[table] = {col[1]: col[0] for col in columns_info}
             types[table] = {col[1]: col[2] for col in columns_info}
             conditions[table] = {col[1]: "" for col in columns_info}
+            
         # (1-6)      (!)      (url)      (YYYY-MM-DD)        (path)       (HH-MM)  
         # conditions["work"]["rating"] = "(1-6)"
         conditions["press"]["press"] = "(!)"
         conditions["genre"]["genre"] = "(!)"
-        conditions["watched_date"]["watched_date"] = "(!)"
         conditions["recommandation"]["recommandation"] = "(!)"
         conditions["employee"]["employee"] = "(!)"
         conditions["job"]["job"] = "(!)"
         conditions["film"]["film"] = "(!)"
-        conditions["work"]["work"] = "(!)"
-        conditions["work"]["work"] = "(path)"
+        conditions["film"]["work"] = "(!)"
+        conditions["film"]["work"] = "(path)"
+        conditions["film"]["release_date"] = "(YYYY)"
+        conditions["film"]["duration"] = "(HH-MM)"
         conditions["watched_date"]["watched_date"] = "(YYYY-MM)"
-        
+        conditions["film__press"]["rating"] = "(1-6)"
+        conditions["film__recommendation"]["link"] = "url"
+        conditions["film__recommendation"]["time"] = "HH-MM-SS"
         return [schema, conditions, types]
 
     def import_values(self): 
-        L_see_in_convention = ['True', 'False']
-        dictio = {'see_in_convention' : L_see_in_convention}
-        self.helper.loop_insert(self.db_path, 'see_in_convention', dictio)
+        # L_to_draw = ['No', 'Chara Design', "Simple", "Exercise", "FOV", "Various"]
+        # dictio = {'to_draw' : L_to_draw}
+        # self.helper.loop_insert (self.db_path, 'to_draw', dictio)
         
-        L_to_draw = ['No', 'Chara Design', "Simple", "Exercise", "FOV", "Various"]
-        dictio = {'to_draw' : L_to_draw}
-        self.helper.loop_insert (self.db_path, 'to_draw', dictio)
-        
-        tables = {"Artiste": "artist", "Artiste - Convention": "artist__convention", "Artiste - Site": "artist__site", "Artiste - Style Artiste": "artist__style", 
-                  "Convention": "convention", "Nom Convention": "convention_name", "Oeuvre": "work", "PG": "PG", "Site": "site", "Style Oeuvre": "style"}
-        fields = {"Artiste": {"Id Artiste": "id_artist", "Artiste": "artist"},
-                  "Artiste - Convention": {"Id Artiste": "id_artist", "Id Convention": "id_convention"},
-                  "Artiste - Site": {"Id Artiste": "id_artist", "Id Site": "id_site"}, 
-                  "Artiste - Style Artiste": {"Id Artiste": "id_artist", "Id Style Artiste": "id_style"}, 
+        tables = {"Presse": "press", "Film - Presse": "film__press", "Film - Genre": "film__genre", "Film - Recommandation": "film__recommendation", "Film - Employé - Métier": "film__employee__job",
+                  "Genre": "genre", "Recommendation": "recommendation", "Employé": "employee", "Métier": "job", "Film": "film"}
+        fields = {"Presse": {"Id Presse": "id_press", "Artiste": "press"},
+                  "Film - Presse": {"Id Presse": "id_press", "Id Film": "id_film"},
+                  "Film - Genre": {"Id Genre": "id_genre", "Id Film": "id_film"}, 
+                  "Film - Recommandation": {"Id Recommandation": "id_recommandation", "Id Film": "id_film"}, 
                   "Convention": {"Id Convention": "id_convention", "Date": "date", "Id Nom Convention": "id_convention_name"}, 
                   "Nom Convention": {"Id Nom Convention": "id_convention_name", "Nom": "convention_name"}, 
                   "Oeuvre": {"Id Oeuvre": "id_work", "Image": "work", "Lien": "website", "Note": "rating", "Id Pg": "id_PG", "Id Style Oeuvre": "id_style", "Id Artiste": "id_artist", "Id Convention": "id_convention"}, 
@@ -463,7 +468,6 @@ class artist:
         conditions["artist__site"]["website"] = "(url)"
         conditions["artist"]["linktree"] = "(url)"
         conditions["convention"]["date"] = "(YYYY-MM-DD)"
-        print(schema)
         return [schema, conditions, types]
 
     def import_values(self):         
@@ -477,7 +481,7 @@ class artist:
         self.helper.loop_insert(self.db_path, 'ambiance', dictio)
 
         # aesthetic
-        L_aesthetic = ['Lineart', 'bicolore', 'Cell Shading', 'Anime', 'Art Nouveau', 'Pop Art', 'Vaporwave', 'Retro 80s', 'Minimalist', 'Grunge', 'Art Deco', 'Pixel Art', 'Surrealism', 'Gothic']
+        L_aesthetic = ['Lineart', 'Bicolore', 'Monochrome', 'Cell Shading', 'Anime', 'Art Nouveau', 'Pop Art', 'Vaporwave', 'Retro 80s', 'Minimalist', 'Grunge', 'Art Deco', 'Pixel Art', 'Surrealism', 'Gothic']
         dictio = {'aesthetic' : L_aesthetic}
         self.helper.loop_insert(self.db_path, 'aesthetic', dictio)
 
@@ -487,7 +491,7 @@ class artist:
         self.helper.loop_insert(self.db_path, 'subject', dictio)
 
         # technique
-        L_technique = ['Digital', 'Watercolor', 'Sketch', 'Ink', 'Compilation/Collage', '3D Sculpture', 'Engraving', 'Pastel', 'Pencil', 'Painting', 'marker']
+        L_technique = ['Digital', 'Watercolor', 'Sketch', 'Ink', 'Compilation/Collage', '3D Sculpture', 'Engraving', 'Pastel', 'Pencil', 'Painting', 'Marker']
         dictio = {'technique' : L_technique}
         self.helper.loop_insert(self.db_path, 'technique', dictio)
 
