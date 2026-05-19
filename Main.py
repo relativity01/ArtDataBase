@@ -26,6 +26,9 @@ import os
 from datetime import datetime
 from send2trash import send2trash
 import filecmp
+import uuid
+import tkinter as tk
+import inspect
 
 import sys
 import os
@@ -36,13 +39,8 @@ utils_directory = os.path.join(current_directory, "Utils")
 sys.path.insert(1, utils_directory)
 sys.path.insert(1, current_directory)
 
-### DONE Change with_mom in a n_n relationship tritable with person
-### DONE in display sort by ...
-### NOT DONE -> create id_{self.db_name}__press (pour avoir deux personal avec des volumes et séries associés, attention à ce que va donner change title rating? (faire comme avec anime avec AVG et MAX))
-### DONE Delete from_... and to included in media__press
+### DONE from windows to panels (not sur 100% of it works though, need to use it to see if evrythings ok)
 
-
-### TODO from windows to panels
 ### TODO passé en revue toutes les oeuvres vu par le passé (surtout roman manga et série vue avec maman, et les personnes avec qui je suis allé au ciné + arcane avec elea)
 
 ### TODO put programs for media to automatically fill the information?
@@ -50,6 +48,7 @@ sys.path.insert(1, current_directory)
 ### TODO manual    
         # Complete video vu en 2025 youtube
         
+### TODO intégrer les images convention
 ### TODO correct site with no total dl (see the txt files)
 ### TODO trun 1/40 to progression bar (or percentage) + time?
 ### TODO Dl toutes les images artistes conventions
@@ -76,6 +75,8 @@ sys.path.insert(1, current_directory)
         # in_a_top, recommend (curator)
         # re rate everything
         
+        
+### TODO write the backup with what is new at the beginning + if its a too long file cut the end (or by date rather)
 ### TODO delete field/table that have not check for a long time
 ### TODO adapt the dynamic layout to boolean (not = ... but True or False)
 ### TODO change the field order inside table
@@ -97,104 +98,67 @@ from Utils import is_path, resize_img_length_goal, get_text_width, is_pic_format
 from Dl_artwork import Dl_artwork, FileToUrlDB, DeletedFilesDB
 
 class Main:
-    def __init__(self, master):
-        # Opening the file that saves all the changes      
+    def __init__(self, root):
+        # Your existing initialization code...
         self.current_directory = current_directory  
         self.ressources = os.path.join(parent_directory, "Ressources")
         
         self.backups()
         
         self.scaling = 1
-        self.master = master
+        self.root = root
         self.self_main__history = []
         self.master_history = []
-        self.initialisation(new_window=True) #first instance of windows manager is useless but no pb (it's the easier way to deal with a bug of mine)
-        self.show_test_scaling()
-    
-
-    def create_edit_artwork_button(self, frame):
-        query = """
-            SELECT artwork.id_artwork, artwork.artwork, a.artist 
-            FROM artwork
-            JOIN artist__artwork aw ON aw.id_artwork = aw.id_artwork
-            JOIN artist a ON aw.id_artist = a.id_artist
-            ORDER BY artwork.id_artwork DESC
-            LIMIT 5
-        """
-        self.add_edit_manager.edit_artwork_from_cbbx(frame, query, 100, "artwork")
-
-    def create_edit_artist_button(self, frame):
-        query = """
-            SELECT id_artist, artist 
-            FROM artist 
-        """
-        self.add_edit_manager.edit_text_from_cbbx(frame, query)
+        self.initialisation()
         
-    def create_edit_button_helper(self, table_name, frame):
-        if table_name in ["convention", "anime", "franchise"] : query = getattr(self.button_manager, f"dropdown_{table_name}_query")()
-        else : 
-            query = f"""
-                SELECT id_{table_name}, {table_name} 
-                FROM {table_name} 
-            """
-        self.add_edit_manager.edit_text_from_cbbx(frame, query)
+        # Pass the method name as string instead of the method itself
+        self.panel_manager.create_panel(Route(self.show_test_scaling, "/test_scaling", "Test Scaling"))
 
-    def show_test_scaling(self):
-        self.ui_manager.clear() 
-        frame = ctk.CTkFrame(self.master, fg_color="transparent")
-        frame.pack(expand=True)
-        label = ctk.CTkLabel(frame, text="Ce texte doit toucher les deux extrémités", font=("Helvetica", 106))
-        label.pack(anchor="center", pady=40)
-        
-        self.scaling_and_appearance(frame)
-        
-        validate_button = ctk.CTkButton(frame, text="Confirm", font=("Helvetica", 40), command= lambda : self.navigation_manager.navigate_to(self.show_choose_db), corner_radius=20, border_spacing=20)
-        validate_button.pack(side="bottom", pady=50)
-
-    def show_choose_db(self):
-        self.ui_manager.clear() 
-        ctk.set_appearance_mode(self.appearance_mode)
-        frame_home = ctk.CTkFrame(self.master, fg_color="transparent")
-        frame_home.pack(fill="x", pady=(20, 20))
-        
-        choose_db_button = ctk.CTkButton(
-            frame_home, 
-            command=lambda: self.show_test_scaling(),
-            text="Initialisation",
-            font=self.font_title,
-            corner_radius=20,
-            border_spacing=20,
-            width=400
-        )
-        choose_db_button.pack()
-
-        button_groups = ["Choose the DB",
-        {
-            "Anime": lambda: self.show_generic_DB("anime"),
-            "Comic": lambda: self.show_generic_DB("comic"),
-            "Film": lambda: self.show_generic_DB("film"),
-            "Manga": lambda: self.show_generic_DB("manga"),
-            "Novel": lambda: self.show_generic_DB("novel"),
-            "TV Series": lambda: self.show_generic_DB("tv_series"),
-            "Video Game": lambda: self.show_generic_DB("video_game"),
-            "Artwork": lambda: self.show_generic_DB("artwork"),
-        }
-        ]
-        self.show_menu_helper(button_groups, show_choose_db=True)
-
-    def initialisation(self, new_master=None, new_window=False):
-        # print("initialisation", self.master)
-        if new_master :self.master = new_master
-        self.navigation_manager = NavigationManager(new_window=new_window)
+    def initialisation(self, new_master=None):
+        if new_master: self.root = new_master
         self.dl_work = Dl_artwork(self)
         self.ui_manager = UIManager(self)
         self.button_manager = ButtonManager(self)
         self.utils = Utils(self)
         self.query_joiner = SQLQueryJoiner(self)
-        self.new_window = NewWindow(self)
+        self.panel_manager = PanelManager(self)
+
+    def show_test_scaling(self, panel_id, frame_button, page_frame):
+        frame = ctk.CTkFrame(page_frame, fg_color="transparent")
+        frame.pack(expand=True)
+        
+        label = ctk.CTkLabel(frame, text="Ce texte doit toucher les deux extrémités", font=("Helvetica", 106))
+        label.pack(anchor="center", pady=40)
+        
+        self.scaling_and_appearance(frame)
+        
+        # Now you can use panel_id!
+        validate_button = ctk.CTkButton(
+            frame, 
+            text="Confirm", 
+            font=("Helvetica", 40), 
+            corner_radius=20, 
+            border_spacing=20
+        )
+        validate_button.pack(side="bottom", pady=50)
+        self.button_manager.create_classical_binding(validate_button, panel_id, Route(self.show_choose_db, "/choose_db", "Choose the DB"))
 
 
-    def show_generic_DB(self, db_name=None, second_page=None):
+    def show_choose_db(self, panel_id, frame_button, page_frame):
+        ctk.set_appearance_mode(self.appearance_mode)
+        button_groups = ["Choose the DB", {
+            "Anime": lambda pid, fb, pf: self.show_generic_DB(pid, fb, pf, db_name="anime"),
+            "Comic": lambda pid, fb, pf: self.show_generic_DB(pid, fb, pf, db_name="comic"),
+            "Film": lambda pid, fb, pf: self.show_generic_DB(pid, fb, pf, db_name="film"),
+            "Manga": lambda pid, fb, pf: self.show_generic_DB(pid, fb, pf, db_name="manga"),
+            "Novel": lambda pid, fb, pf: self.show_generic_DB(pid, fb, pf, db_name="novel"),
+            "TV Series": lambda pid, fb, pf: self.show_generic_DB(pid, fb, pf, db_name="tv_series"),
+            "Video Game": lambda pid, fb, pf: self.show_generic_DB(pid, fb, pf, db_name="video_game"),
+            "Artwork": lambda pid, fb, pf: self.show_generic_DB(pid, fb, pf, db_name="artwork"),
+        }]
+        self.show_menu_helper(panel_id, frame_button, page_frame, button_groups, show_choose_db=True)
+
+    def show_generic_DB(self, panel_id, frame_button, page_frame, db_name=None, second_page=None):
         """Generic function that can handle all database types"""
         if db_name is None : db_name = self.db_name        
         # Configuration mapping - using db_name key to build names dynamically
@@ -282,26 +246,77 @@ class Main:
         self.add_edit_manager = AddEditManager(self)
         self.tk_manager = ToolkitManager(self)
         self.display_manager = DisplayManager(self)
-        
-        # Create UI
-        self.ui_manager.clear()
-        
-        home_frame = ctk.CTkFrame(self.master)
-        home_frame.pack(fill=ctk.BOTH, expand=True)
-        
-        home_frame.grid_columnconfigure((0, 1, 2), weight=1, uniform="col")
-        home_frame.grid_rowconfigure(0, weight=1)
 
         button_groups = ["Choose the Group", {
-                        "Query": lambda: self.show_generic_query(),
-                        "Table": lambda: self.show_generic_tables(),
-                        "Difference": lambda: self.show_difference(self.show_generic_DB())
+                        "Query": lambda pid, fb, pf: self.show_generic_query(pid, fb, pf),
+                        "Table": lambda pid, fb, pf: self.show_generic_tables(pid, fb, pf),
+                        "Difference": lambda pid, fb, pf: self.show_difference(self.show_generic_DB(pid, fb, pf))
         }
         ]
                      
-        self.show_menu_helper(button_groups, second_page=second_page) 
+        self.show_menu_helper(panel_id, frame_button, page_frame, button_groups, second_page=second_page) 
 
-    def show_generic_tables(self, second_page=None, new_window=None):
+    def show_generic_query(self, panel_id, frame_button, page_frame, second_page=None):
+        db_title = self.db_name.replace('_', ' ').title().replace('Tv', 'TV')
+        
+        if self.db_name == "artwork":             
+            button_groups = ["Choose the Query", 
+                {
+                "Interface" : ["Interface action", 
+                    {
+                    "Best Artwork": lambda pid, fb, pf: self.display_manager.show_display_item(pid, fb, pf, self.db_name, best=True, mouse_over=True, click_callback=True),
+                    "Artwork Rating Poster": lambda pid, fb, pf: self.display_manager.show_display_item(pid, fb, pf, self.db_name, best=True, change_artwork_rating=True, click_callback=True),
+                    }
+                    ],
+                "Error / To complete" : ["Error / Complete checker",
+                    {
+                    f"{db_title} without Path": lambda pid, fb, pf: self.display_manager.show_media_without_path(pid, fb, pf, mouse_over=False, click_callback=True, update_now=True),
+                    "With empty field/table": lambda pid, fb, pf: self.display_manager.show_artwork_mutiple_error(pid, fb, pf, mouse_over=True, click_callback=True, update_now=True),
+                    }
+                    ],
+                "Program" : ["Choose the Program",
+                    {
+                    "Opening Artists url" : lambda pid, fb, pf: self.display_manager.opening_artist_url(pid, fb, pf),
+                    "Download Artwork" : lambda pid, fb, pf: self.dl_work.check_and_act(pid, fb, pf),
+                    "Delete Unreferenced Files" : lambda pid, fb, pf: self.display_manager.delete_unreferenced_files(pid, fb, pf), #files in directory that are not link with any path in the DB
+                    "Include Files into DB" : lambda pid, fb, pf: self.display_manager.include_files_into_DB(pid, fb, pf),
+                    }
+                    ],
+                "To buy again...": lambda pid, fb, pf: self.display_manager.to_buy_again(pid, fb, pf, mouse_over=False, click_callback=True, update_now=True),
+                }
+            ]
+        
+        else :
+            interface_options = {
+                    f"Best {db_title}": lambda pid, fb, pf: self.display_manager.show_display_item(pid, fb, pf, self.db_name, best=True, mouse_over=True, click_callback=True),
+                    f"{db_title} Rating Poster": lambda pid, fb, pf: self.display_manager.show_display_item(pid, fb, pf, self.db_name, best=True, max_volume_season=True, change_artwork_rating=True, click_callback=True),
+                    f"{db_title} Rating Title": lambda pid, fb, pf: self.display_manager.show_display_item(pid, fb, pf, self.db_name, best=True, max_volume_season=True, change_title_rating=True, click_callback=True),
+                }
+            if self.db_name == "anime":
+                interface_options = interface_options|{
+                    f"Best {db_title}": lambda pid, fb, pf: self.display_manager.show_display_item(pid, fb, pf, self.db_name, best=True, mouse_over=True, click_callback=True),
+                    f"{db_title} Rating Poster": lambda pid, fb, pf: self.display_manager.show_display_item(pid, fb, pf, self.db_name, mouse_over=True, best=True, change_artwork_rating=True, click_callback=True),
+                    f"{db_title} Rating Title": lambda pid, fb, pf: self.display_manager.show_display_item(pid, fb, pf, self.db_name, mouse_over=True, best=True, change_title_rating=True, click_callback=True),
+                    "Franchise Rating Poster": lambda pid, fb, pf: self.display_manager.show_display_item(pid, fb, pf, "franchise", best=True, max_franchise=True, change_artwork_rating=True, click_callback=True),
+                    "Franchise Rating Title": lambda pid, fb, pf: self.display_manager.show_display_item(pid, fb, pf, "franchise", best=True, max_franchise=True, change_title_rating=True, click_callback=True),
+                }
+
+            button_groups = ["Choose the Query", 
+                {
+                "Interface" : ["Interface action", interface_options],
+                "Error / To complete" : ["Error / Complete checker",
+                    {
+                    f"{db_title} without Path": lambda pid, fb, pf: self.display_manager.show_media_without_path(pid, fb, pf, mouse_over=False, click_callback=True, update_now=True),
+                    "With empty field/table": lambda pid, fb, pf: self.display_manager.show_media_with_empty_field_bitable(pid, fb, pf, mouse_over=True, click_callback=True, update_now=True),
+                    }
+                    ],
+                "To experience / buy": lambda pid, fb, pf: self.display_manager.query_experience_buy(pid, fb, pf, "experience_in_progress")
+                }
+            ]
+        
+        self.show_menu_helper(panel_id, frame_button, page_frame, button_groups, second_page=second_page)
+                    
+    def show_generic_tables(self, panel_id, frame_button, page_frame, second_page=None):
         """Generic function that can handle all database types for tables view"""
                 
         db_title = self.db_name.replace('_', ' ').title().replace('Tv', 'TV')
@@ -313,11 +328,7 @@ class Main:
             {
                 "Artwork": ["Choose the Group / Table",
                 {
-                    "Artwork": ["Choose the Interaction", {
-                        "Add Artwork": lambda: self.add_edit_manager.show_add_item("artwork"),
-                        "Display Artwork": lambda: self.display_manager.show_display_item("artwork", mouse_over=True, click_callback=True),
-                        "Edit Artwork": lambda frame: self.create_edit_artwork_button(frame)
-                    }],
+                    "Artwork": {},
                     "Artwork Type": {},
                     "Size": {},
                     "Album": {},
@@ -339,9 +350,9 @@ class Main:
                 {
                     "Artist": ["Choose the Interaction",
                                {
-                                   f"Add Artist" : lambda: self.add_edit_manager.show_add_item("artist"),
-                                   f"Display Artist" : lambda: self.display_manager.show_display_artist(mouse_over=True, click_callback=True),
-                                   f"Edit Artist" : lambda frame: self.create_edit_button_helper("artist", frame),
+                                   f"Add Artist" : lambda pid, fb, pf: self.add_edit_manager.show_add_item(pid, fb, pf, "artist"),
+                                   f"Display Artist" : lambda pid, fb, pf: self.display_manager.show_display_artist(pid, fb, pf, mouse_over=True, click_callback=True),
+                                   f"Edit Artist" : lambda pid, fb, pf, frame: self.create_edit_button_helper(pid, fb, pf, "artist", frame),
                                }],
                     "Production": {},
                     "Site": {},
@@ -350,9 +361,9 @@ class Main:
                 {
                     "Convention": {},
                     "Convention Name": ["Choose the Interaction", {
-                        "Add Conv Name": lambda: self.add_edit_manager.show_add_item("convention_name"),
-                        "Display Conv Name": lambda: self.display_manager.show_display_item("convention_name", mouse_over=False, click_callback=True),
-                        "Edit Conv Name": lambda frame: self.create_edit_button_helper("convention_name", frame)    
+                        "Add Conv Name": lambda pid, fb, pf: self.add_edit_manager.show_add_item(pid, fb, pf, "convention_name"),
+                        "Display Conv Name": lambda pid, fb, pf: self.display_manager.show_display_item(pid, fb, pf, "convention_name", mouse_over=False, click_callback=True),
+                        "Edit Conv Name": lambda pid, fb, pf, frame: self.create_edit_button_helper(pid, fb, pf, "convention_name", frame)    
                     }],
                 }],
             }]
@@ -383,110 +394,84 @@ class Main:
                     "Genre": {}
                 }]
             
-        self.show_menu_helper(button_groups, second_page=second_page, new_window=new_window) 
+        self.show_menu_helper(panel_id, frame_button, page_frame, button_groups, second_page=second_page) 
 
-    def show_generic_query(self, second_page=None):
-        db_title = self.db_name.replace('_', ' ').title().replace('Tv', 'TV')
-        
-        if self.db_name == "artwork":             
-            button_groups = ["Choose the Query", 
-                {
-                "Interface" : ["Interface action", 
-                    {
-                    "Best Artwork": lambda: self.display_manager.show_display_item(self.db_name, best=True, mouse_over=True, click_callback=True),
-                    "Artwork Rating Poster": lambda: self.display_manager.show_display_item(self.db_name, best=True, change_artwork_rating=True, click_callback=True),
-                    }
-                    ],
-                "Error / To complete" : ["Error / Complete checker",
-                    {
-                    f"{db_title} without Path": lambda: self.display_manager.show_media_without_path(mouse_over=False, click_callback=True, update_now=True),
-                    "With empty field/table": lambda: self.display_manager.show_artwork_mutiple_error(mouse_over=True, click_callback=True, update_now=True),
-                    }
-                    ],
-                "Program" : ["Choose the Program",
-                    {
-                    "Opening Artists url" : lambda: self.display_manager.opening_artist_url(),
-                    "Download Artwork" : lambda: self.dl_work.check_and_act(),
-                    "Delete Unreferenced Files" : lambda: self.display_manager.delete_unreferenced_files(), #files in directory that are not link with any path in the DB
-                    "Include Files into DB" : lambda: self.display_manager.include_files_into_DB(),
-                    }
-                    ],
-                "To buy again...": lambda: self.display_manager.to_buy_again(mouse_over=False, click_callback=True, update_now=True),
-                }
-            ]
-        
-        else :
-            interface_options = {
-                    f"Best {db_title}": lambda: self.display_manager.show_display_item(self.db_name, best=True, mouse_over=True, click_callback=True),
-                    f"{db_title} Rating Poster": lambda: self.display_manager.show_display_item(self.db_name, best=True, max_volume_season=True, change_artwork_rating=True, click_callback=True),
-                    f"{db_title} Rating Title": lambda: self.display_manager.show_display_item(self.db_name, best=True, max_volume_season=True, change_title_rating=True, click_callback=True),
-                }
-            if self.db_name == "anime":
-                interface_options = interface_options|{
-                    f"Best {db_title}": lambda: self.display_manager.show_display_item(self.db_name, best=True, mouse_over=True, click_callback=True),
-                    f"{db_title} Rating Poster": lambda: self.display_manager.show_display_item(self.db_name, mouse_over=True, best=True, change_artwork_rating=True, click_callback=True),
-                    f"{db_title} Rating Title": lambda: self.display_manager.show_display_item(self.db_name, mouse_over=True, best=True, change_title_rating=True, click_callback=True),
-                    "Franchise Rating Poster": lambda: self.display_manager.show_display_item("franchise", best=True, max_franchise=True, change_artwork_rating=True, click_callback=True),
-                    "Franchise Rating Title": lambda: self.display_manager.show_display_item("franchise", best=True, max_franchise=True, change_title_rating=True, click_callback=True),
-                }
 
-            button_groups = ["Choose the Query", 
-                {
-                "Interface" : ["Interface action", interface_options],
-                "Error / To complete" : ["Error / Complete checker",
-                    {
-                    f"{db_title} without Path": lambda: self.display_manager.show_media_without_path(mouse_over=False, click_callback=True, update_now=True),
-                    "With empty field/table": lambda: self.display_manager.show_media_with_empty_field_bitable(mouse_over=True, click_callback=True, update_now=True),
-                    }
-                    ],
-                "To experience / buy": lambda: self.display_manager.query_experience_buy("experience_in_progress")
-                }
-            ]
+    def create_edit_artwork_button(self, panel_id, frame_button, page_frame, frame):
+        query = """
+            SELECT artwork.id_artwork, artwork.artwork, a.artist 
+            FROM artwork
+            JOIN artist__artwork aw ON aw.id_artwork = aw.id_artwork
+            JOIN artist a ON aw.id_artist = a.id_artist
+            ORDER BY artwork.id_artwork DESC
+            LIMIT 5
+        """
+        self.add_edit_manager.edit_artwork_from_cbbx(panel_id, frame, query, 100, "artwork")
+
+    def create_edit_artist_button(self, frame):
+        query = """
+            SELECT id_artist, artist 
+            FROM artist 
+        """
+        self.add_edit_manager.edit_text_from_cbbx(panel_id, frame_button, table_name, frame, query)
         
-        self.show_menu_helper(button_groups, second_page=second_page)
-                    
+    def create_edit_button_helper(self, panel_id, frame_button, page_frame, table_name, frame):
+        if table_name in ["convention", "anime", "franchise"] : query = getattr(self.button_manager, f"dropdown_{table_name}_query")()
+        else : 
+            query = f"""
+                SELECT id_{table_name}, {table_name} 
+                FROM {table_name} 
+            """
+        self.add_edit_manager.edit_text_from_cbbx(panel_id, frame_button, table_name, frame, query)
+
+
 
     def button_builder(self, table_name):
         button_groups = ["Choose the Interaction"]
         dict_of_button = {}
-        dict_of_button [f"Add {table_name}"] = lambda: self.add_edit_manager.show_add_item(self.utils.name_to_table_name(table_name))
-        dict_of_button [f"Display {table_name}"] = lambda: self.display_manager.show_display_item(self.utils.name_to_table_name(table_name), mouse_over=True, click_callback=True)
-        dict_of_button [f"Edit {table_name}"] = lambda frame: self.create_edit_button_helper(self.utils.name_to_table_name(table_name), frame)
+        dict_of_button [f"Add {table_name}"] = lambda pid, fb, pf: self.add_edit_manager.show_add_item(pid, fb, pf, self.utils.name_to_table_name(table_name))
+        dict_of_button [f"Display {table_name}"] = lambda pid, fb, pf: self.display_manager.show_display_item(pid, fb, pf, self.utils.name_to_table_name(table_name), mouse_over=True, click_callback=True)
+        dict_of_button [f"Edit {table_name}"] = lambda pid, fb, pf, frame: self.create_edit_button_helper(pid, fb, pf, self.utils.name_to_table_name(table_name), frame)
         button_groups.append(dict_of_button)
         return button_groups
 
-    def show_menu_helper(self, button_groups, second_page=None, show_choose_db=False, new_window=None):  
-        title_of_the_page, dict_of_button = button_groups  
-        if new_window is None : new_window=self.master
+
+    def show_menu_helper(self, panel_id, frame_button, page_frame, button_groups, second_page=None, show_choose_db=False):  
+        title_of_the_page, dict_of_button = button_groups
         
         def wrap_program(cmd):
             dialog = self.ui_manager.show_popup_message(
                 message=f"Are you sure you want to execute the program?",
                 title="Program Execution!",
-                icon="warning",  # This could also be 'warning' or custom icon
+                icon="warning",
                 option_1="Yes",
                 option_2="No",
                 fg_color="brown",
                 button_width=150,  
                 button_height=70,  
             )
-            
             user_response = dialog.get()
-
             if user_response == "Yes":
                 cmd()
             
-        def wrap_command(cmd):
+        def wrap_command_with_binding(cmd, button, name):
             if callable(cmd):
-                return lambda: self.navigation_manager.navigate_to(cmd)
-            elif isinstance(cmd, list) or isinstance(cmd, dict):
-                return lambda: self.navigation_manager.navigate_to(self.show_menu_helper, cmd)
-            else:
-                return cmd  # If it's not a function or dict, return as is
+                route = Route(
+                    lambda pid, fb, pf: cmd(pid, fb, pf),
+                    f"/{name.lower().replace(' ', '_')}", 
+                    name
+                )
+                self.button_manager.create_classical_binding(button, panel_id, route)
+            elif isinstance(cmd, list):
+                # For nested menus, pass the list structure directly
+                route = Route(
+                    lambda pid, fb, pf: self.show_menu_helper(pid, fb, pf, cmd), 
+                    f"/{name.lower().replace(' ', '_')}", 
+                    name
+                )
+                self.button_manager.create_classical_binding(button, panel_id, route)
         
         if not show_choose_db:        
-            # if new_window==self.master : self.ui_manager.clear()    
-            
             def find_key_in_nested_dict(data, target_key):
                 """
                 Recursively search for a key in a nested data structure and return its value.
@@ -503,9 +488,9 @@ class Main:
                 if isinstance(data, dict):
                     # First check if target_key is directly in this dictionary
                     if target_key in data:
-                         if data[target_key] == {}:
-                             return self.button_builder(target_key)
-                         return data[target_key]
+                        if data[target_key] == {}:
+                            return self.button_builder(target_key)
+                        return data[target_key]
                     
                     # Then recursively search in all values
                     for key, value in data.items():
@@ -518,13 +503,10 @@ class Main:
                     result = find_key_in_nested_dict(data[1], target_key)
                     if result is not None:
                         return result
-                
+            
             if second_page : title_of_the_page, dict_of_button = find_key_in_nested_dict(button_groups, second_page)
         
-        full_title = f"{self.utils.table_name_to_name(self.db_name)} : {title_of_the_page}" if title_of_the_page != "Choose the DB" else title_of_the_page
-        self.ui_manager.clear()           
-        self.ui_manager.classical_display(scrollable_frame=True)
-        self.ui_manager.title(full_title, initialisation_replace_db=True if title_of_the_page=="Choose the DB" else False)
+        self.ui_manager.classical_display(page_frame, scrollable_frame=True)
         
         # Create buttons with fixed height
         number_of_column = 3
@@ -536,11 +518,10 @@ class Main:
             group_frame.grid(row=row, column=col, padx=15, pady=10, sticky="nsew")
             
             if isinstance(buttons, list) or buttons=={}:
-                if buttons=={} : buttons = self.button_builder(group_name, **buttons)
+                if buttons=={} : buttons = self.button_builder(group_name)
                 button = ctk.CTkButton(
                     group_frame, 
                     text=group_name, 
-                    command=wrap_command(buttons),
                     font=self.font_menu,
                     corner_radius=20,
                     border_spacing=20,
@@ -548,12 +529,15 @@ class Main:
                     height=200  # Fixed button height
                 )
                 button.pack(pady=5, fill="both", expand=True)
+                # Apply binding after button creation
+                wrap_command_with_binding(buttons, button, group_name)
+                
             else:
                 if title_of_the_page == "Choose the program": # doesn't go anywhere, simply launch the program
                     button = ctk.CTkButton(
                         group_frame, 
                         text=group_name, 
-                        command=lambda : wrap_program(buttons),
+                        command=lambda cmd=buttons: wrap_program(cmd),  # Fixed lambda capture
                         font=self.font_menu,
                         corner_radius=20,
                         border_spacing=20,
@@ -562,12 +546,11 @@ class Main:
                     )
                     button.pack(pady=5, fill="both", expand=True)
                 elif "Edit" in group_name:
-                    buttons(group_frame) # no need to wrap it with navigate_to bc it is already in the function edit_text_from_cbbx + no button needed
+                    buttons(panel_id, frame_button, page_frame, group_frame) # no need to wrap it with navigate_to bc it is already in the function edit_text_from_cbbx + no button needed
                 else:
                     button = ctk.CTkButton(
                         group_frame, 
-                        text=group_name, 
-                        command=wrap_command(buttons),
+                        text=group_name,
                         font=self.font_menu,
                         corner_radius=20,
                         border_spacing=20,
@@ -575,7 +558,8 @@ class Main:
                         height=200  # Fixed button height
                     )
                     button.pack(pady=5, fill="both", expand=True)
-
+                    # Apply binding after button creation
+                    wrap_command_with_binding(buttons, button, group_name)
 
         # Configure columns to have equal weight()
         for i in range(0, number_of_column):
@@ -584,6 +568,10 @@ class Main:
         # Configure rows to expand
         for i in range(len(dict_of_button) // number_of_column + len(dict_of_button) % number_of_column):
             self.frame_main_content.grid_rowconfigure(i, weight=1)
+
+
+
+
 
         
     def scaling_and_appearance(self, frame):
@@ -610,7 +598,7 @@ class Main:
         self.scaling = new_scaling_float
         
     def run(self):
-        self.master.mainloop()
+        self.root.mainloop()
             
     def _create_backup_for_directory(self, source_directory, backup_root_dir):
         """
@@ -727,13 +715,12 @@ class Main:
             print("Backup process completed - no directories needed backup")
      
     def change_master(self, new_master):
-        self.master_history += [self.master]
-        self.master = new_master
+        self.master_history += [self.root]
+        self.root = new_master
         
     def comeback_master(self):
-        self.master = self.master_history.pop()
-        # print("new_window=False")
-        self.initialisation(new_window=False)  
+        self.root = self.master_history.pop()
+        self.initialisation()  
         
     def save_interesting_object_from_previous_window(self): # cannot deepcopy tkinter things
         pass
@@ -743,296 +730,42 @@ class Main:
         pass
         # self.display_manager = self.self_main__history.pop()   
           
-                
-class NavigationManager:
-    _instances = []  # Class variable to store all navigation instances
-
-    def __init__(self, new_window=False):
-        if new_window:
-            print("new window", "\n")
-            # Create a new history list for new window
-            self.history = []
-            self.current_page = None
-            self.current_args = None
-            self.current_kwargs = None
-            NavigationManager._instances.append(self)
-        else:
-            # print("remove window", "\n")
-            # Remove the last instance
-            if len(NavigationManager._instances) >= 1:
-                # print("Remove the last instance")
-                NavigationManager._instances.pop()  # Remove last window
-            
-            # Get history from the previous window (if it exists)
-            if NavigationManager._instances:
-                print("Get history from the previous window")
-                previous = NavigationManager._instances[-1]
-                self.history = previous.history.copy()
-                self.current_page = previous.current_page
-                self.current_args = previous.current_args
-                self.current_kwargs = previous.current_kwargs
-            else:
-                # print("Start Fresh")
-                # If no previous window exists, start fresh
-                self.history = []
-                self.current_page = None
-                self.current_args = None
-                self.current_kwargs = None
-        
-        print("__init__", "\n", NavigationManager._instances)
-        for index, instance in enumerate(NavigationManager._instances):
-            print(index, "instance.history", instance.history,"\n", "instance.current_page", instance.current_page, instance.current_args,"\n")
-        print("\n")
-
-    def navigate_to(self, page_function, *args, **kwargs):
-        print("pre_navigate_to")
-        for index, instance in enumerate(NavigationManager._instances):
-            print(index, "instance.history", instance.history,"\n", "instance.current_page", instance.current_page, instance.current_args,"\n")
-        if self.current_page:
-            self.history.append((self.current_page, self.current_args, self.current_kwargs))
-        self.current_page = page_function
-        self.current_args = args
-        self.current_kwargs = kwargs
-        page_function(*args, **kwargs)
-        print("navigate_to")
-        for index, instance in enumerate(NavigationManager._instances):
-            print(index, "instance.history", instance.history,"\n", "instance.current_page", instance.current_page, instance.current_args,"\n")
-        print("\n")
-
-    def go_back(self):
-        if self.history:
-            previous_page, args, kwargs = self.history.pop()
-            self.current_page = previous_page
-            self.current_args = args
-            self.current_kwargs = kwargs
-            previous_page(*args, **kwargs)
-            print("go back", self.history)
-
-        # else:
-        #     print("No previous page in history")
-        # print("go_back", "\n", NavigationManager._instances)
-        # for index, instance in enumerate(NavigationManager._instances):
-            # print(index, "instance.history", instance.history,"\n", "instance.current_page", instance.current_page, instance.current_args,"\n","\n")
-            # print(index, "instance.current_page", instance.current_page, instance.current_args,"\n","\n")
-
-    def refresh(self):
-        print("refresh", self.current_page, "---", self.current_args, "---", self.current_kwargs)
-        if self.current_page: self.current_page(*self.current_args, **self.current_kwargs)
-        # for index, instance in enumerate(NavigationManager._instances):
-            # print(index, "instance.history", instance.history,"\n", "instance.current_page", instance.current_page, instance.current_args,"\n","\n")
-            # print(index, "instance.current_page", instance.current_page, instance.current_args,"\n","\n")
-
-    def clear_history(self):
-        self.history.clear()
-        self.current_page = None
-        self.current_args = None
-        self.current_kwargs = None
-        # print("clear_history", "\n", NavigationManager._instances, "\n", self.history, "\n","\n")
-
-class ButtonManager:
-    def __init__(self, main):
-        self.main = main
-
-    def create_cbbx_from_table_name(self, frame, table_name, all_item=False, pack=True, **kwargs):
-        if table_name in ["convention", "anime", "franchise"] : 
-            item_data = self.main.cursor.execute(getattr(self, f"dropdown_{table_name}_query")(**kwargs)).fetchall()
-        else:
-            query = f"SELECT id_{table_name}, {table_name} FROM {table_name} ORDER BY {table_name}"
-            if table_name == "PG" : query = query.replace(f"ORDER BY {table_name}", "")
-            item_data = self.main.cursor.execute(query).fetchall()
-                
-        if all_item:
-            item_main_value = ["All"] + [row[1] for row in item_data]
-            item_id = ["ALL"] + [row[0] for row in item_data]
-        else:
-            item_main_value = [row[1] for row in item_data]
-            item_id = [row[0] for row in item_data]
-
-        artist_combobox = idStyledAutocompleteCombobox(frame, values=[item_main_value, item_id], font=self.main.default_font, dropdown_in_frame=False, **kwargs)
-        if pack: artist_combobox.pack(side="left", padx=5, fill="x", expand=True)
-        return artist_combobox
-    
-    def dropdown_convention_query(self, hover_elt='NULL', **kwargs):
-        query = f"""
-            SELECT 
-                convention.id_convention,
-                convention_name.convention_name || ', ' || convention.date,
-                {hover_elt},
-                NULL, 
-                NULL,
-                NULL,
-                NULL
-            FROM convention
-            JOIN convention_name ON convention_name.id_convention_name = convention.id_convention_name
-            ORDER BY convention_name.convention_name, convention.date DESC
-        """
-        return (query)
-    
-    def dropdown_anime_query(self, hover_elt="NULL", **kwargs):
-        query_add = ''
-        list_of_language = ['VF', 'VA', 'VJ']
-        for language in list_of_language: 
-            query_add += f"""franchise.franchise_{language}
-                    || ' ('  
-                    || COALESCE(anime.season_or_film_number, '')
-                    || ' - ' 
-                    || type.type
-                    || ') - ' 
-                    || COALESCE(anime.season_or_film_name, '')"""
-            if language != list_of_language[-1]:
-                query_add += f"""
-                    || ',   '
-                    ||"""
-        query = f"""
-                SELECT 
-                    anime.id_anime,
-                    {query_add},
-                    {hover_elt},
-                    {"anime__press.rating" if kwargs.get("best") else "NULL"},
-                    NULL,
-                    NULL,
-                    NULL
-                FROM anime
-                JOIN franchise ON franchise.id_franchise = anime.id_franchise
-                JOIN type ON anime.id_type = type.id_type
-                ORDER BY franchise.franchise_{list_of_language[0]}, anime.season_or_film_number
-        """
-        return (query)
      
-    def dropdown_franchise_query(self, hover_elt="NULL", **kwargs):
-        query_add = ''
-        list_of_language = ['VF', 'VA', 'VJ']
-        for language in list_of_language: 
-            query_add += f"""franchise.franchise_{language}"""
-            if language != list_of_language[-1]:
-                query_add += f"""
-                    || ',   '
-                    ||"""
-        function = "MAX" if kwargs.get("max_franchise") else "AVG"
-
-        if kwargs.get("best"):
-            if function == "AVG":
-                rating_expr = f"""
-                    CASE 
-                        WHEN ROUND(AVG(anime__press.rating), 1) = 10.0 THEN 10 
-                        ELSE ROUND(AVG(anime__press.rating), 1) 
-                    END AS rating
-                """
-            else:  # MAX
-                rating_expr = f"""
-                    CASE 
-                        WHEN MAX(anime__press.rating) = 10 THEN 10 
-                        ELSE MAX(anime__press.rating) 
-                    END AS rating
-                """
-
-        query = f"""
-            SELECT 
-                franchise.id_franchise,
-                {query_add},
-                {hover_elt},
-                {rating_expr if kwargs.get("best") else "NULL"},
-                NULL,
-                NULL,
-                NULL
-            FROM franchise
-            ORDER BY franchise.franchise_{list_of_language[0]}
-        """
-        return (query)
-    
-    def clickable_url(self, frame, url):
-        button = ctk.CTkButton(frame, text=f"Internet", command=lambda : webbrowser.open(url), font=self.main.default_font)
-        return(button)
-
-    def open_image_full_via_windows_app(self, event, relative_path):
-        if event.num == 3:  # Right click
-            file_path = os.path.join(parent_directory, relative_path)
-            if os.path.exists(file_path):
-                try:
-                    artwork = Image.open(file_path)
-                    artwork.show()  # Opens in default viewer
-                    pyautogui.press("f11")
-                except Exception as e:
-                    print(f"Error opening image: {e}")
-            else:
-                print(f"File {file_path} does not exist.")
-
-class NewWindow:
-    def __init__(self, main):
-        self.main = main
-        
-    def show_in_new_window(self, self_main_display_manager=None):
-        """_summary_
-
-        Args:
-            self (_type_): self=self.main.new_window
-            self_main_display_manager (_type_): self dans display manager donc = self.main.display_manager
-
-        Returns:
-            _type_: _description_
-        """
-        # if self_main_display_manager : print(">> Au début id_self_main_display_manager", id(self_main_display_manager))
-        new_window_toplevel = ctk.CTkToplevel(master=self.main.master)
-        new_window_toplevel.grab_set()  
-        new_window_toplevel.geometry("800x600")
-        self.main.save_interesting_object_from_previous_window()
-        self.main.change_master(new_window_toplevel)   
-        self.main.initialisation(new_master=new_window_toplevel, new_window=True)
-        
-        def on_closing():
-            self.main.retrieve_interesting_object_from_previous_window()
-            if self_main_display_manager : self.transfer_object_from_actual_to_previous_window(self_main_display_manager)
-            self.main.comeback_master()
-            new_window_toplevel.destroy()
-
-        # Bind the on_closing function to window close event
-        new_window_toplevel.protocol("WM_DELETE_WINDOW", on_closing)
-        return new_window_toplevel, self.main
-        
-    def transfer_object_from_actual_to_previous_window(self, self_main_display_manager):
-        if hasattr(self.main.display_manager, 'add_to_album_dict') : self_main_display_manager.add_to_album_dict = self.main.display_manager.add_to_album_dict
-
-       
 class AddEditManager:
     def __init__(self, main):        
         self.main = main
-        self.master = self.main.master
-        self.navigation_manager = self.main.navigation_manager
+        self.root = self.main.root
         self.utils = self.main.utils
         self.db_manager = self.main.db_manager
         self.ui_manager = self.main.ui_manager
         self.button_manager = self.main.button_manager
-        self.new_window = self.main.new_window
         self.default_font = self.main.default_font
 
         self.ctklable_width = 350    
         
-    def _show_add_edit_item(self):
+    def _show_add_edit_item(self, panel_id, frame_button, page_frame):
         self.add_item_entries = {}
-        self.ui_manager.clear()
-        self.ui_manager.classical_display(scrollable_frame=True)
+        self.ui_manager.classical_display(page_frame, scrollable_frame=True)
         self.frame_main_content = self.main.frame_main_content
-        self.frame_title = self.main.frame_title
-        self.frame_button = self.main.frame_button
 
-    def show_add_item(self, table_name):
-        self._show_add_edit_item()
-        self.ui_manager.title(f"Add {self.utils.table_name_to_name(table_name)}")
-        self.create_form(table_name)
-        self.create_action_buttons(table_name)
+    def show_add_item(self, panel_id, frame_button, page_frame, table_name):
+        self._show_add_edit_item(panel_id, frame_button, page_frame)
+        # self.ui_manager.title(f"Add {self.utils.table_name_to_name(table_name)}")
+        self.create_form(panel_id, frame_button, page_frame, table_name)
+        self.create_action_buttons(panel_id, frame_button, page_frame, table_name)
 
-    def show_edit_item(self, table_name, id, **kwargs):   
-        # print("show_edit_item", self.ui_manager.master)
-        self._show_add_edit_item()
-        self.ui_manager.title(f"Edit {self.utils.table_name_to_name(table_name)}")
+    def show_edit_item(self, panel_id, frame_button, page_frame, table_name, id, **kwargs):   
+        # print("show_edit_item", self.ui_manager.root)
+        self._show_add_edit_item(panel_id, frame_button, page_frame)
+        # self.ui_manager.title(f"Edit {self.utils.table_name_to_name(table_name)}")
         item_data = self.utils.get_item_data(table_name, id)
         if item_data is None:
             print(f"{self.utils.table_name_to_name(table_name)} not found!")
             return
-        self.create_form(table_name, item_data)
-        self.create_action_buttons(table_name, id, **kwargs)
+        self.create_form(panel_id, frame_button, page_frame, table_name, item_data)
+        self.create_action_buttons(panel_id, frame_button, page_frame, table_name, id, **kwargs)
 
-    def create_form(self, table_name, item_data=None):
+    def create_form(self, panel_id, frame_button, page_frame, table_name, item_data=None):
         form_frame = ctk.CTkFrame(self.frame_main_content, fg_color="transparent")
         form_frame.pack(pady=10, padx=5, fill="x")
         self.first_image_field = True
@@ -1044,10 +777,10 @@ class AddEditManager:
         self.add_item_entries[table_name] = {}
         for index, field in enumerate(fields):
             if not (item_data is None and index == 0):  # Skip ID field when adding
-                self.create_field(form_frame, table_name, field, item_data)
+                self.create_field(panel_id, frame_button, page_frame, form_frame, table_name, field, item_data)
 
         if table_name in self.main.list_of_table_name_with_displayed_cbbx_bitable.keys():
-            self.handle_n_n_relations(form_frame, table_name, item_data)
+            self.handle_n_n_relations(panel_id, frame_button, page_frame, form_frame, table_name, item_data)
             
         if table_name == "artist" and item_data is not None:
             id_artist = item_data[self.main.field_positions[table_name]["id_artist"]]  
@@ -1055,11 +788,11 @@ class AddEditManager:
             
         if table_name == "album" and item_data is not None:
             id_album = item_data[self.main.field_positions[table_name]["id_album"]]  
-            self.display_artwork_of_album(table_name, id_album)
+            self.display_artwork_of_album(panel_id, frame_button, page_frame, table_name, id_album)
             
         if table_name == self.main.db_name and table_name != "artwork":
             # Create a main grid for image fields
-            self.image_bitable_grid = ctk.CTkFrame(self.frame_main_content, fg_color="blue")
+            self.image_bitable_grid = ctk.CTkFrame(self.frame_main_content)
             self.image_bitable_grid.pack(fill="both", expand=True, padx=10, pady=10)
             self.image_bitable_grid.grid_columnconfigure((0,1,2,3), weight=1)
             self.image_bitable_grid.grid_rowconfigure((0,1,2), weight=1)
@@ -1113,7 +846,7 @@ class AddEditManager:
             # self.create_image_field(table_name, field, item_data, container=bitable_grid_frame, media_name__image=True)
                     
 
-    def create_field(self, form_frame, table_name, field, item_data, bitable_name=False):
+    def create_field(self, panel_id, frame_button, page_frame, form_frame, table_name, field, item_data, bitable_name=False):
         if self.utils.is_image_field(table_name, field):
             if self.first_image_field: 
                 self.create_image_field(table_name, field, item_data, bitable_name=bitable_name)
@@ -1160,7 +893,7 @@ class AddEditManager:
             if self.utils.is_primary_key(table_name, field):
                 self.create_primary_key_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
             elif self.utils.is_foreign_key(table_name, field):
-                self.create_foreign_key_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
+                self.create_foreign_key_field(panel_id, value_frame, table_name, field, item_data, bitable_name=bitable_name)
             elif self.utils.is_url_field(table_name, field):
                 self.create_url_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
             elif self.utils.is_boolean_field(table_name, field):
@@ -1180,7 +913,7 @@ class AddEditManager:
         button.pack(side="left", fill="x", padx=5)
         self.create_regular_field(row, table_name, field, item_data, bitable_name)
 
-    def create_foreign_key_field(self, row, table_name, field, item_data, bitable_name):
+    def create_foreign_key_field(self, panel_id, row, table_name, field, item_data, bitable_name):
         foreign_table = field.split("id_")[1]
         entry = self.button_manager.create_cbbx_from_table_name(row, foreign_table, all_item=False)
         
@@ -1218,15 +951,12 @@ class AddEditManager:
         edit_button = ctk.CTkButton(
             row, 
             text="Edit", 
-            command=lambda: self.main.show_generic_tables(second_page=self.utils.table_name_to_name(foreign_table)),
             width=100, 
             font=self.default_font
         )
 
-        def show_generic_tables_in_new_window():
-            main = self.new_window.show_in_new_window(self)[1]
-            main.navigation_manager.navigate_to(main.show_generic_tables, second_page=main.utils.table_name_to_name(foreign_table))
-        edit_button.bind("<Button-2>", lambda event: show_generic_tables_in_new_window())
+        route = Route(lambda pid, fb, pf: self.main.show_generic_tables(pid, fb, pf, second_page=self.main.utils.table_name_to_name(foreign_table)), "/table", "Table")
+        self.button_manager.create_classical_binding(edit_button, panel_id, route)
         edit_button.pack(side="left", padx=5, pady=0)
         
         refresh_button = ctk.CTkButton(
@@ -1307,7 +1037,7 @@ class AddEditManager:
         if bitable_name: self.add_item_entries[table_name][field].append(entry)
         else: self.add_item_entries[table_name][field] = entry
         
-    def handle_n_n_relations(self, form_frame, table_name, item_data):
+    def handle_n_n_relations(self, panel_id, frame_button, page_frame, form_frame, table_name, item_data):
         list_of_foreign_table_name = []
         list_of_foreign_table_to_display_now = []
         for bitable_name in self.utils.get_related_bitables(table_name):
@@ -1325,7 +1055,7 @@ class AddEditManager:
             form_frame, 
             font=self.default_font, 
             values=list_of_foreign_table_name,
-            command=lambda foreign_table_name : self.create_n_n_relation_field(form_frame, table_name, foreign_table_name, item_data),
+            command=lambda foreign_table_name : self.create_n_n_relation_field(panel_id, frame_button, page_frame, form_frame, table_name, foreign_table_name, item_data),
             dropdown_height=350, 
             width=self.ctklable_width, 
             dropdown_in_frame=False, 
@@ -1335,10 +1065,10 @@ class AddEditManager:
         cbbx.pack(side="left", padx=5)
         
         for foreign_table_name in list_of_foreign_table_to_display_now:
-            self.create_n_n_relation_field(form_frame, table_name, foreign_table_name, item_data)
+            self.create_n_n_relation_field(panel_id, frame_button, page_frame, form_frame, table_name, foreign_table_name, item_data)
             
             
-    def create_n_n_relation_field(self, form_frame, table_name, foreign_table_name, item_data):
+    def create_n_n_relation_field(self, panel_id, frame_button, page_frame, form_frame, table_name, foreign_table_name, item_data):
         bitable_name = self.utils.get_bitable_name_from_foreign_table_name(table_name, foreign_table_name)
         row = ctk.CTkFrame(form_frame, fg_color="transparent")
         row.pack(fill="x", pady=5, padx=0)
@@ -1369,14 +1099,14 @@ class AddEditManager:
                 self.create_n_n_entry(entries_container, table_name, bitable_name, foreign_table_name)
             else:
                 for related_item in related_items:
-                    self.create_n_n_entry(entries_container, table_name, bitable_name, foreign_table_name, related_item)
-        else : self.create_n_n_entry(entries_container, table_name, bitable_name, foreign_table_name)
+                    self.create_n_n_entry(panel_id, frame_button, page_frame, entries_container, table_name, bitable_name, foreign_table_name, related_item)
+        else : self.create_n_n_entry(panel_id, frame_button, page_frame, entries_container, table_name, bitable_name, foreign_table_name)
         # else :  self.create_n_n_entry(entries_container, table_name, bitable_name, foreign_table_name)
 
         # Ajout d'un bouton pour créer une nouvelle entrée
         ctk.CTkButton(entries_plus_container, text="+", width=35, font=self.default_font, command=lambda: self.create_n_n_entry(entries_container, table_name, bitable_name, foreign_table_name)).pack(side="top", anchor="w", padx=(5,0), pady=0)
 
-    def create_n_n_entry(self, container, table_name, bitable_name, foreign_table_name, related_item=None):
+    def create_n_n_entry(self, panel_id, frame_button, page_frame, container, table_name, bitable_name, foreign_table_name, related_item=None):
         new_container = ctk.CTkFrame(container, fg_color=("gray89", "gray11"))
         new_container.pack(fill="x", pady=(0,10), padx=(0,5))
 
@@ -1389,7 +1119,7 @@ class AddEditManager:
         secondary_entry_frame.pack(side="left", fill="x", pady=0, expand=True)
 
         for i, part_foreign_table_name in enumerate(foreign_table_name.split("__"),0):
-            row = ctk.CTkFrame(secondary_entry_frame, fg_color="blue")#, fg_color="transparent")
+            row = ctk.CTkFrame(secondary_entry_frame, fg_color="transparent")
             row.pack(fill="x", pady=0, padx=0)
             
             label_frame = ctk.CTkFrame(row, fg_color="red")#, fg_color=("gray81", "gray19"))
@@ -1397,7 +1127,7 @@ class AddEditManager:
             label = self.utils.table_name_to_name(part_foreign_table_name)
             ctk.CTkLabel(label_frame, text=label, width=self.ctklable_width, font=self.default_font).pack(padx=2, pady=2)
         
-            value_frame = ctk.CTkFrame(row, fg_color="yellow")#"transparent")
+            value_frame = ctk.CTkFrame(row, fg_color="yellow") #"transparent")
             value_frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
             entry = self.button_manager.create_cbbx_from_table_name(value_frame, part_foreign_table_name, all_item=False)
             entry.pack(side="top", expand=True, fill="x", padx=(5,0), pady=0)         
@@ -1421,15 +1151,12 @@ class AddEditManager:
             edit_button = ctk.CTkButton(
                 row, 
                 text="Edit", 
-                command=lambda: self.main.show_generic_tables(second_page=self.utils.table_name_to_name(part_foreign_table_name)),
                 width=100, 
                 font=self.default_font
             )
 
-            def show_generic_tables_in_new_window():
-                main = self.new_window.show_in_new_window(self)[1]
-                main.navigation_manager.navigate_to(main.show_generic_tables, second_page=main.utils.table_name_to_name(part_foreign_table_name))
-            edit_button.bind("<Button-2>", lambda event: show_generic_tables_in_new_window())
+            route = Route(lambda pid, fb, pf: self.main.show_generic_tables(pid, fb, pf, second_page=self.main.utils.table_name_to_name(part_foreign_table_name)), "/table", "Table")
+            self.button_manager.create_classical_binding(edit_button, panel_id, route)
             edit_button.pack(side="left", padx=5, pady=0)
             
             refresh_button = ctk.CTkButton(
@@ -1452,12 +1179,12 @@ class AddEditManager:
             fields = list(self.main.field_positions[bitable_name].keys())
             for field in fields:
                 if not self.utils.is_bitable_key(bitable_name, field):
-                    self.create_field(secondary_entry_frame, bitable_name, field, related_item[len(foreign_table_name.split("__"))*2:], bitable_name=True)
+                    self.create_field(panel_id, frame_button, page_frame, secondary_entry_frame, bitable_name, field, related_item[len(foreign_table_name.split("__"))*2:], bitable_name=True)
         else:
             fields = list(self.main.field_positions[bitable_name].keys())
             for field in fields:
                 if not self.utils.is_bitable_key(bitable_name, field):
-                    self.create_field(secondary_entry_frame, bitable_name, field, None, bitable_name=True)
+                    self.create_field(panel_id, frame_button, page_frame, secondary_entry_frame, bitable_name, field, None, bitable_name=True)
 
 
         return entry
@@ -1483,42 +1210,77 @@ class AddEditManager:
             parent_frame.destroy()  # Supprimer le frame parent
 
 
-    def create_action_buttons(self, table_name, id=None, **kwargs):
-        if id:
-            ctk.CTkButton(self.frame_button, text=f"+", width=100,
-                        command=lambda: self.navigation_manager.navigate_to(show_add_item_with_a_save_before, table_name, id), 
-                        font=self.main.font_button).pack(side="right", padx=5)
-            
-            ctk.CTkButton(self.frame_button, text=f"Del", width=100,
-                        fg_color="brown", command=lambda: self.delete_and_actualize(table_name, id), 
-                        font=self.main.font_button).pack(side="right", padx=5)
-            
-            nav_frame = ctk.CTkFrame(self.frame_button, fg_color="transparent")
-            nav_frame.pack(side="right", padx=10)
-            ctk.CTkButton(nav_frame, text="<", 
-                        command=lambda: self.navigate_to_id (table_name, id, direction="backward"),
-                        font=self.main.font_button, width=30).pack(side="left", padx=(5,2))
 
-            ctk.CTkButton(nav_frame, text=">", 
-                        command=lambda: self.navigate_to_id (table_name, id, direction="forward"),
-                        font=self.main.font_button, width=30).pack(side="left", padx=(2,5))
+    def create_action_buttons(self, panel_id, frame_button, page_frame, table_name, id=None, **kwargs):
+        # Define the nested function FIRST
+        def show_add_item_with_a_save_before(table_name, id, button1=True):
+            update_success = self.add_or_edit_item(table_name, id)
+            print("button1", button1)
+            if not update_success:
+                return  # Stop if update failed
+            else: 
+                route = Route(lambda pid, fb, pf: self.show_add_item(pid, fb, pf, table_name), f"/add_{table_name}", f"Add {self.main.utils.table_name_to_name(table_name)}")
+                if button1: 
+                    self.root.after(1600, lambda: self.main.panel_manager.show_page(panel_id, route, push=True))
+                else: 
+                    self.root.after(1600, lambda: self.main.panel_manager._open_in_new_panel_from(panel_id, route))
+        
+        if id:                        
+            plus_button = ctk.CTkButton(frame_button, text=f"+", width=100,
+                        font=self.main.font_button,
+                        fg_color="green")
+            plus_button.bind("<Button-1>", lambda e: show_add_item_with_a_save_before(table_name, id, button1=True))
+            plus_button.bind("<Button-2>", lambda e: show_add_item_with_a_save_before(table_name, id, button1=False))
+            plus_button.pack(side="right", padx=5)
             
-            def show_add_item_with_a_save_before(table_name, id):
-                update_success = self.add_or_edit_item(table_name, id)
-                if not update_success:
-                    return  # Stop if update failed
-                else : self.master.after(1600, lambda: self.navigation_manager.navigate_to(self.show_add_item, table_name)) 
+            del_button = ctk.CTkButton(frame_button, text=f"Del", width=100,
+                        fg_color="red", command=lambda: self.delete_and_actualize(panel_id, frame_button, table_name, id), 
+                        font=self.main.font_button)
+            del_button.pack(side="right", padx=5)
+            
+            nav_frame = ctk.CTkFrame(frame_button, fg_color="transparent")
+            nav_frame.pack(side="right", padx=10)
+            
+            left_button = ctk.CTkButton(nav_frame, text="<", font=self.main.font_button, width=30)
+            left_button.bind("<Button-1>", lambda e: self.navigate_to_id(panel_id, frame_button, table_name, id, button1=True, direction="backward"))
+            left_button.bind("<Button-2>", lambda e: self.navigate_to_id(panel_id, frame_button, table_name, id, button1=False, direction="backward"))
+            left_button.pack(side="left", padx=(5,2))
+            
+            right_button = ctk.CTkButton(nav_frame, text=">", font=self.main.font_button, width=30)
+            right_button.bind("<Button-1>", lambda e: self.navigate_to_id(panel_id, frame_button, table_name, id, button1=True, direction="forward"))
+            right_button.bind("<Button-2>", lambda e: self.navigate_to_id(panel_id, frame_button, table_name, id, button1=False, direction="forward"))
+            right_button.pack(side="left", padx=(2,5))
+            
+            # Final frame analysis
+            try:
+                for i, child in enumerate(frame_button.winfo_children()):
+                    child_type = type(child).__name__
+                    
+                    # Get text if it's a button
+                    child_text = ""
+                    if hasattr(child, 'cget'):
+                        try:
+                            child_text = child.cget('text')
+                        except:
+                            child_text = "N/A"
+                    
+                        
+            except Exception as e:
+                print(f"Error in final analysis: {e}")
+            
 
         action = "Update" if id else "Add"
-        ctk.CTkButton(self.frame_button, text=f"{action}", # {self.utils.table_name_to_name(table_name)}", 
+        ctk.CTkButton(frame_button, text=f"{action}", 
                     command=lambda: self.handle_button_action(table_name, id, **kwargs), 
                     font=self.main.font_button).pack(side="right", padx=5)
         
         def quit(quit_callback): quit_callback()
         quit_callback = kwargs.get("opening_artist_url", None)
-        if quit_callback : 
+        if quit_callback: 
             site_button = ctk.CTkButton(self.frame_main_content, text="QUIT", command=lambda: quit(quit_callback), font=self.main.font_button)
             site_button.pack(padx=10, pady=5)
+
+
 
 
     def handle_button_action(self, table_name, id, **kwargs):
@@ -1527,7 +1289,7 @@ class AddEditManager:
         except ValidationCancelled:
             pass
 
-    def navigate_to_id(self, table_name, current_id, direction="forward", update=True, on_complete=None):
+    def navigate_to_id(self, panel_id, frame_button, table_name, current_id, button1, direction="forward", update=True, on_complete=None):
         def find_new_id():
             # Put the code that should run after the popup here
             error = True
@@ -1556,10 +1318,15 @@ class AddEditManager:
                 update_success = self.add_or_edit_item(table_name, current_id)
                 if not update_success:
                     return  # Stop if update failed
-                else : self.master.after(1600, lambda: self.navigation_manager.navigate_to(self.show_edit_item, table_name, new_id)) 
+                else :
+                    route = Route(lambda pid, fb, pf: self.show_edit_item(pid, fb, pf, table_name, new_id), f"/edit_{table_name}_{new_id}", f"Edit {self.main.utils.table_name_to_name(table_name)}")
+                if button1: 
+                    self.root.after(1600, lambda: self.main.panel_manager.show_page(panel_id, route, push=True))
+                else: 
+                    self.root.after(1600, lambda: self.main.panel_manager._open_in_new_panel_from(panel_id, route))
                 
             # Wait for the popup message to disappear (1500ms + a small buffer)
-            self.master.after(1600, lambda: raise_error_if_no_new_id(new_id))
+            self.root.after(1600, lambda: raise_error_if_no_new_id(new_id))
             return  # Stop here to prevent immediate execution
 
 
@@ -1956,7 +1723,7 @@ class AddEditManager:
                         fg_color="brown",
                 )
             
-    def delete_and_actualize(self, table_name, id):
+    def delete_and_actualize(self, panel_id, frame_button, table_name, id):
         # Créer une fenêtre de dialogue de confirmation avec boutons "Yes" et "No"
         dialog = self.ui_manager.show_popup_message(
             message=f"Are you sure you want to delete {self.utils.table_name_to_name(table_name)}?",
@@ -1982,7 +1749,7 @@ class AddEditManager:
                     icon="check",
                     fg_color="green",
                     delay=1500,
-                    return_to=lambda : self.navigate_to_id(table_name, id, direction="backward", update=False)
+                    return_to=lambda : self.navigate_to_id(panel_id, frame_button, table_name, id, direction="backward", update=False)
                 )
             
             except Exception as e:
@@ -2133,7 +1900,7 @@ class AddEditManager:
         query = query2_without_order + join_and_where_part
         return(query)
 
-    def edit_artwork_from_cbbx(self, frame, query, artwork_height, table_name_of_artwork):
+    def edit_artwork_from_cbbx(self, panel_id, frame_button, frame, query, artwork_height, table_name_of_artwork):
         L_artwork, L_id_artwork, L_description = [], [], []
         
         for row in self.main.cursor.execute(query):
@@ -2160,7 +1927,7 @@ class AddEditManager:
         self.entry_manager = ImageAutocompleteCombobox(
             frame, 
             images=L_data_artwork, 
-            command=lambda id: self.show_edit_item(table_name_of_artwork, id), 
+            command=lambda id: self.show_edit_item(panel_id, frame_button, table_name_of_artwork, id), 
             font=self.main.font_button, 
             font_list=self.default_font, 
             width=500, 
@@ -2170,7 +1937,7 @@ class AddEditManager:
         self.entry_manager.pack(pady=5, padx=10)
         self.entry_manager.set(f"Edit {self.utils.table_name_to_name(table_name_of_artwork)}")
     
-    def edit_text_from_cbbx(self, frame, query):
+    def edit_text_from_cbbx(self, panel_id, frame_button, table_name, frame, query):
         L_id_artist, L_artist = [], []
         for row in self.main.cursor.execute(query):
             L_id_artist.append(row[0])
@@ -2180,20 +1947,28 @@ class AddEditManager:
         table_name_of_artwork = L[L.index("FROM") + 1]
         table_name_of_artwork = table_name_of_artwork.strip()
 
+        # Create a lambda that captures the selected ID and creates a route with it
+        def create_route_with_id(selected_id):
+            return Route(
+                lambda pid, fb, pf: self.show_edit_item(pid, fb, pf, table_name_of_artwork, selected_id), 
+                f"/edit_{table_name}_{selected_id}", 
+                f"Edit {self.main.utils.table_name_to_name(table_name)}"
+            )
+
         L_data_artist = [L_artist, L_id_artist]
         self.entry_manager = idStyledAutocompleteCombobox(
             frame, 
             values=L_data_artist, 
-            command=lambda id: self.navigation_manager.navigate_to(self.show_edit_item, table_name_of_artwork, id), 
+            command=lambda id: self.main.panel_manager.show_page(panel_id, create_route_with_id(id), push=True),
             font=self.main.font_button, 
             width=300, 
             dropdown_height=350
         )
         self.entry_manager.pack(pady=5, padx=10)
-        self.entry_manager.set(f"Edit {self.utils.table_name_to_name(table_name_of_artwork)}")     
+        self.entry_manager.set(f"Edit {self.utils.table_name_to_name(table_name_of_artwork)}")
 
 
-    def display_artwork_of_artist(self, table_name, id_artist):
+    def display_artwork_of_artist(self, panel_id, frame_button, page_frame, table_name, id_artist):
         frame = ctk.CTkFrame(self.frame_main_content)
         frame.pack(side="bottom", fill="x")
         query = f"""
@@ -2211,9 +1986,9 @@ class AddEditManager:
                 AND artwork.artwork IS NOT NULL
                 GROUP BY artwork.id_artwork
                 """
-        self.main.display_manager.show_display_item_from_query(table_name, query, frame_for_displaying_image=frame)
+        self.main.display_manager.show_display_item_from_query(panel_id, frame_button, page_frame, table_name, query, frame_for_displaying_image=frame)
 
-    def display_artwork_of_album(self, table_name, id_album):
+    def display_artwork_of_album(self, panel_id, frame_button, page_frame, table_name, id_album):
         frame = ctk.CTkFrame(self.frame_main_content)
         frame.pack(side="bottom", fill="x")
         query = f"""
@@ -2232,15 +2007,14 @@ class AddEditManager:
                 GROUP BY artwork.id_artwork
                 ORDER BY artwork__album.order_index
                 """
-        self.main.display_manager.show_display_item_from_query(table_name, query, frame_for_displaying_image=frame, id_album=id_album)
+        self.main.display_manager.show_display_item_from_query(panel_id, frame_button, page_frame, table_name, query, frame_for_displaying_image=frame, id_album=id_album)
 
 
 class DisplayManager:
     def __init__(self, main):
         self.main = main
         
-        self.master = self.main.master
-        self.navigation_manager = self.main.navigation_manager
+        self.root = self.main.root
         self.utils = self.main.utils
         self.query_joiner = self.main.query_joiner
         self.db_manager = self.main.db_manager
@@ -2248,20 +2022,18 @@ class DisplayManager:
         self.add_edit_manager = self.main.add_edit_manager
         self.tk_manager = self.main.tk_manager
         self.button_manager = self.main.button_manager
-        self.new_window = self.main.new_window
         self.default_font = self.main.default_font
 
-    def show_display_item(self, table_name, **kwargs):        
+    def show_display_item(self, panel_id, frame_button, page_frame, table_name, **kwargs):        
         if table_name == "artwork": 
             query, kwargs = self.show_display_artwork(**kwargs)
         
         else : query = self.show_display_helper(table_name, **kwargs)
         
-        self.show_display_item_from_query(table_name, query, **kwargs)
+        self.show_display_item_from_query(panel_id, frame_button, page_frame, table_name, query, **kwargs)
         
-    def show_display_item_from_query(self, table_name, query, **kwargs):
+    def show_display_item_from_query(self, panel_id, frame_button, page_frame, table_name, query, frame_for_displaying_image=None, **kwargs):
         print("is_img", kwargs.get("is_img", None))
-        frame_for_displaying_image = kwargs.get("frame_for_displaying_image", None)
         self.is_img = frame_for_displaying_image is not None or table_name=="artwork"
         if kwargs.get("is_img", None) is not None : self.is_img = kwargs.get("is_img", None)
         # print("self.add_to_album_dict initialisation", getattr(self, "add_to_album_dict", "MISSING"))
@@ -2272,14 +2044,13 @@ class DisplayManager:
         self.is_front_dict = {}
         self.deletion_from_album_dict = {}
         
+        self.ui_manager.clear_frame(frame_button)
+        
         if frame_for_displaying_image is None : 
-            self.ui_manager.clear()           
-            self.ui_manager.classical_display()
+            self.ui_manager.classical_display(page_frame)
             self.frame_main_content = self.main.frame_main_content
-            self.frame_title = self.main.frame_title
-            self.frame_button = self.main.frame_button
             
-            self.ui_manager.title(f"Display {self.utils.table_name_to_name(table_name)}")
+            # self.ui_manager.title(f"Display {self.utils.table_name_to_name(table_name)}")
             
             # Add cycling button for experience queries
             if kwargs.get("current_subquery"):
@@ -2305,44 +2076,45 @@ class DisplayManager:
                 next_index = (current_index + 1) % len(cycle_order)
                 next_subquery = cycle_order[next_index]
                 
-                ctk.CTkButton(self.frame_button, text=f"To: {button_texts[next_subquery]}",
+                ctk.CTkButton(frame_button, text=f"To: {button_texts[next_subquery]}",
                         command=lambda: self.query_experience_buy(next_subquery), 
                         font=self.main.font_button).pack(side="right", padx=5)
 
             # Original button logic (if still needed)
             if kwargs.get("query_experience_buy_choice"):
-                ctk.CTkButton(self.frame_button, text=self.utils.table_name_to_name(kwargs.get("query_experience_buy_choice")),
+                ctk.CTkButton(frame_button, text=self.utils.table_name_to_name(kwargs.get("query_experience_buy_choice")),
                         command=lambda: toggle_experience_buy(**kwargs), 
                         font=self.main.font_button).pack(side="right", padx=5)
                 
                 def toggle_experience_buy(**kwargs):
                     self.to_experience_buy(kwargs.get("query_experience_buy_choice"))
             
-
-            ctk.CTkButton(self.main.frame_button, text=f"Add", 
-                        command=lambda: self.navigation_manager.navigate_to(self.add_edit_manager.show_add_item, table_name), 
-                        font=self.main.font_button).pack(side="right", padx=10)
+            add_button = ctk.CTkButton(frame_button, text=f"Add", font=self.main.font_button)
+            route = Route(lambda pid, fb, pf: self.add_edit_manager.show_add_item(pid, fb, pf, table_name), f"/add_{table_name}", f"Add {self.main.utils.table_name_to_name(table_name)}")
+            self.button_manager.create_classical_binding(add_button, panel_id, route)
+            add_button.pack(side="right", padx=10)
                 
             scroll_frame = ctk.CTkScrollableFrame(self.frame_main_content)
             scroll_frame.pack(side="bottom", fill="both", expand=True)
             
-            def update(**kwargs): return self.update_display(table_name, query, scroll_frame, **kwargs)
+            def update(**kwargs): return self.update_display(panel_id, frame_button, page_frame, table_name, query, scroll_frame, **kwargs)
             
-            filter_top_frame, filter_first_row_frame, sort_top_frame, sort_first_row_frame = self._create_display_layout(update, table_name, **kwargs)
+            filter_top_frame, filter_first_row_frame, sort_top_frame, sort_first_row_frame = self._create_display_layout(panel_id, frame_button, page_frame, update, table_name, **kwargs)
             self._create_dynamic_layout(filter_top_frame, filter_first_row_frame, sort_top_frame, sort_first_row_frame, table_name, cbbx_manager={}, **kwargs)
 
             if kwargs.get("update_now",False) : update(**kwargs)
        
         else : 
             self.frame_main_content = frame_for_displaying_image
-            bigger_frame = ctk.CTkFrame(self.frame_main_content)
+            bigger_frame = ctk.CTkFrame(self.frame_main_content, fg_color="yellow")
             bigger_frame.pack(side="bottom", fill="both", expand=True)
 
-            def update(**kwargs): return self.update_display(table_name, query, bigger_frame, click_callback=True, no_cbbx=True, **kwargs)
+            def update(**kwargs): return self.update_display(panel_id, frame_button, page_frame, table_name, query, bigger_frame, click_callback=True, no_cbbx=True, **kwargs)
             
-            filter_top_frame, filter_first_row_frame, sort_top_frame, sort_first_row_framee = self._create_display_layout(update, table_name, **kwargs)
-            update(first_display=True, **kwargs)
-
+            filter_top_frame, filter_first_row_frame, sort_top_frame, sort_first_row_framee = self._create_display_layout(panel_id, frame_button, page_frame, update, table_name, frame_for_displaying_image=frame_for_displaying_image, **kwargs)
+            self.root.after(50, lambda: update(first_display=True, **kwargs))
+            
+            
     def _create_dynamic_layout(self, filter_top_frame, filter_first_row_frame, sort_top_frame, sort_first_row_frame, table_name, cbbx_manager : dict, **kwargs):
         parent_locals = locals()
         self.minimal_cbbx_width = 200
@@ -2374,7 +2146,7 @@ class DisplayManager:
 
         def will_overflow(widget):
             total_width = sum(child.winfo_reqwidth() for child in self.current_filter_row_frame.winfo_children()) + widget.winfo_reqwidth()
-            return total_width > self.master.winfo_width() - 20
+            return total_width > self.root.winfo_width() - 20
 
         def create_control_buttons(parent_frame, table_name_or_field_name, widget, and_or_condition="AND", ASC_DESC=None, is_bitable_field=False):
             button_frame = ctk.CTkFrame(parent_frame, fg_color="pink")
@@ -2497,7 +2269,7 @@ class DisplayManager:
             return label_and_value_frame, label, cbbx
 
         def handle_table_name_entry(field_name, and_or_condition="AND", sup_eq_inf_condition="="):
-            label_and_value_frame = ctk.CTkFrame(self.current_filter_row_frame, fg_color="blue")
+            label_and_value_frame = ctk.CTkFrame(self.current_filter_row_frame)
             label_and_value_frame.pack(side="left", padx=0, pady=0)
             
             label = ctk.CTkLabel(label_and_value_frame, text=field_name, font=self.default_font)
@@ -2570,7 +2342,7 @@ class DisplayManager:
             return label_and_value_frame, label, entry
 
         def handle_sorting_entry(field_or_table_name, ASC_DESC="ASC"):
-            label_and_value_frame = ctk.CTkFrame(self.current_sort_row_frame, fg_color="blue")
+            label_and_value_frame = ctk.CTkFrame(self.current_sort_row_frame)
             label_and_value_frame.pack(side="left", padx=0, pady=0)
             
             label = ctk.CTkLabel(label_and_value_frame, text=field_or_table_name, font=self.default_font)
@@ -2748,7 +2520,7 @@ class DisplayManager:
         _initialize_create_dynamic_layout()        
                         
                                                 
-    def _create_display_layout(self, update, table_name, **kwargs):
+    def _create_display_layout(self, panel_id, frame_button, page_frame, update, table_name, frame_for_displaying_image=None, **kwargs):
         # === MAIN TOP FRAME (for buttons and settings) ===
         top_frame = ctk.CTkFrame(self.frame_main_content, fg_color="transparent")
         top_frame.pack(side="top", fill="both", padx=0, pady=0)
@@ -2769,13 +2541,11 @@ class DisplayManager:
                                         change_poster_rating=kwargs.get("change_poster_rating",False),
                                         change_title_rating=kwargs.get("change_title_rating",False), click_callback=kwargs.get("click_callback",False))
                 
-
-        
-        if table_name == "album" :
-            def add_to_album() :
-                main = self.new_window.show_in_new_window(self)[1]
-                main.navigation_manager.navigate_to(main.display_manager.show_display_item, "artwork", add_to_album=True)
-            add_to_album_button = ctk.CTkButton(first_row_frame, text="Add to Album", command=add_to_album, font=self.main.font_button)
+ 
+        if table_name == "album" and frame_for_displaying_image:
+            add_to_album_button = ctk.CTkButton(first_row_frame, text="Add to Album", font=self.main.font_button)
+            route = Route(lambda pid, fb, pf: self.main.display_manager.show_display_item(pid, fb, pf, "artwork", add_to_album=True, id_album = kwargs.get("id_album", None)), f"/add_artwork", f"Add Artwork to Album")
+            self.button_manager.create_classical_binding(add_to_album_button, panel_id, route)
             add_to_album_button.pack(side="left", padx=(0, 5))
 
         ctk.CTkLabel(first_row_frame, text="Nb column:", font=self.default_font).pack(side="left", padx=5)
@@ -2815,7 +2585,7 @@ class DisplayManager:
         return filter_top_frame, filter_first_row_frame, sort_top_frame, sort_first_row_frame
 
 
-    def update_display(self, table_name, query, scroll_frame, **kwargs):
+    def update_display(self, panel_id, frame_button, page_frame, table_name, query, scroll_frame, **kwargs):
         if not kwargs.get("no_cbbx", False):
             print("self.cbbx_manager", self.cbbx_manager) 
             print("self.entry_manager",  self.entry_manager)
@@ -2823,6 +2593,7 @@ class DisplayManager:
             print("self.sort_manager",  self.sort_manager)
         self.no_PG = False
         id_album = kwargs.get("id_album", None)
+        print(id_album)
         
         if table_name == "artist": kwargs["change_artwork_rating"]=True
         if table_name == "album": kwargs["change_artwork_in_album"]=True
@@ -2848,8 +2619,10 @@ class DisplayManager:
             for id_table_name, button in self.deletion_dict.items():
                 DB(self.db_manager.path, current_timestamp=self.main.current_timestamp).delete_value_from_field_everywhere(f"id_{table_name}", int(id_table_name))
                 
-            for id_artwork, button in self.add_to_album_dict.items():
-                artwork__album_table.insert({"id_album": id_album, f"id_artwork": int(id_artwork)})
+            if id_album:
+                for id_artwork, button in self.add_to_album_dict.items():
+                    print("self.add_to_album_dict", self.add_to_album_dict)
+                    artwork__album_table.insert({"id_album": id_album, f"id_artwork": int(id_artwork)})
                 
             for id_artwork, entry in self.order_in_album_dict.items():
                 order = entry.get()
@@ -3117,12 +2890,12 @@ class DisplayManager:
             # print(query)
             items = self.main.cursor.execute(query, ()).fetchall()
         # print(items)
-        main_grid, extra_items, max_width = self._update_helper(items, nb_cols, scroll_frame)
+        main_grid, extra_items, max_width = self._update_helper(panel_id, frame_button, page_frame, items, nb_cols, scroll_frame)
         # print("main_grid", main_grid)
         if self.is_img :
-            self._display_image_grid(main_grid, extra_items, max_width, nb_cols, scroll_frame, table_name2, **kwargs)
+            self._display_image_grid(panel_id, frame_button, page_frame, main_grid, extra_items, max_width, nb_cols, scroll_frame, table_name2, **kwargs)
         else:
-            self._display_text_grid(main_grid, extra_items, nb_cols, scroll_frame, table_name, **kwargs)        
+            self._display_text_grid(panel_id, frame_button, page_frame, main_grid, extra_items, nb_cols, scroll_frame, table_name, **kwargs)        
        
     def _add_coefficiented_rating(self, table_name, debug_id=None):
         # Core query that calculates the coefficented rating using percentile approach
@@ -3303,19 +3076,21 @@ class DisplayManager:
         return query    
         
         
-        
-    def _update_helper(self, result_from_query, nb_cols, scroll_frame):
+            
+    def _update_helper(self, panel_id, frame_button, page_frame, result_from_query, nb_cols, scroll_frame):
         nb_rows, remainder = divmod(len(result_from_query), nb_cols)
         main_grid = [result_from_query[i:i+nb_cols] for i in range(0, nb_cols*nb_rows, nb_cols)]
         extra_items = result_from_query[nb_cols*nb_rows:]
 
-        self.frame_main_content.update_idletasks()
+        # Multiple passes to ensure geometry is calculated
+        for _ in range(3):
+            self.root.update_idletasks()
+        
         zoom = self.main.scaling
-        scroll_frame.update()
         max_width = scroll_frame.winfo_width()/zoom
         return main_grid, extra_items, max_width
 
-    def _display_image_grid(self, main_grid, extra_image, max_width, nb_cols, scroll_frame, table_name, **kwargs):
+    def _display_image_grid(self, panel_id, frame_button, page_frame, main_grid, extra_image, max_width, nb_cols, scroll_frame, table_name, **kwargs):
         # print("nb_cols", nb_cols)
         def get_image_dimensions(file_path):
             if is_pic_format(file_path):
@@ -3358,6 +3133,7 @@ class DisplayManager:
                     print(file_path)
                     L_get_image_dimensions.append(get_image_dimensions(file_path)[0] * (fixed_height / get_image_dimensions(file_path)[1]))
                 total_width = sum(L_get_image_dimensions)
+                # print("total_width", total_width)
                 scale = (max_width - nb_cols * 10) / total_width
                 fixed_height *= scale
                 if fixed_height>1000: fixed_height=1000
@@ -3375,18 +3151,19 @@ class DisplayManager:
             
                 # Apply interaction handlers
                 target_widget = label 
-                self._apply_image_interaction(list(image_data), target_widget, table_name, new_width, fixed_height, **kwargs)
+                self._apply_image_interaction(panel_id, frame_button, page_frame, list(image_data), target_widget, table_name, new_width, fixed_height, **kwargs)
                 
             return int(fixed_height)
 
         row_height = None
         for row in main_grid:
             row_height = display_row(row)
+            # print("row height", row_height)
 
         if extra_image:
             display_row(extra_image, fixed_height=row_height)
 
-    def _display_text_grid(self, main_grid, extra_items, nb_cols, scroll_frame, table_name, **kwargs):
+    def _display_text_grid(self, panel_id, frame_button, page_frame, main_grid, extra_items, nb_cols, scroll_frame, table_name, **kwargs):
         container = ctk.CTkFrame(scroll_frame, fg_color="transparent")
         container.grid(row=0, column=0, sticky="nsew")
         scroll_frame.grid_rowconfigure(0, weight=1)
@@ -3403,7 +3180,7 @@ class DisplayManager:
                 label = ctk.CTkLabel(frame, text=item_data[1], font=self.default_font, anchor="w")
                 label.pack(fill="both", expand=True, padx=10)
 
-                self._apply_text_interaction(item_data, label, table_name, **kwargs)
+                self._apply_text_interaction(panel_id, frame_button, page_frame, item_data, label, table_name, **kwargs)
 
         for row_index, row in enumerate(main_grid):
             display_row(row, row_index)
@@ -3411,7 +3188,7 @@ class DisplayManager:
         if extra_items:
             display_row(extra_items, len(main_grid))
                    
-    def _apply_image_interaction(self, img_data, label, table_name, width, height, **kwargs):
+    def _apply_image_interaction(self, panel_id, frame_button, page_frame, img_data, label, table_name, width, height, **kwargs):
         # 0 id
         # 1 display
         # 2 mouse over
@@ -3428,17 +3205,17 @@ class DisplayManager:
         if kwargs.get("change_artwork_rating", False):
             self.tk_manager.change_artwork_rating(rating, id_display, label, self.rating_dict, self.deletion_dict)
         if kwargs.get("click_callback", False):
-            self.tk_manager.click_callback(id_display, label, table_name, relative_path=hover_elt)
+            self.tk_manager.click_callback(panel_id, frame_button, page_frame, id_display, label, table_name, relative_path=hover_elt)
         if kwargs.get("mouse_over", False):
             self.tk_manager.mouse_over(hover_elt, label)
         if kwargs.get("standalone_and_front_album", False):
-            self.tk_manager.standalone_and_front_album(img_data, label, width, height, table_name, **kwargs)
+            self.tk_manager.standalone_and_front_album(panel_id, frame_button, page_frame, img_data, label, width, height, table_name, **kwargs)
         elif kwargs.get("add_to_album"):
             self.tk_manager.add_to_album(id_display, label, self.add_to_album_dict)
         elif kwargs.get("change_artwork_in_album"):
             self.tk_manager.change_artwork_in_album(album_order, album_is_front, id_display, label, self.order_in_album_dict, self.is_front_dict, self.deletion_from_album_dict)
 
-    def _apply_text_interaction(self, item_data, label, table_name, **kwargs):
+    def _apply_text_interaction(self, panel_id, frame_button, page_frame, item_data, label, table_name, **kwargs):
         # 0 id
         # 1 display
         # 2 mouse over
@@ -3453,10 +3230,10 @@ class DisplayManager:
             
         if kwargs.get("best", False):
             if kwargs.get("click_callback", False):
-                self.tk_manager.click_callback(id_display, label, table_name) # click on the table of the mouse over (especially for detecting error)
+                self.tk_manager.click_callback(panel_id, frame_button, page_frame, id_display, label, table_name) # click on the table of the mouse over (especially for detecting error)
         else : 
             if kwargs.get("click_callback", False):
-                self.tk_manager.click_callback(id_display, label, table_name, mouse_over=hover_elt)
+                self.tk_manager.click_callback(panel_id, frame_button, page_frame, id_display, label, table_name, mouse_over=hover_elt)
 
     def show_display_artwork(self, **kwargs):
         best=kwargs.get("best")
@@ -3497,7 +3274,7 @@ class DisplayManager:
         
         return query, kwargs
    
-    def show_display_artist(self, **kwargs):
+    def show_display_artist(self, panel_id, frame_button, page_frame, **kwargs):
         table_name = "artist" #Left join in order to take those without artwork
         query = """  
             SELECT artist.id_artist, artist.artist, i.artwork,
@@ -3526,7 +3303,7 @@ class DisplayManager:
             ) i ON artist.id_artist = i.id_artist
             ORDER BY artist.artist
         """
-        self.show_display_item_from_query(table_name, query, **kwargs)
+        self.show_display_item_from_query(panel_id, frame_button, page_frame, table_name, query, **kwargs)
 
     def show_display_helper(self, table_name, **kwargs):
         best=kwargs.get("best")
@@ -3657,7 +3434,7 @@ class DisplayManager:
         
 
     # Error / To complete
-    def show_media_without_path(self, **kwargs):
+    def show_media_without_path(self, panel_id, frame_button, page_frame, **kwargs):
         table_name = self.main.db_name
         if table_name in ["convention", "anime", "franchise"] : 
             query = getattr(self.button_manager, f"dropdown_{table_name}_query")(**kwargs).split("ORDER")[0]
@@ -3680,9 +3457,9 @@ class DisplayManager:
                     AND {table_name}.id_{table_name} != 1
                     ORDER BY {table_name}.id_{table_name}
                 """ 
-        self.show_display_item_from_query(table_name, query, is_img=False, **kwargs)
+        self.show_display_item_from_query(panel_id, frame_button, page_frame, table_name, query, is_img=False, **kwargs)
 
-    def to_buy_again(self, **kwargs):
+    def to_buy_again(self, panel_id, frame_button, page_frame, **kwargs):
         table_name = "artwork"
         query = """
             SELECT artwork.id_artwork, artist.artist, artwork.artwork, NULL, NULL, NULL, NULL
@@ -3694,7 +3471,7 @@ class DisplayManager:
             AND artwork.to_buy_again = 1
             ORDER BY artwork.id_artwork
             """ 
-        self.show_display_item_from_query(table_name, query, **kwargs)
+        self.show_display_item_from_query(panel_id, frame_button, page_frame, table_name, query, **kwargs)
 
 
     def subquery_media_to_complete (self):
@@ -3829,7 +3606,7 @@ class DisplayManager:
         final_query = "\nUNION ALL\n".join(queries)
         return final_query
 
-    def show_media_with_empty_field_bitable(self, query=False, **kwargs):
+    def show_media_with_empty_field_bitable(self, panel_id, frame_button, page_frame, query=False, **kwargs):
         table_name = self.main.db_name
         queries = []                    
         # print("show_media_with_empty_field")
@@ -3847,7 +3624,7 @@ class DisplayManager:
         else : 
             final_query += f"""
             ORDER BY empty_field ASC"""
-            self.show_display_item_from_query(table_name, final_query, **kwargs)
+            self.show_display_item_from_query(panel_id, frame_button, page_frame, table_name, final_query, **kwargs)
            
            
     def same_poster_for_different_site(self):
@@ -3950,7 +3727,7 @@ class DisplayManager:
         """
         return query
 
-    def show_artwork_mutiple_error(self, **kwargs):
+    def show_artwork_mutiple_error(self, panel_id, frame_button, page_frame, **kwargs):
         table_name = "artwork"
         queries = []
         queries.append(self.show_bad_association_url_to_site())
@@ -3963,11 +3740,11 @@ class DisplayManager:
         final_query += f"""
             ORDER BY empty_field ASC"""
             
-        self.show_display_item_from_query(table_name, final_query, is_img=False, **kwargs)
+        self.show_display_item_from_query(panel_id, frame_button, page_frame, table_name, final_query, is_img=False, **kwargs)
         
 
 
-    def query_experience_buy(self, subquery_type="experience_in_progress"):
+    def query_experience_buy(self, panel_id, frame_button, page_frame, subquery_type="experience_in_progress"):
         """Display a single subquery type with cycling button"""
         table_name = self.main.db_name
         
@@ -3984,7 +3761,7 @@ class DisplayManager:
             subquery_type = "experience_in_progress"
         
         # Show the display with ONLY the single subquery (not combined)
-        self.show_display_item_from_query(table_name, single_query, current_subquery=subquery_type)
+        self.show_display_item_from_query(panel_id, frame_button, page_frame, table_name, single_query, current_subquery=subquery_type)
 
     def subquery_to_read_buy(self, **kwargs):
         table_name = self.main.db_name
@@ -4054,7 +3831,7 @@ class DisplayManager:
         return query
 
     # Keep the original method if needed for combined results    
-    def query_experience_buy(self, subquery_type="experience_in_progress"):
+    def query_experience_buy(self, panel_id, frame_button, page_frame, subquery_type="experience_in_progress"):
         """Display a single subquery type with cycling button"""
         table_name = self.main.db_name
         
@@ -4072,7 +3849,7 @@ class DisplayManager:
         
         # Show the display with ONLY the single subquery (not combined)
         # Make sure to pass all necessary parameters
-        self.show_display_item_from_query(
+        self.show_display_item_from_query(panel_id, frame_button, page_frame, 
             table_name, 
             single_query, 
             current_subquery=subquery_type,
@@ -4083,7 +3860,7 @@ class DisplayManager:
 
 
     # Program
-    def opening_artist_url(self):
+    def opening_artist_url(self, panel_id, frame_button, page_frame):
         self.quit_requested = False
         def quit_callback():
             self.quit_requested = True 
@@ -4119,7 +3896,7 @@ class DisplayManager:
 
             for url in url:
                 webbrowser.open(url.strip())
-            self.tk_manager.click_callback(artist_id, None, "artist", relative_path=None, wait_window=True)
+            self.tk_manager.click_callback(panel_id, frame_button, page_frame, artist_id, None, "artist", relative_path=None, wait_window=True)
             # print(artist_id)
         
     def delete_unreferenced_files(self):
@@ -4204,16 +3981,368 @@ class DisplayManager:
             )
                   
 
+        
+class UIManager:
+    def __init__(self, main):
+        self.main = main
+        
+        self.main.enter_increment = 1  # Start in fullscreen mode (state 1)
+        initial_geometry = "1000x600"
+        self.main.root.geometry(initial_geometry)
+        if bool(self.main.root.attributes("-fullscreen")): pass
+        else: self.main.root.attributes("-fullscreen", True)
+        
+        ctk.set_appearance_mode("light")
+        ctk.set_default_color_theme("blue")
+        ctk.set_widget_scaling(self.main.scaling)
+        self.main.font_title = ("Helvetica", 50)
+        self.main.font_menu = ("Helvetica", 42)
+        self.main.font_button = ("Helvetica", 35)
+        self.main.fg_color = ctk.ThemeManager.theme["CTk"]["fg_color"]
+        self.main.default_font = ("Helvetica", 24)
+        self.main.entry_font = ("Helvetica", 20)
+        
+    def update_binding(self, header):
+        self.main.root.bind("<Escape>", lambda event, h=header: self.handle_escape(h))
+        self.main.root.bind("<Return>", lambda event, h=header: self.handle_enter(h))
+
+    def register_top_frame(self, top_frame):
+        self.main.current_top_frame = top_frame
+    
+    def handle_enter(self, header):
+        self.main.enter_increment = min(self.main.enter_increment + 1, 2)
+        self.update_window_state(header)
+        
+        # Handle top frame visibility
+        if self.main.enter_increment == 2 and self.main.current_top_frame:
+            self.main.current_top_frame.pack_forget()
+    
+    def handle_escape(self, header):
+        self.main.enter_increment = max(self.main.enter_increment - 1, 0)
+        self.update_window_state(header)
+        
+    def update_window_state(self, header):
+        # Always ensure fullscreen state is correct first
+        if self.main.enter_increment >= 1:
+            if bool(self.main.root.attributes("-fullscreen")): 
+                pass
+            else: 
+                self.main.root.attributes("-fullscreen", True)
+        else:
+            if not bool(self.main.root.attributes("-fullscreen")): 
+                pass
+            else: 
+                self.main.root.attributes("-fullscreen", False)
+            self.main.root.geometry("1000x600")
+            
+        print("self.main.enter_increment", self.main.enter_increment)
+
+        try:
+            # Check if topbar is currently packed
+            try:
+                pack_info = self.main.panel_manager.topbar.pack_info()
+                topbar_is_packed = bool(pack_info)
+            except tk.TclError:
+                topbar_is_packed = False
+            
+            # Check if header is currently packed (for the active panel)
+            header_is_packed = False
+            if self.main.panel_manager.active_id and self.main.panel_manager.active_id in self.main.panel_manager.panels:
+                try:
+                    header_pack_info = self.main.panel_manager.panels[self.main.panel_manager.active_id]["header"].pack_info()
+                    header_is_packed = bool(header_pack_info)
+                except tk.TclError:
+                    header_is_packed = False
+            
+            # State 0: Window mode - show topbar and header
+            if self.main.enter_increment == 0:
+                if not topbar_is_packed:
+                    # Pack before the body_container to ensure it stays at the top
+                    self.main.panel_manager.topbar.pack(fill="x", before=self.main.panel_manager.body_container)
+                
+                # Show header for active panel
+                if not header_is_packed and self.main.panel_manager.active_id:
+                    active_panel = self.main.panel_manager.panels[self.main.panel_manager.active_id]
+                    active_panel["header"].pack(fill="x", before=active_panel["content"])
+
+            # State 1: Fullscreen - show topbar and header
+            elif self.main.enter_increment == 1:
+                if not topbar_is_packed:
+                    # Pack before the body_container to ensure it stays at the top
+                    self.main.panel_manager.topbar.pack(fill="x", before=self.main.panel_manager.body_container)
+                
+                # Show header for active panel
+                if not header_is_packed and self.main.panel_manager.active_id:
+                    active_panel = self.main.panel_manager.panels[self.main.panel_manager.active_id]
+                    active_panel["header"].pack(fill="x", before=active_panel["content"])
+
+            # State 2: Only main content - hide topbar and header
+            elif self.main.enter_increment == 2: 
+                if topbar_is_packed:
+                    self.main.panel_manager.topbar.pack_forget()
+                
+                # Hide header for active panel
+                if header_is_packed and self.main.panel_manager.active_id:
+                    active_panel = self.main.panel_manager.panels[self.main.panel_manager.active_id]
+                    active_panel["header"].pack_forget()
+
+        except AttributeError:
+            pass
+
+
+    def classical_display(self, page_frame, scrollable_frame=False):                
+        if scrollable_frame:
+            self.main.frame_main_content = ctk.CTkScrollableFrame(page_frame)
+        else:
+            self.main.frame_main_content = ctk.CTkFrame(page_frame)
+        self.main.frame_main_content.pack(side="top", fill="both", expand=True, padx=15, pady=(10,15)) 
+
+        # Initialize window state based on current enter_increment
+        # self.update_window_state()
+        
+    def clear(self):
+        # print("clear", self.main.root)
+        for widget in self.main.panel_manager.ui_content.winfo_children():
+            if not isinstance(widget, CustomPopupMessagebox) : # /!\ do net get rid of this line, otherwise it could de self.main.panel_manager (since custompopumessagebox disappear by itself)
+                widget.destroy()
+
+    def clear_frame(self, frame):
+        for widget in frame.winfo_children():
+            widget.destroy()
+
+    def show_popup_message(self, delay=None, return_to=None, image_path=None, **kwargs):
+        # Handle image if provided
+        if image_path:
+            kwargs.setdefault("width", 1200)
+            kwargs.setdefault("height", 600)
+            pil_image = Image.open(image_path)
+            ctk_image = resize_img_length_goal(pil_image, 600, dimension="width")  # Adjust size as needed
+            kwargs["ctk_image"] = ctk_image
+        
+        dialog = CustomPopupMessagebox(self.main, delay=delay, **kwargs)
+        if return_to is not None:
+            self.main.root.after(1500, return_to)
+        return dialog
+   
+    def show_1_image(self, file_path, width, height, place_label_frame):
+        print(file_path)
+        
+        # Stop any existing video updates
+        if hasattr(self, 'current_after_id') and self.current_after_id:
+            self.main.root.after_cancel(self.current_after_id)  # or use appropriate widget reference
+            self.current_after_id = None
+        
+        # Close any existing video capture
+        if hasattr(self, 'current_cap') and self.current_cap:
+            self.current_cap.release()
+            self.current_cap = None
+        
+        old_img_width, old_img_height = int(width), int(height)
+        
+        def update_frame(video_label, cap, freeze_frame=False):
+            ret, frame = cap.read()
+            if ret:
+                frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                img = Image.fromarray(frame_rgb)
+                resized = resize_to_fit(img, old_img_width, old_img_height)
+                ctk_img = ctk.CTkImage(light_image=resized, size=img.size)
+                video_label.configure(image=ctk_img)
+                if not freeze_frame:
+                    # Store the after_id so we can cancel it later
+                    self.current_after_id = video_label.after(33, update_frame, video_label, cap)
+            else:
+                cap.set(cv2.CAP_PROP_POS_FRAMES, 0)  # Reset video to start
+                update_frame(video_label, cap)
+        
+        if is_pic_format(file_path):
+            img = Image.open(file_path)
+            img = resize_to_fit(img, old_img_width, old_img_height)
+            ctk_img = ctk.CTkImage(light_image=img, size=img.size)
+            label = place_label_frame(ctk_img)
+            
+        elif is_video_format(file_path):
+            cap = cv2.VideoCapture(file_path)
+            if not cap.isOpened():
+                print(f"Error opening video file: {file_path}")
+                return
+                
+            # Store the current capture for cleanup
+            self.current_cap = cap
+            
+            label = place_label_frame(None)
+            
+            ret, frame = cap.read()
+            if ret:
+                frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                img = Image.fromarray(frame_rgb)
+                update_frame(label, cap, freeze_frame=False)
+        
+        else:
+            print(f"Unsupported file format: {file_path}")
+        return label
+
+class ButtonManager:
+    def __init__(self, main):
+        self.main = main
+
+    def create_cbbx_from_table_name(self, frame, table_name, all_item=False, pack=True, **kwargs):
+        if table_name in ["convention", "anime", "franchise"] : 
+            item_data = self.main.cursor.execute(getattr(self, f"dropdown_{table_name}_query")(**kwargs)).fetchall()
+        else:
+            query = f"SELECT id_{table_name}, {table_name} FROM {table_name} ORDER BY {table_name}"
+            if table_name == "PG" : query = query.replace(f"ORDER BY {table_name}", "")
+            item_data = self.main.cursor.execute(query).fetchall()
+                
+        if all_item:
+            item_main_value = ["All"] + [row[1] for row in item_data]
+            item_id = ["ALL"] + [row[0] for row in item_data]
+        else:
+            item_main_value = [row[1] for row in item_data]
+            item_id = [row[0] for row in item_data]
+
+        artist_combobox = idStyledAutocompleteCombobox(frame, values=[item_main_value, item_id], font=self.main.default_font, dropdown_in_frame=False, **kwargs)
+        if pack: artist_combobox.pack(side="left", padx=5, fill="x", expand=True)
+        return artist_combobox
+    
+    def dropdown_convention_query(self, hover_elt='NULL', **kwargs):
+        query = f"""
+            SELECT 
+                convention.id_convention,
+                convention_name.convention_name || ', ' || convention.date,
+                {hover_elt},
+                NULL, 
+                NULL,
+                NULL,
+                NULL
+            FROM convention
+            JOIN convention_name ON convention_name.id_convention_name = convention.id_convention_name
+            ORDER BY convention_name.convention_name, convention.date DESC
+        """
+        return (query)
+    
+    def dropdown_anime_query(self, hover_elt="NULL", **kwargs):
+        query_add = ''
+        list_of_language = ['VF', 'VA', 'VJ']
+        for language in list_of_language: 
+            query_add += f"""franchise.franchise_{language}
+                    || ' ('  
+                    || COALESCE(anime.season_or_film_number, '')
+                    || ' - ' 
+                    || type.type
+                    || ') - ' 
+                    || COALESCE(anime.season_or_film_name, '')"""
+            if language != list_of_language[-1]:
+                query_add += f"""
+                    || ',   '
+                    ||"""
+        query = f"""
+                SELECT 
+                    anime.id_anime,
+                    {query_add},
+                    {hover_elt},
+                    {"anime__press.rating" if kwargs.get("best") else "NULL"},
+                    NULL,
+                    NULL,
+                    NULL
+                FROM anime
+                JOIN franchise ON franchise.id_franchise = anime.id_franchise
+                JOIN type ON anime.id_type = type.id_type
+                ORDER BY franchise.franchise_{list_of_language[0]}, anime.season_or_film_number
+        """
+        return (query)
+     
+    def dropdown_franchise_query(self, hover_elt="NULL", **kwargs):
+        query_add = ''
+        list_of_language = ['VF', 'VA', 'VJ']
+        for language in list_of_language: 
+            query_add += f"""franchise.franchise_{language}"""
+            if language != list_of_language[-1]:
+                query_add += f"""
+                    || ',   '
+                    ||"""
+        function = "MAX" if kwargs.get("max_franchise") else "AVG"
+
+        if kwargs.get("best"):
+            if function == "AVG":
+                rating_expr = f"""
+                    CASE 
+                        WHEN ROUND(AVG(anime__press.rating), 1) = 10.0 THEN 10 
+                        ELSE ROUND(AVG(anime__press.rating), 1) 
+                    END AS rating
+                """
+            else:  # MAX
+                rating_expr = f"""
+                    CASE 
+                        WHEN MAX(anime__press.rating) = 10 THEN 10 
+                        ELSE MAX(anime__press.rating) 
+                    END AS rating
+                """
+
+        query = f"""
+            SELECT 
+                franchise.id_franchise,
+                {query_add},
+                {hover_elt},
+                {rating_expr if kwargs.get("best") else "NULL"},
+                NULL,
+                NULL,
+                NULL
+            FROM franchise
+            ORDER BY franchise.franchise_{list_of_language[0]}
+        """
+        return (query)
+    
+    def clickable_url(self, frame, url):
+        button = ctk.CTkButton(frame, text=f"Internet", command=lambda : webbrowser.open(url), font=self.main.default_font)
+        return(button)
+
+    def open_image_full_via_windows_app(self, event, relative_path):
+        if event.num == 3:  # Right click
+            file_path = os.path.join(parent_directory, relative_path)
+            if os.path.exists(file_path):
+                try:
+                    artwork = Image.open(file_path)
+                    artwork.show()  # Opens in default viewer
+                    pyautogui.press("f11")
+                except Exception as e:
+                    print(f"Error opening image: {e}")
+            else:
+                print(f"File {file_path} does not exist.")
+
+    def create_classical_binding(self, button, panel_id, route):
+        button.bind("<Button-1>", lambda e: self.main.panel_manager.show_page(panel_id, route, push=True))
+        button.bind("<Button-2>", lambda e: self.main.panel_manager._open_in_new_panel_from(panel_id, route))
+
+class CustomPopupMessagebox(CTkMessagebox):
+    def __init__(self, main, root=None, delay=None, **kwargs):
+        self.main = main
+        kwargs.setdefault("button_color", None)
+        kwargs.setdefault("button_hover_color", None)
+        kwargs.setdefault("font", self.main.default_font)
+        kwargs.setdefault("fg_color", None)
+        kwargs.setdefault("width", 800)
+        kwargs.setdefault("height", 400)
+        ctk_image = kwargs.pop("ctk_image", None)
+        
+        super().__init__(root, **kwargs)
+        
+        if ctk_image:      
+            image_label = ctk.CTkLabel(self, image=ctk_image, text="")
+            image_label.grid(row=0, column=1, columnspan=2, pady=(10, 5), sticky="ew")
+            self.main.grid_columnconfigure(0, weight=1)
+
+        if delay : self.after(delay, self.destroy)
+    
+
+
 class ToolkitManager:
     def __init__(self, main):
         self.main = main
-        self.master = main.master
-        self.navigation_manager = self.main.navigation_manager
+        self.root = main.root
         self.ui_manager = self.main.ui_manager
         self.button_manager = self.main.button_manager
         self.db_manager = self.main.db_manager
         self.add_edit_manager = self.main.add_edit_manager
-        self.new_window = self.main.new_window
         self.active_tooltips = []
         self.default_font = self.main.default_font
         
@@ -4222,7 +4351,7 @@ class ToolkitManager:
             alpha += 0.1
             tooltip.attributes("-alpha", alpha)
             if alpha < 1.0:
-                self.master.after(20, lambda: self.fade_in_tooltip(tooltip, alpha))    
+                self.root.after(20, lambda: self.fade_in_tooltip(tooltip, alpha))    
 
     def destroy_all_tooltips(self, event=None):
         for tooltip in self.active_tooltips:
@@ -4232,7 +4361,7 @@ class ToolkitManager:
     def show_toolkit(self, event, id_artist):
         self.destroy_all_tooltips()  # Ensure all existing tooltips are destroyed
         x, y = event.x_root, event.y_root
-        tooltip = ctk.CTkToplevel(self.master) # utilisée pour des éléments d'interface utilisateur qui doivent apparaître au-dessus de la fenêtre principale
+        tooltip = ctk.CTkToplevel(self.root) # utilisée pour des éléments d'interface utilisateur qui doivent apparaître au-dessus de la fenêtre principale
         tooltip.wm_overrideredirect(True) # Il doit apparaître sans décoration (pas de bordure ni de titre), positionné précisément là où nous le voulons
         tooltip.wm_geometry(f"+{x+10}+{y+10}")
         tooltip.configure(fg_color="#333333")  # Dark background
@@ -4301,25 +4430,17 @@ class ToolkitManager:
         label_to_bind.bind("<Enter>", lambda event : self.show_toolkit(event, hover_elt))
         label_to_bind.bind("<Leave>", self.hide_toolkit)
 
-    def click_callback(self, id_display, label_to_bind, table_name, relative_path=None, wait_window=False, mouse_over=""):
+    def click_callback(self, panel_id, frame_button, page_frame, id_display, label_to_bind, table_name, relative_path=None, wait_window=False, mouse_over=""):
         label_to_bind.unbind("<Button-1>")
         label_to_bind.unbind("<Button-2>")
         label_to_bind.unbind("<Button-3>")
-        def custom_show_in_new_window (wait_window=False):
-            main = self.new_window.show_in_new_window(self)[1]
-            # print("custom_show_in_new_window", self.ui_manager.master)
-            main.navigation_manager.navigate_to(main.add_edit_manager.show_edit_item, table_name, id_display)
-            if wait_window: 
-                ctk.CTkButton(main.frame_main_content, text="QUIT", font=self.default_font).pack()
-                self.master.wait_window(main.master)
-        # print("mouse_over", mouse_over)
         if mouse_over is not None and 'wrong' in mouse_over:
             table_name = mouse_over.split('.')[0]
             # print(table_name)
-        if label_to_bind is None : custom_show_in_new_window(wait_window=wait_window)
-        else :             
-            label_to_bind.bind("<Button-1>", lambda event: self.navigation_manager.navigate_to(self.add_edit_manager.show_edit_item, table_name, id_display))
-            label_to_bind.bind("<Button-2>", lambda event: custom_show_in_new_window())
+        route = Route(lambda pid, fb, pf: self.main.add_edit_manager.show_edit_item(pid, fb, pf, table_name, id_display), f"/edit_{table_name}_{id_display}", f"Edit {self.main.utils.table_name_to_name(table_name)}")
+        if label_to_bind is None : self.main.add_edit_manager.show_edit_item(panel_id, frame_button, page_frame, table_name, id_display)
+        else :    
+            self.button_manager.create_classical_binding(label_to_bind, panel_id, route)     
             if relative_path:
                 label_to_bind.bind("<Button-3>", lambda event: self.button_manager.open_image_full_via_windows_app(event, relative_path))  # Right click
 
@@ -4450,40 +4571,35 @@ class ToolkitManager:
             deletion_from_album_dict[item_id] = button
             button.configure(fg_color="red")  # Highlight the item for deletion
             
-    def standalone_and_front_album(self, img_data, label, width, height, table_name, **kwargs):  
+    def standalone_and_front_album(self, panel_id, frame_button, page_frame, img_data, label, width, height, table_name, **kwargs):  
         id_album = img_data[4]
         id_artwork = img_data[0]
-        
-        def show_display_artwork_of_an_album(frame):
-            table_name = "artwork"
-            query = f"""
-                SELECT artwork.id_artwork, artwork.artwork, artist.artist, artwork.rating, NULL, NULL, NULL
-                FROM artwork
-                JOIN artist__artwork ON artwork.id_artwork = artist__artwork.id_artwork
-                JOIN artist ON artist__artwork.id_artist = artist.id_artist
-                JOIN artwork__album ON artwork.id_artwork = artwork__album.id_artwork
-                JOIN album ON artwork__album.id_album = album.id_album
-                WHERE artwork.artwork IS NOT NULL
-                AND artwork.id_artwork != 1
-                AND album.id_album = {id_album}
-                GROUP BY artwork.id_artwork
-                """
-            self.main.display_manager.show_display_item_from_query(table_name, query, frame_for_displaying_image=frame)
             
-        def on_backspace(): 
-            # print("open")
-            # No condition needed - only the focused label will receive this event
-            new_window=self.new_window.show_in_new_window()[0]
-            show_display_artwork_of_an_album(new_window)
-            
-        # def on_enter():
-        #     print(label)
-        #     label.focus_set()  # Give focus to the hovered label
-            
-        # label.configure(takefocus=True)
         label.unbind("<Button-2>")
-        label.bind("<Button-2>", lambda event: on_backspace())
-        # label.bind("<Enter>", lambda event: on_enter)
+        route = Route(lambda pid, fb, pf: self.main.add_edit_manager.show_edit_item(pid, fb, pf, "album", id_album), f"/edit_album_{id_album}", f"Edit Album")
+        label.bind("<Button-2>", lambda e: self.main.panel_manager._open_in_new_panel_from(panel_id, route))
+        
+        # def show_display_artwork_of_an_album(pid, fb, pf):
+        #     frame = ctk.CTkFrame(page_frame)
+        #     frame.pack(side="bottom", fill="x")
+        #     table_name = "artwork"
+        #     query = f"""
+        #         SELECT artwork.id_artwork, artwork.artwork, artist.artist, artwork.rating, NULL, NULL, NULL
+        #         FROM artwork
+        #         JOIN artist__artwork ON artwork.id_artwork = artist__artwork.id_artwork
+        #         JOIN artist ON artist__artwork.id_artist = artist.id_artist
+        #         JOIN artwork__album ON artwork.id_artwork = artwork__album.id_artwork
+        #         JOIN album ON artwork__album.id_album = album.id_album
+        #         WHERE artwork.artwork IS NOT NULL
+        #         AND artwork.id_artwork != 1
+        #         AND album.id_album = {id_album}
+        #         GROUP BY artwork.id_artwork
+        #         """
+        #     self.main.display_manager.show_display_item_from_query(pid, fb, pf, table_name, query, frame_for_displaying_image=frame)
+            
+        # label.unbind("<Button-3>")
+        # route = Route(lambda pid, fb, pf: show_display_artwork_of_an_album(pid, fb, pf), f"/artwork_of_an_album_{id_album}", f"Artwork of an Album")
+        # label.bind("<Button-3>", lambda e: self.main.panel_manager._open_in_new_panel_from(panel_id, route))
         
         def place_label_frame(label, file_path, ctk_img):
             if is_pic_format(file_path): 
@@ -4559,233 +4675,7 @@ class ToolkitManager:
             command=previous_artwork_of_the_album  # Removed lambda and parameters
         )
         slide_artwork_album_to_left_button.place(relx=0, rely=0.5, anchor="nw")
-        
-        
-class UIManager:
-    def __init__(self, main):
-        self.main = main
-        
-        self.main.enter_increment = 1  # Start in fullscreen mode (state 1)
-        initial_geometry = "1000x600"
-        self.main.master.geometry(initial_geometry)
-        if bool(self.main.master.attributes("-fullscreen")): pass
-        else: self.main.master.attributes("-fullscreen", True)
-        
-        self.main.master.bind("<Escape>", self.handle_escape)
-        self.main.master.bind("<Return>", self.handle_enter) 
-        
-        ctk.set_appearance_mode("light")
-        ctk.set_default_color_theme("blue")
-        ctk.set_widget_scaling(self.main.scaling)
-        self.main.font_title = ("Helvetica", 50)
-        self.main.font_menu = ("Helvetica", 42)
-        self.main.font_button = ("Helvetica", 35)
-        self.main.fg_color = ctk.ThemeManager.theme["CTk"]["fg_color"]
-        self.main.default_font = ("Helvetica", 24)
-        self.main.entry_font = ("Helvetica", 20)
-
-    def register_top_frame(self, top_frame):
-        self.main.current_top_frame = top_frame
-    
-    def handle_enter(self, event):
-        self.main.enter_increment = min(self.main.enter_increment + 1, 2)
-        self.update_window_state()
-        
-        # Handle top frame visibility
-        if self.main.enter_increment == 2 and self.main.current_top_frame:
-            self.main.current_top_frame.pack_forget()
-    
-    def handle_escape(self, event):
-        self.main.enter_increment = max(self.main.enter_increment - 1, 0)
-        self.update_window_state()
-        
-        # Handle top frame visibility
-        if self.main.current_top_frame:
-            self.main.current_top_frame.pack(side="top", fill="both", padx=0, pady=0)
-
-    def update_window_state(self):
-        # Always ensure fullscreen state is correct first
-        if self.main.enter_increment >= 1:
-            if bool(self.main.master.attributes("-fullscreen")): pass
-            else: self.main.master.attributes("-fullscreen", True)
-        else:
-            if not bool(self.main.master.attributes("-fullscreen")): pass
-            else: self.main.master.attributes("-fullscreen", False)
-            self.main.master.geometry("1000x600")
-
-        try:
-            # First, unpack both frames if they exist
-            try:
-                self.main.frame_top_frame.pack_forget()
-            except AttributeError:
-                pass
-                
-            try:
-                self.main.frame_main_content.pack_forget()
-            except AttributeError:
-                pass
-
-            # State 0: Window mode
-            if self.main.enter_increment == 0:
-                self.main.frame_top_frame.configure(height=90)
-                self.main.frame_top_frame.pack(side="top", fill="x", padx=15, pady=(15,0))
-                self.main.frame_main_content.pack(side="top", fill="both", expand=True, padx=15, pady=(10,15))
-
-            # State 1: Fullscreen
-            elif self.main.enter_increment == 1:
-                self.main.frame_top_frame.configure(height=90)
-                self.main.frame_top_frame.pack(side="top", fill="x", padx=15, pady=(15,0))
-                self.main.frame_main_content.pack(side="top", fill="both", expand=True, padx=15, pady=(10,15))
-
-            # State 2: Only main content
-            elif self.main.enter_increment == 2:
-                self.main.frame_top_frame.configure(height=0)
-                self.main.frame_main_content.pack(side="top", fill="both", expand=True, padx=15, pady=(10,15))
-
-        except AttributeError:
-            # If frames don't exist yet, just maintain fullscreen state
-            pass
-
-    def classical_display(self, scrollable_frame=False):         
-        self.main.frame_top_frame = ctk.CTkFrame(self.main.master, height=90)
-        self.main.frame_top_frame.pack(side="top", fill="x", padx=15, pady=(15,0))
-        self.main.frame_top_frame.pack_propagate(False)  
-
-        # Left frame
-        self.main.frame_home_width = 300
-        self.main.frame_home = ctk.CTkFrame(self.main.frame_top_frame, width=self.main.frame_home_width, height=74, fg_color="transparent")
-        self.main.frame_home.place(x=10, y=8)
-        self.main.frame_home.pack_propagate(False)  
-
-        # CENTER frame - this is the key part
-        self.main.frame_title = ctk.CTkFrame(self.main.frame_top_frame, width=800, height=74)
-        self.main.frame_title.place(relx=0.5, y=8, anchor="n")  # relx=0.5 centers it horizontally
-        self.main.frame_title.pack_propagate(False)  
-
-        # Right frame  
-        self.main.frame_button = ctk.CTkFrame(self.main.frame_top_frame, width=450, height=74, fg_color="transparent")
-        self.main.frame_button.place(relx=1.0, x=-10, y=8, anchor="ne")
-        self.main.frame_button.pack_propagate(False)  
-        
-        
-        if scrollable_frame:
-            self.main.frame_main_content = ctk.CTkScrollableFrame(self.main.master)
-        else:
-            self.main.frame_main_content = ctk.CTkFrame(self.main.master)
-        self.main.frame_main_content.pack(side="top", fill="both", expand=True, padx=15, pady=(10,15))
-
-        # Initialize window state based on current enter_increment
-        self.update_window_state()
-        
-    def clear(self):
-        # print("clear", self.main.master)
-        for widget in self.main.master.winfo_children():
-            if not isinstance(widget, CustomPopupMessagebox) : # /!\ do net get rid of this line, otherwise it could de self.main.master (since custompopumessagebox disappear by itself)
-                widget.destroy()
-
-    def clear_frame(self, frame):
-        for widget in frame.winfo_children():
-            widget.destroy()
-        
-    def clear_main_content(self):
-        self.clear_frame(self.main.frame_main_content)
-            
-    def clear_all(self):
-        self.clear_frame(self.main.frame_title)
-        self.clear_frame(self.main.frame_main_content)
-        
-    def clear_right(self):
-        self.clear_frame(self.main.frame_title)
-        self.clear_frame(self.main.frame_main_content)
-  
-    def title(self, text, initialisation_replace_db=False):
-        ctk.CTkLabel(self.main.frame_title, text=text, font=self.main.font_title).pack(pady=10)
-        if initialisation_replace_db : 
-            button = ctk.CTkButton(self.main.frame_home, text="Ini", command=lambda : self.main.show_test_scaling(), font=self.main.font_button, corner_radius=20, width = self.main.frame_home_width/3-2)
-            button.pack(side="left", fill="both", expand=True, padx=(0,2), pady=0)
-        else : 
-            ctk.CTkButton(self.main.frame_home, text="DB", command=lambda : self.main.show_choose_db(), font=self.main.font_button, corner_radius=20,
-                          width = self.main.frame_home_width/3-2).pack(side="left", fill="both", expand=True, padx=(0,2), pady=0)
-            button = ctk.CTkButton(self.main.frame_home, text="Back", command=lambda : self.main.navigation_manager.go_back(), font=self.main.font_button, corner_radius=20, width = self.main.frame_home_width/3-4)
-            button.pack(side="left", fill="both", expand=True, padx=(2,2), pady=0)
-            ctk.CTkButton(self.main.frame_home, text="🔄", command=lambda : self.main.navigation_manager.refresh(), font=self.main.font_button, corner_radius=20,
-                          width = self.main.frame_home_width/3-2).pack(side="left", fill="both", expand=True, padx=(2,0), pady=0)
-        
-        self.main.default_button_color = button.cget("fg_color") 
-
-    def show_popup_message(self, delay=None, return_to=None, image_path=None, **kwargs):
-        # Handle image if provided
-        if image_path:
-            kwargs.setdefault("width", 1200)
-            kwargs.setdefault("height", 600)
-            pil_image = Image.open(image_path)
-            ctk_image = resize_img_length_goal(pil_image, 600, dimension="width")  # Adjust size as needed
-            kwargs["ctk_image"] = ctk_image
-        
-        dialog = CustomPopupMessagebox(self.main, delay=delay, **kwargs)
-        if return_to is not None:
-            self.main.master.after(1500, return_to)
-        return dialog
    
-    def show_1_image(self, file_path, width, height, place_label_frame):
-        print(file_path)
-        
-        # Stop any existing video updates
-        if hasattr(self, 'current_after_id') and self.current_after_id:
-            self.main.master.after_cancel(self.current_after_id)  # or use appropriate widget reference
-            self.current_after_id = None
-        
-        # Close any existing video capture
-        if hasattr(self, 'current_cap') and self.current_cap:
-            self.current_cap.release()
-            self.current_cap = None
-        
-        old_img_width, old_img_height = int(width), int(height)
-        
-        def update_frame(video_label, cap, freeze_frame=False):
-            ret, frame = cap.read()
-            if ret:
-                frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                img = Image.fromarray(frame_rgb)
-                resized = resize_to_fit(img, old_img_width, old_img_height)
-                ctk_img = ctk.CTkImage(light_image=resized, size=img.size)
-                video_label.configure(image=ctk_img)
-                if not freeze_frame:
-                    # Store the after_id so we can cancel it later
-                    self.current_after_id = video_label.after(33, update_frame, video_label, cap)
-            else:
-                cap.set(cv2.CAP_PROP_POS_FRAMES, 0)  # Reset video to start
-                update_frame(video_label, cap)
-        
-        if is_pic_format(file_path):
-            img = Image.open(file_path)
-            img = resize_to_fit(img, old_img_width, old_img_height)
-            ctk_img = ctk.CTkImage(light_image=img, size=img.size)
-            label = place_label_frame(ctk_img)
-            
-        elif is_video_format(file_path):
-            cap = cv2.VideoCapture(file_path)
-            if not cap.isOpened():
-                print(f"Error opening video file: {file_path}")
-                return
-                
-            # Store the current capture for cleanup
-            self.current_cap = cap
-            
-            label = place_label_frame(None)
-            
-            ret, frame = cap.read()
-            if ret:
-                frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                img = Image.fromarray(frame_rgb)
-                update_frame(label, cap, freeze_frame=False)
-        
-        else:
-            print(f"Unsupported file format: {file_path}")
-        return label
-
-      
-
 class Utils:
     def __init__(self, main):
         self.main = main
@@ -4915,6 +4805,40 @@ class Utils:
         table_name = name.lower().replace(" ", "_")
         
         return table_name
+
+class DatabaseManager:
+    def __init__(self, main, comparison_db_path = None):
+        self.main = main
+        
+        self.main.conn = sqlite3.connect(self.main.db_path)
+        self.main.cursor = self.main.conn.cursor()
+        initialization = DB_initialization(os.path.basename(self.main.db_path).replace(".db", ""))
+        self.main.field_positions, self.main.field_conditions, self.main.field_types = initialization.get_column_positions
+        print(self.main.field_positions)
+        print(self.main.field_conditions)
+        print(self.main.field_types)
+        self.main.backups_subdir = os.path.join(self.main.backups_dir, self.main.utils.table_name_to_name(os.path.basename(self.main.db_path).replace(".db", "")))
+        
+        try:
+            self.main.db1 = self.main.conn
+            # If a second database name is provided, use it
+            if comparison_db_path:
+                self.main.db2 = sqlite3.connect(comparison_db_path)
+            else:
+                # Otherwise, use the most recent backup as the comparison database
+                list_of_subdir = [os.path.join(dirpath, dirname) for dirpath, dirnames, _ in os.walk(self.main.backups_subdir) for dirname in dirnames]
+                if len(list_of_subdir) > 1:
+                    comparison_db = os.path.join(self.main.backups_subdir, list_of_subdir[-2], os.path.basename(self.main.db_path))
+                    self.main.db2 = sqlite3.connect(comparison_db)
+                    # print(f"Using previous backup for comparison: {comparison_db}")
+                else:
+                    self.main.db2 = None
+        except Exception as e:
+            print(f"Error during database backup: {e}")
+            raise    
+
+    def get_table(self, table_name):
+        return Table(self.main.db_path, table_name, current_timestamp=self.main.current_timestamp)
 
 class SQLQueryJoiner:
     def __init__(self, main):
@@ -5268,73 +5192,247 @@ class SQLQueryJoiner:
         else : query += f"""
                 ORDER BY {sorting_table_name_and_field_name} {ASC_DESC}"""
         return query 
-            
 
-
-class DatabaseManager:
-    def __init__(self, main, comparison_db_path = None):
-        self.main = main
-        
-        self.main.conn = sqlite3.connect(self.main.db_path)
-        self.main.cursor = self.main.conn.cursor()
-        initialization = DB_initialization(os.path.basename(self.main.db_path).replace(".db", ""))
-        self.main.field_positions, self.main.field_conditions, self.main.field_types = initialization.get_column_positions
-        print(self.main.field_positions)
-        print(self.main.field_conditions)
-        print(self.main.field_types)
-        self.main.backups_subdir = os.path.join(self.main.backups_dir, self.main.utils.table_name_to_name(os.path.basename(self.main.db_path).replace(".db", "")))
-        
-        try:
-            self.main.db1 = self.main.conn
-            # If a second database name is provided, use it
-            if comparison_db_path:
-                self.main.db2 = sqlite3.connect(comparison_db_path)
-            else:
-                # Otherwise, use the most recent backup as the comparison database
-                list_of_subdir = [os.path.join(dirpath, dirname) for dirpath, dirnames, _ in os.walk(self.main.backups_subdir) for dirname in dirnames]
-                if len(list_of_subdir) > 1:
-                    comparison_db = os.path.join(self.main.backups_subdir, list_of_subdir[-2], os.path.basename(self.main.db_path))
-                    self.main.db2 = sqlite3.connect(comparison_db)
-                    # print(f"Using previous backup for comparison: {comparison_db}")
-                else:
-                    self.main.db2 = None
-        except Exception as e:
-            print(f"Error during database backup: {e}")
-            raise    
-
-    def get_table(self, table_name):
-        return Table(self.main.db_path, table_name, current_timestamp=self.main.current_timestamp)
-
-
-class CustomPopupMessagebox(CTkMessagebox):
-    def __init__(self, main, master=None, delay=None, **kwargs):
-        self.main = main
-        kwargs.setdefault("button_color", None)
-        kwargs.setdefault("button_hover_color", None)
-        kwargs.setdefault("font", self.main.default_font)
-        kwargs.setdefault("fg_color", None)
-        kwargs.setdefault("width", 800)
-        kwargs.setdefault("height", 400)
-        ctk_image = kwargs.pop("ctk_image", None)
-        
-        super().__init__(master, **kwargs)
-        
-        if ctk_image:      
-            image_label = ctk.CTkLabel(self, image=ctk_image, text="")
-            image_label.grid(row=0, column=1, columnspan=2, pady=(10, 5), sticky="ew")
-            self.main.grid_columnconfigure(0, weight=1)
-
-        if delay : self.after(delay, self.destroy)
-        
 class ValidationCancelled(Exception):
     pass
+            
 
+class Route:
+    def __init__(self, ui_display_function, path, display_title):
+        self.path, self.display_title, self.ui_display_function = path, display_title, ui_display_function or {}
+    
+    def __str__(self): return self.display_title
+    def __eq__(self, other): return isinstance(other, Route) and self.path == other.path
+
+class PanelHistory:
+    def __init__(self, initial=None):
+        self.entries, self.index = [], -1
+        if initial: self.push(initial)
+
+    def push(self, entry):
+        if isinstance(entry, str):
+            entry = Route(None, f"/{entry.lower()}", entry)
+        if self.index < len(self.entries) - 1:
+            self.entries = self.entries[:self.index + 1]
+        self.entries.append(entry)
+        self.index = len(self.entries) - 1
+
+    def current(self): return self.entries[self.index] if 0 <= self.index < len(self.entries) else None
+    def can_back(self): return self.index > 0
+    def can_forward(self): return self.index < len(self.entries) - 1
+    
+    def back(self):
+        if self.can_back():
+            self.index -= 1
+            return self.entries[self.index]
+    
+    def forward(self):
+        if self.can_forward():
+            self.index += 1
+            return self.entries[self.index]
+
+class PanelManager:
+    def __init__(self, main):
+        self.root = main.root
+        self.main = main  # Store reference to main
+        self.panels, self.active_id, self.page_cache = {}, None, {}
+
+        self.topbar = ctk.CTkFrame(self.root)
+        self.topbar.pack(fill="x")
+        self.switcher = ctk.CTkFrame(self.topbar)
+        self.switcher.pack(side="left", padx=5, pady=2)
+        
+        self.body_container = ctk.CTkFrame(self.root)
+        self.body_container.pack(expand=True, fill="both")
+
+    def create_panel(self, initial_route, parent_id=None):
+        panel_id = str(uuid.uuid4())
+        # Store both page content and frame button content
+        self.page_cache[panel_id] = {'content': {}, 'frame_buttons': {}}
+
+        frame = ctk.CTkFrame(self.body_container)
+        frame.pack_forget()
+
+        # Create header with frame button container
+        header = ctk.CTkFrame(frame, fg_color="transparent")
+        header.pack(fill="x")
+        
+        # Left side navigation
+        nav_left = ctk.CTkButton(header, text="←", width=40, command=lambda: self.back(panel_id), font=self.main.font_button)
+        nav_left.pack(side="left", padx=(6,4), pady=6)
+        nav_right = ctk.CTkButton(header, text="→", width=40, command=lambda: self.forward(panel_id), font=self.main.font_button)
+        nav_right.pack(side="left", padx=(0,8), pady=6)
+        
+        # Center title
+        title_label = ctk.CTkLabel(header, text="", anchor="w")
+        title_label.pack(pady=10)
+        
+        # Right side frame button - positioned with place()
+        frame_button = ctk.CTkFrame(header, width=450, height=74, fg_color="transparent")
+        frame_button.place(relx=1.0, x=-10, y=0, anchor="ne")
+        frame_button.pack_propagate(False)
+        
+        ui_content = ctk.CTkFrame(frame)
+        ui_content.pack(expand=True, fill="both")
+
+        history = PanelHistory()
+        if parent_id in self.panels:
+            parent_hist = self.panels[parent_id]["history"]
+            history.entries, history.index = parent_hist.entries.copy(), parent_hist.index
+
+        self.panels[panel_id] = {
+            "frame": frame, 
+            "header": header, 
+            "title_label": title_label,
+            "nav_left": nav_left, 
+            "nav_right": nav_right, 
+            "content": ui_content, 
+            "frame_button": frame_button,
+            "history": history
+        }
+        
+        self.show_page(panel_id, initial_route, push=True)
+        self._switch_to(panel_id)
+        return panel_id
+
+    def close_panel(self, panel_id):
+        if panel_id not in self.panels:
+            return
+        was_active = panel_id == self.active_id
+        self.panels.pop(panel_id)["frame"].destroy()
+        self.page_cache.pop(panel_id, None)
+        
+        if was_active:
+            next_id = next(iter(self.panels.keys()), None)
+            if next_id: self._switch_to(next_id)
+        self._update_switcher()
+
+    
+    def show_page(self, panel_id, route, push=False):
+        if panel_id not in self.panels:
+            return
+        
+        panel = self.panels[panel_id]
+        
+        # Build hierarchical path
+        if push and panel["history"].current():
+            current_path = panel["history"].current().path
+            # Create new route with concatenated path
+            hierarchical_path = f"{current_path}/{route.path.lstrip('/')}"
+            route = Route(route.ui_display_function, hierarchical_path, route.display_title)
+        
+        if push: panel["history"].push(route)
+
+        # Update title
+        panel["title_label"].configure(text=f"{route.display_title}", font=self.main.font_title)
+
+        # Handle main content
+        for widget in panel["content"].winfo_children():
+            widget.pack_forget()
+            
+        for w in panel["frame_button"].winfo_children():
+            w.pack_forget()                       # instead of pack_forget()
+
+        # Create or restore content
+        if route.path not in self.page_cache[panel_id]['content']:
+            self._create_page_content(panel_id, route, panel["content"])
+            self.main.ui_manager.update_binding(panel["header"])
+            self.main.ui_manager.update_window_state(panel["header"])
+
+        # Show cached main content
+        self.page_cache[panel_id]['content'][route.path].pack(expand=True, fill="both")
+        
+        if route.path in self.page_cache[panel_id]['frame_buttons']:
+            fb_content = self.page_cache[panel_id]['frame_buttons'][route.path]
+            fb_content.pack(in_=panel["frame_button"], expand=True, fill="both")
+
+            
+            # Force immediate update
+            panel["frame_button"].update_idletasks()
+            fb_content.update_idletasks()
+            
+        self._update_nav_buttons(panel_id)
+        self._update_switcher()
+        print("show_page", panel["history"].entries, "\n",
+            panel["history"].entries[panel["history"].index].path, panel["history"].index)
+        for entry in panel["history"].entries:
+            print("path", entry.path)    
+    
+    def _create_page_content(self, panel_id, route, parent_frame):
+        # print("create page content", route.path, route.ui_display_function, route.display_title)
+        page_frame = ctk.CTkFrame(parent_frame)
+        
+        frame_button_content = ctk.CTkFrame(self.panels[panel_id]["frame_button"], fg_color="transparent")
+        
+        if callable(route.ui_display_function):
+            # print(f"DEBUG: Calling UI function...")
+            route.ui_display_function(panel_id, frame_button_content, page_frame)
+            # print(f"DEBUG: UI function completed")
+        
+        # Cache both frames
+        self.page_cache[panel_id]['content'][route.path] = page_frame
+        self.page_cache[panel_id]['frame_buttons'][route.path] = frame_button_content
+        
+        
+        
+        
+
+    def back(self, panel_id):
+        if panel_id in self.panels and (route := self.panels[panel_id]["history"].back()):
+            self.show_page(panel_id, route, push=False)
+
+    def forward(self, panel_id):
+        if panel_id in self.panels and (route := self.panels[panel_id]["history"].forward()):
+            self.show_page(panel_id, route, push=False)
+
+    def _open_in_new_panel_from(self, from_panel_id, target_route):
+        self._switch_to(self.create_panel(initial_route=target_route, parent_id=from_panel_id))
+
+    def _update_nav_buttons(self, panel_id):
+        if panel_id not in self.panels:
+            return
+        panel, hist = self.panels[panel_id], self.panels[panel_id]["history"]
+        panel["nav_left"].configure(state="normal" if hist.can_back() else "disabled")
+        panel["nav_right"].configure(state="normal" if hist.can_forward() else "disabled")
+
+    def _update_switcher(self):
+        for widget in self.switcher.winfo_children():
+            widget.destroy()
+
+        for pid, panel in self.panels.items():
+            current_route = panel["history"].current()
+            title = current_route.display_title if current_route else "New"
+            
+            row = ctk.CTkFrame(self.switcher)
+            row.pack(side="left", padx=2, pady=2)
+
+            btn = ctk.CTkButton(row, text=title[:12], width=90, command=lambda p=pid: self._switch_to(p), font=self.main.font_button)
+            if pid == self.active_id:
+                btn.configure(fg_color="green")
+            btn.pack(side="left")
+
+            ctk.CTkButton(row, text="✕", width=30, command=lambda p=pid: self.close_panel(p), font=self.main.font_button).pack(side="left", padx=(4,0))
+
+    def _switch_to(self, panel_id):
+        if panel_id not in self.panels:
+            return
+        if self.active_id in self.panels:
+            self.panels[self.active_id]["frame"].pack_forget()
+        
+        self.active_id = panel_id
+        self.panels[panel_id]["frame"].pack(expand=True, fill="both")
+        self._update_nav_buttons(panel_id)
+        self._update_switcher()
+
+      
+
+    
 class ComparisonMain(Main):
-    def __init__(self, master):
-        self.master = master
+    def __init__(self, root):
+        self.root = root
         
         # If this is a subclass of another class, call the parent's __init__
-        super().__init__(master)
+        super().__init__(root)
 
     def __del__(self):
         # Close database connections
@@ -5344,9 +5442,7 @@ class ComparisonMain(Main):
             self.db2.close()
 
     def show_difference(self, back_function):
-        self.ui_manager.clear()
-
-        frame = ctk.CTkFrame(self.master)
+        frame = ctk.CTkFrame(self.root)
         frame.pack(fill=ctk.BOTH, expand=True, padx=20, pady=20)
 
         text_widget = ctk.CTkTextbox(frame, wrap=ctk.WORD, font=("Courier", 12))
@@ -5363,7 +5459,7 @@ class ComparisonMain(Main):
         text_widget.configure(state=ctk.DISABLED)
 
         back_button = ctk.CTkButton(
-            self.master, 
+            self.root, 
             text="Back", 
             command=back_function, 
             font=self.font_button
@@ -5411,7 +5507,6 @@ class ComparisonMain(Main):
 
         return differences if differences else "No differences found between the databases."
   
-        
     
 if __name__ == "__main__":
     # for (db_name, access_name) in [("anime", "Anime"), ("comic", "BD"), ("film", "Film"), ("manga", "Manga"), ("novel","Roman"), ("tv_series", "Série"), ("video_game", "Jeux Video")]: # ("anime", "Anime"), ("video_game", "Jeux Video"), ("film", "Film"), ("tv_series", "Série"), ("manga", "Manga"), ("comic", "BD"), ("novel","Roman")
