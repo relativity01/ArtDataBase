@@ -1,3 +1,114 @@
+import sqlite3
+import os
+import sys
+from pathlib import Path
+
+query ="""
+-- Pure Percentile Debug Version
+SELECT
+    film.id_film,
+    coeff.press,
+    coeff.rating,
+    coeff.mean_rating,
+    coeff.percentile,
+    coeff.rating_coeff,
+    CASE
+        WHEN Total_Sum IS NULL THEN NULL
+        ELSE ROUND(Total_Sum, 1)
+    END AS Total_Sum_2
+FROM
+    film
+    LEFT JOIN (
+        SELECT
+            a.id_film,
+            AVG(coeff.rating_coeff) AS Total_Sum
+        FROM
+            film a
+            LEFT JOIN (
+                -- Pure percentile approach - scale independent
+                SELECT
+                    ap.id_film,
+                    p.press,
+                    ap.rating,
+                    avg_r.Mean_Rating as mean_rating,
+                    -- Percentile within each press source (0 to 1)
+                    PERCENT_RANK() OVER (PARTITION BY p.id_press ORDER BY ap.rating) as percentile,
+                    -- Convert percentile to score: 0-100 scale, centered at 50
+                    (PERCENT_RANK() OVER (PARTITION BY p.id_press ORDER BY ap.rating)) * 100 AS rating_coeff
+                FROM
+                    film__press ap
+                    INNER JOIN press p ON ap.id_press = p.id_press
+                    INNER JOIN (
+                        -- Still calculate mean for reference (not used in scoring)
+                        SELECT
+                            p2.id_press,
+                            p2.press,
+                            AVG(ap2.rating) AS Mean_Rating
+                        FROM
+                            film__press ap2
+                            INNER JOIN press p2 ON ap2.id_press = p2.id_press
+                        WHERE
+                            p2.press <> 'Personal'
+                        GROUP BY
+                            p2.id_press,
+                            p2.press
+                    ) avg_r ON p.id_press = avg_r.id_press
+                WHERE
+                    p.press <> 'Personal'
+            ) AS coeff ON a.id_film = coeff.id_film
+        GROUP BY
+            a.id_film
+    ) AS total_sum ON film.id_film = total_sum.id_film
+    -- Add the detailed coefficient data for debugging
+    LEFT JOIN (
+        SELECT
+            ap.id_film,
+            p.press,
+            ap.rating,
+            avg_r.Mean_Rating as mean_rating,
+            PERCENT_RANK() OVER (PARTITION BY p.id_press ORDER BY ap.rating) as percentile,
+            (PERCENT_RANK() OVER (PARTITION BY p.id_press ORDER BY ap.rating)) * 100 AS rating_coeff
+        FROM
+            film__press ap
+            INNER JOIN press p ON ap.id_press = p.id_press
+            INNER JOIN (
+                SELECT
+                    p2.id_press,
+                    p2.press,
+                    AVG(ap2.rating) AS Mean_Rating
+                FROM
+                    film__press ap2
+                    INNER JOIN press p2 ON ap2.id_press = p2.id_press
+                WHERE
+                    p2.press <> 'Personal'
+                GROUP BY
+                    p2.id_press,
+                    p2.press
+            ) avg_r ON p.id_press = avg_r.id_press
+        WHERE p.press <> 'Personal'
+    ) AS coeff ON film.id_film = coeff.id_film
+WHERE film.id_film = 411  -- Your excellent film
+ORDER BY coeff.press;
+"""
+
+current_directory = Path(__file__).parent.resolve()
+utils_directory = current_directory / "Utils"
+current_file_path = os.path.abspath(__file__)
+current_directory = os.path.dirname(current_file_path)
+parent_directory = os.path.dirname(current_directory)
+grand_parent_directory = os.path.dirname(parent_directory)
+sys.path.extend([str(utils_directory), str(current_directory)])
+
+
+db_directory = os.path.join(parent_directory, "Ressources", "Film")
+db_path = os.path.join(db_directory, "film.db")
+conn = sqlite3.connect(db_path)
+cursor = conn.cursor()
+cursor.execute(query)
+rows = cursor.fetchall()
+
+for row in rows:
+    print(row)
 
 # letter_counter = word_counter = {}
 # print(id(word_counter))
@@ -8,23 +119,23 @@
 # print(id(letter_counter))
 
 
-# BAD - same list reused
-def bad_function(items=[]):
-    items.append("new")
-    return items
+# # BAD - same list reused
+# def bad_function(items=[]):
+#     items.append("new")
+#     return items
 
-print(bad_function())  # ['new']
-print(bad_function())  # ['new', 'new'] - oops!
+# print(bad_function())  # ['new']
+# print(bad_function())  # ['new', 'new'] - oops!
 
-# GOOD - new list each time  
-def good_function(items=None):
-    if items is None:
-        items = []
-    items.append("new")
-    return items
+# # GOOD - new list each time  
+# def good_function(items=None):
+#     if items is None:
+#         items = []
+#     items.append("new")
+#     return items
 
-print(good_function())  # ['new']
-print(good_function())  # ['new'] - correct!
+# print(good_function())  # ['new']
+# print(good_function())  # ['new'] - correct!
 
 
 # import sqlite3

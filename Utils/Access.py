@@ -32,6 +32,6 @@ def export_from_access (database_path):
 
 
 if __name__ == "__main__":# Utilisation
-    database_path = os.path.join(grand_parent_directory, "Access", "Anime.accdb")
+    database_path = os.path.join(grand_parent_directory, "Access", "Jeux Video.accdb")
     export = export_from_access(database_path)
     # print(export)

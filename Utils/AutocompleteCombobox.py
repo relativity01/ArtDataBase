@@ -185,7 +185,7 @@ class idStyledAutocompleteCombobox(BaseAutocompleteCombobox):
 
     def filter_values(self, value: str):
         return [item for item in self.combined_values 
-                if item[0] and value in item[0].lower()]
+                if item[0] and value in str(item[0]).lower()]
 
     def get_all_values(self):
         return self.combined_values

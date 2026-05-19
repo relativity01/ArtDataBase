@@ -16,6 +16,7 @@ class DB:
         self.db_path = db_path
         self.conn = None
         self.cursor = None
+        self.save_changes_db_file_path = os.path.join(os.path.dirname(db_path), "save_changes_db_file.txt")
         # Connect immediately upon initialization
         self.connect()
 
@@ -29,7 +30,6 @@ class DB:
 
     def connect(self):
         """Establish database connection and cursor"""
-        print(self.db_path)
         if not self.conn:
             self.conn = sqlite3.connect(self.db_path)
             self.cursor = self.conn.cursor()
@@ -154,39 +154,68 @@ class Table(DB):
         super().__init__(db_path)
         self.table_name = table_name
 
-    def insert(self, data: Union[Dict, List]):
+    def insert(self, data: Union[Dict, List], no_save=False, or_ignore=True):
         if isinstance(data, dict): #si pas toutes les colonnes (notamment pas l'id)
             columns = ", ".join(data.keys())
             placeholders = ", ".join(["?"] * len(data))
-            query = f"INSERT INTO {self.table_name} ({columns}) VALUES ({placeholders})"
+            query = f"INSERT {'OR IGNORE' if or_ignore else ''} INTO {self.table_name} ({columns}) VALUES ({placeholders})"
             params = tuple(data.values())
         else: #si toutes les colonnes
             placeholders = ", ".join(["?"] * len(data))
-            query = f"INSERT INTO {self.table_name} VALUES ({placeholders})"
+            query = f"INSERT {'OR IGNORE' if or_ignore else ''} INTO {self.table_name} VALUES ({placeholders})"
             params = tuple(data)
+        print(query, params)
+        if not no_save:
+            with open(self.save_changes_db_file_path, "a", encoding="utf-8") as f:
+                f.write(query)
+                f.write(f"{params}")
+                f.write("\n"+"\n")
         self.execute_query(query, params)
         # print("lastrowid", self.cursor.lastrowid)
         
         return(self.cursor.lastrowid)
     
     def update(self, data: Dict, conditions: Dict = None):
-        set_clause = ", ".join([f"{col} = ?" for col in data.keys()])
-        
-        if conditions and len(conditions) > 0:
+        # Build WHERE clause and params
+        if conditions:
             where_clause = " AND ".join([f"{col} = ?" for col in conditions.keys()])
+            where_params = tuple(conditions.values())
+            select_query = f"SELECT {', '.join(data.keys())} FROM {self.table_name} WHERE {where_clause}"
+            current = self.cursor.execute(select_query, where_params).fetchone()
+        else:
+            select_query = f"SELECT {', '.join(data.keys())} FROM {self.table_name}"
+            current = self.cursor.execute(select_query).fetchone()
+        
+        # Check if update is needed
+        if not current or dict(zip(data.keys(), current)) == data:
+            return
+        
+        # Execute update
+        set_clause = ", ".join([f"{col} = ?" for col in data.keys()])
+        if conditions:
             query = f"UPDATE {self.table_name} SET {set_clause} WHERE {where_clause}"
-            params = tuple(data.values()) + tuple(conditions.values())
+            params = tuple(data.values()) + where_params
         else:
             query = f"UPDATE {self.table_name} SET {set_clause}"
             params = tuple(data.values())
-        print(query, params)
+        
         self.execute_query(query, params)
+        
+        with open(self.save_changes_db_file_path, "a", encoding="utf-8") as f:
+            f.write(f"Existing: {dict(zip(data.keys(), current))}\nQuery: {query}\nParams: {params}\n\n")
+        
+        print(query, params)
+        
 
-    def delete(self, conditions: Dict):
+    def delete(self, conditions: Dict, no_save=False):
         where_clause = " AND ".join([f"{col} = ?" for col in conditions.keys()])
         query = f"DELETE FROM {self.table_name} WHERE {where_clause}"
         print(query, tuple(conditions.values()))
-        self.execute_query(query, tuple(conditions.values()))
+        if not no_save:
+            with open(self.save_changes_db_file_path, "a", encoding="utf-8") as f:
+                f.write(query)
+                f.write(f"{tuple(conditions.values())}")
+                f.write("\n"+"\n")
 
     def select(self, columns: str = '*', conditions: Dict = None) -> List[Tuple]:
         query = f"SELECT {columns} FROM {self.table_name}"
@@ -392,11 +421,11 @@ def print_all_tables_and_columns(db_path, conn=None):
 
         result = {}              
         for table in tables:
+            skip = False
             table_name = table.table_name
-            result[table_name] = []
             
-            # Entourer les noms de tables avec des crochets s'ils contiennent des espaces ou des caractères spéciaux
-            table_name_safe = f"[{table_name}]" if ' ' in table_name or '-' in table_name else table_name
+            # Always use brackets for Access table names to handle special characters
+            table_name_safe = f"[{table_name}]"
             
             print(f"\nTable: {table_name}")
             
@@ -406,18 +435,27 @@ def print_all_tables_and_columns(db_path, conn=None):
             column_names = [column.column_name for column in columns]
             print(f"Colonnes: {', '.join(column_names)}")
             
-            # Fetch all rows from the table
-            for row in cursor.execute(f"SELECT * FROM {table_name_safe}"):
-                # Initialize an empty dictionary for each row
-                d = {}
+            # Skip tables that start with ~ (temporary tables) or other system tables
+            if table_name.startswith('~') or table_name.startswith('MSys'):
+                print("Skipping system/temporary table")
+                skip = True
+            
+            if skip == False:
+                result[table_name] = []
                 
-                # Fill the dictionary with column names as keys and row values as values
-                for index, column_name in enumerate(column_names):
-                    d[column_name] = row[index]
-                
-                # Append the dictionary (representing a row) to the result list for the current table
-                result[table_name].append(d)
-                
+                # Fetch all rows from the table
+                for row in cursor.execute(f"SELECT * FROM {table_name_safe}"):
+                    # Initialize an empty dictionary for each row
+                    d = {}
+                    
+                    # Fill the dictionary with column names as keys and row values as values
+                    for index, column_name in enumerate(column_names):
+                        d[column_name] = row[index]
+                    
+                    # print(d)
+                    # Append the dictionary (representing a row) to the result list for the current table
+                    result[table_name].append(d)
+            
         # Print the result dictionary
         return(result)
     
@@ -426,7 +464,7 @@ def print_all_tables_and_columns(db_path, conn=None):
 
 # if __name__ == "__main__": # modify work.numerotation to make it a decimal
 #     # Initialize the work table
-#     table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "work")
+#     table = Table(os.path.join(grand_parent_directory, "Ressources", "Work", "work.db"), "work")
     
 #     # Method 1: Simple approach - just add a temporary column, copy data, then rebuild
 #     print("Starting numerotation column type conversion...")
@@ -520,7 +558,7 @@ def print_all_tables_and_columns(db_path, conn=None):
 #         raise
     
 # if __name__ == "__main__": # modify field 
-#     table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "artist__site")
+#     table = Table(os.path.join(grand_parent_directory, "Ressources", "Work", "work.db"), "artist__site")
 #     # table.execute_query("UPDATE artist__site SET id_site = 3 WHERE id_site = 16")
     
 #     # View the table structure
@@ -537,14 +575,14 @@ def print_all_tables_and_columns(db_path, conn=None):
 
 
 # if __name__ == "__main__": # modify field
-#     table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "work")
+#     table = Table(os.path.join(grand_parent_directory, "Ressources", "Work", "work.db"), "convention")
 #     operations = [
-#         ('rename', 'To_buy_again', 'to_buy_again'), 
+#         ('rename', 'convention_name', 'convention'), 
 #     ]
 #     table.modify_columns(operations)
 
 # if __name__ == "__main__": # add or modify field
-#     table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "work__album")
+#     table = Table(os.path.join(grand_parent_directory, "Ressources", "Work", "work.db"), "work__album")
 #     operations = [
 #         ('add', None, 'order_index', 'INTEGER'),
 #         ('add', None, 'is_front', 'BOOLEAN DEFAULT 0')
@@ -552,13 +590,13 @@ def print_all_tables_and_columns(db_path, conn=None):
 #     table.modify_columns(operations)
     
 # if __name__ == "__main__": # Foreign table
-#     foreign_table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "production")
+#     foreign_table = Table(os.path.join(grand_parent_directory, "Ressources", "Work", "work.db"), "production")
 #     foreign_table.create_new_table('''
 #         id_production INTEGER PRIMARY KEY,
 #         production TEXT UNIQUE
 #     ''')
 
-#     table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "artist")
+#     table = Table(os.path.join(grand_parent_directory, "Ressources", "Work", "work.db"), "artist")
 #     operations = [
 #         ('add', None, 'id_production', 'INTEGER'),
 #         ('foreign key', 'id_production', 'production', 'id_production')
@@ -571,9 +609,9 @@ def print_all_tables_and_columns(db_path, conn=None):
     
     
 # if __name__ == "__main__": # turn a n-1 relation into a n-n
-#     artist_table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "artist")
+#     artist_table = Table(os.path.join(grand_parent_directory, "Ressources", "Work", "work.db"), "artist")
     
-#     bitable = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "artist__work")  
+#     bitable = Table(os.path.join(grand_parent_directory, "Ressources", "Work", "work.db"), "artist__work")  
 #     bitable.create_new_table('''
 #                     id_artist INTEGER,
 #                     id_work INTEGER,
@@ -582,7 +620,7 @@ def print_all_tables_and_columns(db_path, conn=None):
 #                     FOREIGN KEY (id_work) REFERENCES work(id_work)
 #                     ''')
     
-#     work_table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "work")
+#     work_table = Table(os.path.join(grand_parent_directory, "Ressources", "Work", "work.db"), "work")
 #     work_ids = work_table.get_all_table_ids()
     
 #     for work_id in work_ids:
@@ -595,12 +633,12 @@ def print_all_tables_and_columns(db_path, conn=None):
     
     
 # if __name__ == "__main__": # Bitable
-#     foreign_table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "production")
+#     foreign_table = Table(os.path.join(grand_parent_directory, "Ressources", "Work", "work.db"), "production")
 #     foreign_table.create_new_table('''
 #         id_production INTEGER PRIMARY KEY,
 #         production TEXT UNIQUE
 #     ''')
-#     bitable = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "artist__production")
+#     bitable = Table(os.path.join(grand_parent_directory, "Ressources", "Work", "work.db"), "artist__production")
 #     bitable.create_new_table('''
 #                     id_artist INTEGER,
 #                     id_production INTEGER,
@@ -612,7 +650,7 @@ def print_all_tables_and_columns(db_path, conn=None):
 #     foreign_table.insert({'id_production': 2, 'production': 'Drawing'})
 #     foreign_table.insert({'id_production': 3, 'production': 'Cosplay'})
     
-#     artist_table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "artist")
+#     artist_table = Table(os.path.join(grand_parent_directory, "Ressources", "Work", "work.db"), "artist")
 #     artist_ids = artist_table.get_all_table_ids()
     
 #     # Insert artist__production entries with id_production set to 2

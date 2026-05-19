@@ -28,28 +28,64 @@ utils_directory = os.path.join(current_directory, "Utils")
 sys.path.insert(1, utils_directory)
 sys.path.insert(1, current_directory)
 
-### DONE Gérer la création albums (avec nv fenetres et la transmissions du dict via les fenêtre)
-### DONE Généralisation de l'utilisation de main
-### DONE Slide button for album + open the whole album + manage binding for the sliding + manager size of the frame / img for an album
-### DONE Afficher dans le bon ordre les images des albums
-### DONE backups 
-### DONE Au lieu d'avoir les n_n qui mettent du temps à s'afficher dans le display work (en appuyant sur plus) pourquoi pas avoir une liste de n_n qui remplace le +
-### DONE Gérer dans la foulée le OR et AND des sql n_n
-### DONE Gérer dans la foulée les field name avec > = < dans les sql
-### DONE Bloquer l'affichage à 20 work / 50 text (display) et 30 dans les listes déroulantes
-### DONE check for error in url ("artstation" should be in the url etc)
-### DONE Transformer work.numerotation en decimal
-### DONE Virer les null dans les bitables (et régler le problème pour que ca n'arrive plus)
-### DONE que le bouton Add/Update soit remplacer par le bouton en hatu à droite "Add"
-### DONE Automatiser la création de bouton dans le menu et améliorer son affichage
 
+### DONE Manage all db + creation of generic db and tables (with experienced date bitable)
+### DONE anime = franchise + season number + season name
+### DONE Triple_bitable employe__job__media
+### DONE Add message for Program (to be sur to launch it)
+### DONE combiné employee: first_name last_name 
+### DONE gérer le access n-1 vers le db n-n 
+### DONE Ajouter dans le n-n experienced date (tv_series, comic, manga, novel): from season ... to ...
+### DONE Transformer les Id Déjà Vu = 3 -> In Progress (attention anime est au niveua de la franchise)
+### DONE Gestion des franchises vf va vj
+### DONE dégager anime.anime et franchise.franchise
+### DONE display >= <= pour les foreign table
+### DONE display exist et non 
+### DONE display >= <= pour les bitable et prendre en compte les AND (double select en subquery)
+### DONE display rating of works (with and without poster)
+### DONE display coefficiented rating of works 
+### DONE display rating for franchise (Max and average)
+### DONE réfléchir au système de VF, VA, VJ titre
+### DONE query error complete (empty field with union all notamment)
+### DONE créer un champ : to complete et compléter ceux qui ne le sont pas encore + créer query to complete
+### DONE query bitable
+### DONE combiner toutes les query error/empty
+### DONE faire la même chose pour les mangas que pour les animes (VF VA VJ) (tester mais très peu d'utilité VF=VA=VJ)
+### DONE correcting error
+### DONE display image.image for {self.main.db_name}.{self.main.db_name} as work.work for artist
+### DONE Ajouter les films de l'année au ciné (et ceux de l'année derniere bien qu'il devrait etre dans les top)
+### DONE deal with conditions[db_name]["poster"] = "(!)" and "(path)"     doesn't accept 2 different things
+### DONE avoir une meilleur équation pour coefficiented rating of works  (percentile)
+### DONE Ajouter field youtube
+### DONE changer les noms des variables (ne pas confondre work et img, peut faire disparaitre media (et le remplacer par work))
 
-### TODO Continuer d'Automatiser la création de bouton dans le menu et améliorer son affichage
-### TODO S'occuper de combler tous les programmes d'erreur
-### TODO Reconstruire proprement les champ de DB (notamment avec les NOT NULL, les DEFAULT, et les cascade de PK)
+### DOING Dégager instagram 2,3 ,4 etc pour avoir que instagram (voir avec chatgpt) (la même avec curator, et virer les top)
+
+### TODO once we go full with python and not access anymore:
+    ### TODO put back (f"{table_name}__experienced_date", "from_volume") in empty field (once the field complete)
+    ### TODO Pour les media, afficher les poster et/ou les noms
+    ### TODO display coefficiented rating of works (with poster)
+    ### TODO change the field order inside table
+    
+### TODO delete the blank
+### TODO Remplir les poster
+### TODO manual
+        # Ajouter Test (si j'ai regardé que un ou deux épisodes)
+        # Experience in progress anime/franchise
+        # Ajouter lecture roman analyse akira
+        # Remplir with mom tv_series
+        # re rate everything
+        # in_a_top, recommend (curator)
+        # note personal ajouter les volumes et les saisons
+        # virer les pubisher =1 dans le bitable et remplacer par le vrai publisher
+        # turn audience score to whatever tomatometer did put
+        # link youtube à compléter (mettre une condition pour pas de note dans bitable empty, et toujours avoir le youtubeur dans employés)
+        # Complete video vu en 2025 youtube
+
 ### TODO top priority Patreon, twitch, youtube or other to buy
-### TODO long term : query pour verif si pas de pb 
 ### TODO give up is_front? (Replace by the order_index)
+### TODO long term : fusionner les .db et fusionner les musique/meilleurs moments avec les oeuvres appropriés
+
 
 from DB_utils import Table, DB, print_all_tables_and_columns
 from AutocompleteCombobox import StyledAutocompleteCombobox, ImageAutocompleteCombobox, idStyledAutocompleteCombobox
@@ -61,12 +97,8 @@ class Main:
     def __init__(self, master):
         # Opening the file that saves all the changes      
         self.current_directory = current_directory  
-        self.history_of_deleted_files = DeletedFilesDB(os.path.join(parent_directory, "Ressources", "Work", "history_of_deleted_files.db"))
-        self.file_url_db = FileToUrlDB(os.path.join(parent_directory, "Ressources", "Work", "filename_to_url.db"))
-        self.history_of_deleted_files_path = os.path.join(parent_directory, "Ressources", "Work", "history_of_deleted_files.db")
-        self.file_url_db_path = os.path.join(parent_directory, "Ressources", "Work", "filename_to_url.db")
-        self.save_changes_db_file_path = os.path.join(parent_directory, "Ressources", "Work","save_changes_db_file.txt")
-        self.work_db_path = os.path.join(parent_directory, "Ressources", "Work","work.db")
+        self.ressources = os.path.join(parent_directory, "Ressources")
+        
         self.backups()
         
         self.scaling = 1
@@ -74,43 +106,21 @@ class Main:
         self.self_main__history = []
         self.master_history = []
         self.navigation_manager = NavigationManager()
-        self.db_manager = DatabaseManager(self, work2_db_path = None)
-        self.ui_manager = UIManager(self)
-
-        self.list_of_table_name_with_displayed_bitable = {"work":[], "artist":["work"], "convention":[]} # key are the tables that display all the bitable, value are exception in the bitable
-        
+        self.ui_manager = UIManager(self)        
 
         self.show_test_scaling()
-        
-    def initialisation(self, new_master=None, new_window=False):
-        # print("initialisation", self.master)
-        if new_master :self.master = new_master
-        self.navigation_manager = NavigationManager(new_window=new_window)
-        self.db_manager = DatabaseManager(self, work2_db_path = None)
-        self.dl_work = Dl_work(self)
-        self.ui_manager = UIManager(self)
-        self.button_manager = ButtonManager(self)
-        self.utils = Utils(self)
-        self.query_joiner = SQLQueryJoiner(self)
-        self.new_window = NewWindow(self)
-        
-
-        self.add_edit_manager = AddEditManager(self)
-        self.tk_manager = ToolkitManager(self)
-        self.display_manager = DisplayManager(self)
-        ctk.set_appearance_mode(self.appearance_mode)
     
 
-    def create_edit_work_button(self, frame):
+    def create_edit_artwork_button(self, frame):
         query = """
-            SELECT work.id_work, work.work, a.artist 
-            FROM work
-            JOIN artist__work aw ON aw.id_work = aw.id_work
+            SELECT artwork.id_artwork, artwork.artwork, a.artist 
+            FROM artwork
+            JOIN artist__artwork aw ON aw.id_artwork = aw.id_artwork
             JOIN artist a ON aw.id_artist = a.id_artist
-            ORDER BY work.id_work DESC
+            ORDER BY artwork.id_artwork DESC
             LIMIT 5
         """
-        self.add_edit_manager.edit_work_from_cbbx(frame, query, 100, "work")
+        self.add_edit_manager.edit_artwork_from_cbbx(frame, query, 100, "artwork")
 
     def create_edit_artist_button(self, frame):
         query = """
@@ -120,14 +130,12 @@ class Main:
         self.add_edit_manager.edit_text_from_cbbx(frame, query)
         
     def create_edit_button_helper(self, table_name, frame):
-        query = f"""
-            SELECT id_{table_name}, {table_name} 
-            FROM {table_name} 
-        """
-        self.add_edit_manager.edit_text_from_cbbx(frame, query)
-        
-    def create_edit_convention_button(self, frame):
-        query = self.button_manager.dropdown_convention_query()
+        if table_name in ["convention", "anime", "franchise"] : query = getattr(self.button_manager, f"dropdown_{table_name}_query")()
+        else : 
+            query = f"""
+                SELECT id_{table_name}, {table_name} 
+                FROM {table_name} 
+            """
         self.add_edit_manager.edit_text_from_cbbx(frame, query)
 
     def show_test_scaling(self):
@@ -162,100 +170,332 @@ class Main:
 
         button_groups = ["Choose the DB",
         {
-            "Work": lambda: self.show_work_DB(),
+            "Anime": lambda: self.show_generic_DB("anime"),
+            "Comic": lambda: self.show_generic_DB("comic"),
+            "Film": lambda: self.show_generic_DB("film"),
+            "Manga": lambda: self.show_generic_DB("manga"),
+            "Novel": lambda: self.show_generic_DB("novel"),
+            "TV Series": lambda: self.show_generic_DB("tv_series"),
+            "Video Game": lambda: self.show_generic_DB("video_game"),
+            "Work": lambda: self.show_generic_DB("artwork"),
         }
         ]
         self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, show_choose_db=True)
-           
-    def show_work_tables(self, second_page=None, new_window=None):
-        button_groups = ["Choose the group of tables", 
-        {
-            "Work ": ["Choose your group / table",
-            {
-                "Work": {},
-                "Work Type": {},
-                "Size": {},
-                "Album": {},
-                "To Draw": {},
-                "Other Use": {},
-                "Visual Description": ["Choose your table",
-                {
-                    "Ambiance": {},
-                    "Aesthetic": {},
-                    "Subject": {},
-                    "Scene": {},
-                    "Technique": {},
-                    "Tag": {},
-                    "Pg": {},
-                    "Fanart": {},
-                }],
-            }],  
-            "Artist ": ["Choose you table",
-            {
-                "Artist": {},
-                "Production": {},
-                "Site": {},
-            }],
-            "Convention ": ["Choose you table",
-            {
-                "Convention": {},
-                "Convention Name": {
-                    "Add Conv Name": lambda: self.add_edit_manager.show_add_item("convention_name"),
-                    "Display Conv Name": lambda: self.display_manager.show_display_helper("convention_name", mouse_over=False, click_callback=True),
-                    "Edit Conv Name": lambda frame: self.create_edit_button_helper("convention_name", frame)    
-                },
-            }],
-        }]
+
+    def initialisation(self, new_master=None, new_window=False):
+        # print("initialisation", self.master)
+        if new_master :self.master = new_master
+        self.navigation_manager = NavigationManager(new_window=new_window)
+        self.dl_work = Dl_work(self)
+        self.ui_manager = UIManager(self)
+        self.button_manager = ButtonManager(self)
+        self.utils = Utils(self)
+        self.query_joiner = SQLQueryJoiner(self)
+        self.new_window = NewWindow(self)
+        ctk.set_appearance_mode(self.appearance_mode)
+
+
+    def show_generic_DB(self, db_name):
+        """Generic function that can handle all database types"""
         
-        self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, second_page=second_page, new_window=new_window)     
-        
-    def show_work_query(self, second_page=None):
-        button_groups = ["Choose the query", 
-            {
-            "Best Work": lambda: self.display_manager.show_best_works(mouse_over=True, click_callback=True),
-            "Work rating interface": lambda: self.display_manager.show_best_works(change_rating=True, click_callback=True),
-            "Error / To complete" : ["Choose the error/complete checker",
-                {
-                "Same url for different site": lambda: self.display_manager.same_url_for_different_site(mouse_over=False, click_callback=True),
-                "Work without Path": lambda: self.display_manager.show_work_without_path(mouse_over=False, click_callback=True),
-                "Work without Rating": lambda: self.display_manager.show_work_without_rating(mouse_over=False, click_callback=True),
-                "Work without Rating to draw but to draw": lambda: self.display_manager.show_work_without_rating_to_draw(mouse_over=False, click_callback=True),
-                "Artist without Rating": lambda: self.display_manager.show_artist_without_rating(mouse_over=False, click_callback=True),
-                "Association url to site": lambda: self.display_manager.show_bad_association_url_to_site(mouse_over=False, click_callback=True),
-                "To buy again...": lambda: self.display_manager.to_buy_again(mouse_over=False, click_callback=True),
-                }
-                ],
-            "Program" : ["Choose the program",
-                {
-                "Pg Opening Artists url" : lambda: self.display_manager.opening_artist_url(),
-                "Pg Download Work" : lambda: self.dl_work.check_and_act(),
-                "Pg Delete Unreferenced Files" : lambda: self.display_manager.delete_unreferenced_files(), #files in directory that are not link with any path in the DB
-                "Pg Include Files into DB" : lambda: self.display_manager.include_files_into_DB(),
-                }
-                ],
+        # Configuration mapping - using db_name key to build names dynamically
+        configs = {
+            'anime': {
+                'table_config': {"anime": [], "franchise": []},
+                'subdir': 'anime'.title()
+            },
+            'comic': {
+                'table_config': {"comic": []},
+                'subdir': 'comic'.title()
+            },
+            'film': {
+                'table_config': {"film": []},
+                'subdir': 'film'.title()
+            },
+            'manga': {
+                'table_config': {"manga": []},
+                'subdir': 'manga'.title()
+            },
+            'novel': {
+                'table_config': {"novel": []},
+                'subdir': 'novel'.title()
+            },
+            'tv_series': {
+                'table_config': {"tv_series":[], "franchise":[]},
+                'subdir': 'tv_series'.replace('_', ' ').title().replace('Tv', 'TV').replace(' ', '_')
+            },
+            'video_game': {
+                'table_config': {"video_game": []},
+                'subdir': 'video_game'.replace('_', ' ').title().replace(' ', '_')
+            },
+            'artwork': {
+                'table_config': {"artwork":[], "artist":["artwork"], "convention":[]},
+                'subdir': 'artwork'.title()
             }
-        ]
+        }
+        config = configs[db_name]
+        
+        # Build dynamic properties based on db_name key
+        db_file = f"{db_name}.db"
+        save_file = f"save_changes_db_file.txt"
+        
+        self.subdir_ressources = os.path.join(parent_directory, "Ressources", config['subdir'])
+        self.db_path = os.path.join(self.subdir_ressources, db_file)
+        self.db_name = db_name
+        
+        if db_name == "artwork": 
+            self.history_of_deleted_files = DeletedFilesDB(os.path.join(self.subdir_ressources, "history_of_deleted_files.db"))
+            self.file_url_db = FileToUrlDB(os.path.join(self.subdir_ressources, "filename_to_url.db"))
+            self.history_of_deleted_files_path = os.path.join(self.subdir_ressources, "history_of_deleted_files.db")
+            self.file_url_db_path = os.path.join(self.subdir_ressources, "filename_to_url.db")
+            self.author_without_total_dl_file_path = os.path.join(self.subdir_ressources, "author_without_total_dl.txt")
+        
+        # Set up database-specific attributes
+        self.list_of_table_name_with_displayed_bitable = config['table_config']
+        
+        save_file_attr = f"save_changes_db_file_path"
+        setattr(self, save_file_attr, os.path.join(self.subdir_ressources, save_file))
+        
+        # Create save file if it doesn't exist
+        with open(getattr(self, save_file_attr), 'a', encoding='utf-8') as f: 
+            f.close
+        
+        # Initialize managers
+        self.db_manager = DatabaseManager(self, comparison_db_path=None)
+        self.add_edit_manager = AddEditManager(self)
+        self.tk_manager = ToolkitManager(self)
+        self.display_manager = DisplayManager(self)
+        
+        # Create UI
+        self.ui_manager.clear()
+        
+        home_frame = ctk.CTkFrame(self.master)
+        home_frame.pack(fill=ctk.BOTH, expand=True)
+        
+        home_frame.grid_columnconfigure((0, 1, 2), weight=1, uniform="col")
+        home_frame.grid_rowconfigure(0, weight=1)
+
+        # Query button
+        self.left_button = ctk.CTkButton(
+            home_frame, 
+            text="Query", 
+            font=("Arial", 100), 
+            command=self.show_generic_query, 
+            corner_radius=0
+        )
+        self.left_button.grid(row=0, column=0, sticky="nsew")
+
+        # Table button
+        self.middle_button = ctk.CTkButton(
+            home_frame, 
+            text="Table", 
+            font=("Arial", 100), 
+            command=lambda: self.show_generic_tables(), 
+            corner_radius=0
+        )
+        self.middle_button.grid(row=0, column=1, sticky="nsew")
+
+        # Difference button - using lambda with dynamically built method reference
+        self.right_button = ctk.CTkButton(
+            home_frame, 
+            text="Difference", 
+            font=("Arial", 100), 
+            command=lambda: self.show_difference(self.show_generic_DB()), 
+            corner_radius=0
+        )
+        self.right_button.grid(row=0, column=2, sticky="nsew")
+
+
+    def show_generic_tables(self, second_page=None, new_window=None):
+        """Generic function that can handle all database types for tables view"""
+                
+        db_title = self.db_name.replace('_', ' ').title().replace('Tv', 'TV')
+        
+        # Build main media tables
+        main_tables = {}
+        if self.db_name == "artwork": 
+            button_groups = ["Choose the group of tables", 
+            {
+                "Work": ["Choose your group / table",
+                {
+                    "Work": ["Choose your interaction", {
+                        "Add Work": lambda: self.add_edit_manager.show_add_item("artwork"),
+                        "Display Work": lambda: self.display_manager.show_display_item("artwork", mouse_over=True, click_callback=True),
+                        "Edit Work": lambda frame: self.create_edit_artwork_button(frame)
+                    }],
+                    "Work Type": {},
+                    "Size": {},
+                    "Album": {},
+                    "To Draw": {},
+                    "Other Use": {},
+                    "Visual Description": ["Choose your table",
+                    {
+                        "Ambiance": {},
+                        "Aesthetic": {},
+                        "Subject": {},
+                        "Scene": {},
+                        "Technique": {},
+                        "Tag": {},
+                        "Pg": {},
+                        "Fanart": {},
+                    }],
+                }],  
+                "Artist": ["Choose your table",
+                {
+                    "Artist": ["Choose your interaction",
+                               {
+                                   f"Add Artist" : lambda: self.add_edit_manager.show_add_item("artist"),
+                                   f"Display Artist" : lambda: self.display_manager.show_display_artist(mouse_over=True, click_callback=True),
+                                   f"Edit Artist" : lambda frame: self.create_edit_button_helper("artist", frame),
+                               }],
+                    "Production": {},
+                    "Site": {},
+                }],
+                "Convention": ["Choose your table",
+                {
+                    "Convention": {},
+                    "Convention Name": ["Choose your interaction", {
+                        "Add Conv Name": lambda: self.add_edit_manager.show_add_item("convention_name"),
+                        "Display Conv Name": lambda: self.display_manager.show_display_item("convention_name", mouse_over=False, click_callback=True),
+                        "Edit Conv Name": lambda frame: self.create_edit_button_helper("convention_name", frame)    
+                    }],
+                }],
+            }]
+        else : 
+            common_tables = [db_title, "Curator", "Employee", "Experienced Date", "Image", "Job", "Press"]
+            for table in common_tables:
+                main_tables[table] = {}
+            
+            # Add media-specific tables
+            if self.db_name in ["anime", "video_game"]:
+                main_tables["Studio"] = {}
+            
+            if self.db_name == "anime":
+                main_tables["Type"] = {}
+            else:
+                main_tables["Genre"] = {}
+                main_tables["Publisher"] = {}
+            
+            # Build button groups structure
+            button_groups = ["Choose the group of tables", {
+                db_title: ["Choose your group / table", main_tables]
+            }]
+            
+            # Add franchise group if applicable
+            if self.db_name == "anime":
+                button_groups[1]["Franchise"] = ["Choose your table", {
+                    "Franchise": {},
+                    "Genre": {}
+                }]
+            
+        self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, second_page=second_page, new_window=new_window) 
+
+
+    def show_generic_query(self, second_page=None):
+        db_title = self.db_name.replace('_', ' ').title().replace('Tv', 'TV')
+        
+        if self.db_name == "artwork":             
+            button_groups = ["Choose the query", 
+                {
+                "Interface" : ["Choose your interface action", 
+                    {
+                    "Best Work": lambda: self.display_manager.show_display_item(self.db_name, best=True, mouse_over=True, click_callback=True),
+                    "Work Rating Poster": lambda: self.display_manager.show_display_item(self.db_name, best=True, change_artwork_rating=True, click_callback=True),
+                    }
+                    ],
+                "Error / To complete" : ["Choose the error/complete checker",
+                    {
+                    "Same url for different site": lambda: self.display_manager.same_url_for_different_site(mouse_over=False, click_callback=True, update_now=True),
+                    "Work without Path": lambda: self.display_manager.show_artwork_without_path(mouse_over=False, click_callback=True, update_now=True),
+                    "Work without Rating": lambda: self.display_manager.show_artwork_without_rating(mouse_over=False, click_callback=True, update_now=True),
+                    "Work without Rating to draw but to draw": lambda: self.display_manager.show_artwork_without_rating_to_draw(mouse_over=False, click_callback=True, update_now=True),
+                    "Artist without Rating": lambda: self.display_manager.show_artist_without_rating(mouse_over=False, click_callback=True, update_now=True),
+                    "Association url to site": lambda: self.display_manager.show_bad_association_url_to_site(mouse_over=False, click_callback=True, update_now=True),
+                    "To buy again...": lambda: self.display_manager.to_buy_again(mouse_over=False, click_callback=True, update_now=True),
+                    }
+                    ],
+                "Program" : ["Choose the program",
+                    {
+                    "Pg Opening Artists url" : lambda: self.display_manager.opening_artist_url(),
+                    "Pg Download Work" : lambda: self.dl_work.check_and_act(),
+                    "Pg Delete Unreferenced Files" : lambda: self.display_manager.delete_unreferenced_files(), #files in directory that are not link with any path in the DB
+                    "Pg Include Files into DB" : lambda: self.display_manager.include_files_into_DB(),
+                    }
+                    ],
+                }
+            ]
+        
+        else :
+            interface_options = {
+                    f"Best {db_title}": lambda: self.display_manager.show_display_item(self.db_name, best=True, mouse_over=True, click_callback=True),
+                    f"{db_title} Rating Poster": lambda: self.display_manager.show_display_item(self.db_name, best=True, change_artwork_rating=True, click_callback=True),
+                    f"{db_title} Rating Title": lambda: self.display_manager.show_display_item(self.db_name, best=True, change_title_rating=True, click_callback=True),
+                }
+            if self.db_name == "anime":
+                interface_options = interface_options|{
+                    f"Best {db_title}": lambda: self.display_manager.show_display_item(self.db_name, best=True, mouse_over=True, click_callback=True),
+                    f"{db_title} Rating Poster": lambda: self.display_manager.show_display_item(self.db_name, best=True, change_artwork_rating=True, click_callback=True),
+                    f"{db_title} Rating Title": lambda: self.display_manager.show_display_item(self.db_name, best=True, change_title_rating=True, click_callback=True),
+                    "Franchise Rating Poster": lambda: self.display_manager.show_display_item("franchise", best=True, max=True, change_artwork_rating=True, click_callback=True),
+                    "Franchise Rating Title": lambda: self.display_manager.show_display_item("franchise", best=True, max=True, change_title_rating=True, click_callback=True),
+                }
+
+            button_groups = ["Choose the query", 
+                {
+                "Interface" : ["Choose your interface action", interface_options],
+                "Error / To complete" : ["Choose the error/complete checker",
+                    {
+                    "Same poster for different site": lambda: self.display_manager.same_poster_for_different_site(mouse_over=False, click_callback=True, update_now=True),
+                    f"{db_title} without Path": lambda: self.display_manager.show_media_without_path(mouse_over=False, click_callback=True, update_now=True),
+                    f"With empty field": lambda: self.display_manager.show_media_with_empty_field(mouse_over=True, click_callback=True, update_now=True),
+                    f"With empty bitable": lambda: self.display_manager.show_media_with_empty_bitable(mouse_over=True, click_callback=True, update_now=True),
+                    }
+                    ],
+                "Program" : ["Choose the program",
+                    {
+                    "Pg Opening Artists url" : lambda: self.display_manager.opening_artist_url(),
+                    "Pg Download Work" : lambda: self.dl_work.check_and_act(),
+                    "Pg Delete Unreferenced Files" : lambda: self.display_manager.delete_unreferenced_files(), #files in directory that are not link with any path in the DB
+                    "Pg Include Files into DB" : lambda: self.display_manager.include_files_into_DB(),
+                    }
+                    ],
+                }
+            ]
         
         self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, second_page=second_page)
+            
+        
 
-    def button_builder(self, table_name, **kwargs):
+    def button_builder(self, table_name):
         button_groups = ["Choose your interaction"]
         dict_of_button = {}
         dict_of_button [f"Add {table_name}"] = lambda: self.add_edit_manager.show_add_item(self.utils.name_to_table_name(table_name))
-        dict_of_button [f"Display {table_name}"] = lambda: self.display_manager.show_display_helper(self.utils.name_to_table_name(table_name), mouse_over=True, click_callback=True)
-        if table_name != "Work" : dict_of_button [f"Edit {table_name}"] = lambda frame: self.create_edit_button_helper(self.utils.name_to_table_name(table_name), frame)
-        else : dict_of_button [f"Edit {table_name}"] = lambda frame: self.create_edit_work_button(frame)
+        dict_of_button [f"Display {table_name}"] = lambda: self.display_manager.show_display_item(self.utils.name_to_table_name(table_name), mouse_over=True, click_callback=True)
+        dict_of_button [f"Edit {table_name}"] = lambda frame: self.create_edit_button_helper(self.utils.name_to_table_name(table_name), frame)
         button_groups.append(dict_of_button)
         return button_groups
 
-    def show_menu_helper(self, button_groups, second_page=None, show_choose_db=False, new_window=None):   
+    def show_menu_helper(self, button_groups, second_page=None, show_choose_db=False, new_window=None):  
         title_of_the_page, dict_of_button = button_groups  
         if new_window is None : new_window=self.master
         
-        self.ui_manager.clear()           
-        self.ui_manager.classical_display(scrollable_frame=True)
-        self.ui_manager.title(title_of_the_page, initialisation_replace_db=True)
-        
+        def wrap_program(cmd):
+            dialog = self.ui_manager.show_popup_message(
+                message=f"Are you sure you want to execute the program?",
+                title="Program Execution!",
+                icon="warning",  # This could also be 'warning' or custom icon
+                option_1="Yes",
+                option_2="No",
+                fg_color="brown",
+                button_width=150,  
+                button_height=70,  
+            )
+            
+            user_response = dialog.get()
+
+            if user_response == "Yes":
+                cmd()
+            
         def wrap_command(cmd):
             if callable(cmd):
                 return lambda: self.navigation_manager.navigate_to(cmd)
@@ -267,32 +507,43 @@ class Main:
         if not show_choose_db:        
             # if new_window==self.master : self.ui_manager.clear()    
             
-            def find_key_in_nested_dict(dictionary, target_key):
+            def find_key_in_nested_dict(data, target_key):
                 """
-                Recursively search for a key in a nested dictionary and return its value.
+                Recursively search for a key in a nested data structure and return its value.
                 
                 Args:
-                    dictionary (dict): The nested dictionary to search in
+                    data: The data structure to search in (can be dict, list, or other)
                     target_key (str): The key to search for
                 
                 Returns:
                     The value associated with the key if found, None otherwise
                 """
-                if not isinstance(dictionary, dict):
-                    return None
+                
+                # If it's a dictionary, check its keys and recurse into values
+                if isinstance(data, dict):
+                    # First check if target_key is directly in this dictionary
+                    if target_key in data:
+                         if data[target_key] == {}:
+                             return self.button_builder(target_key)
+                         return data[target_key]
                     
-                for key, value in dictionary.items():
-                    if key == target_key:
-                        return value
-                        
-                    if isinstance(value, list):
-                        result = find_key_in_nested_dict(value[1], target_key)
+                    # Then recursively search in all values
+                    for key, value in data.items():
+                        result = find_key_in_nested_dict(value, target_key)
                         if result is not None:
                             return result
-                            
-                return None
-            
-            if second_page : title_of_the_page, dict_of_button = find_key_in_nested_dict(dict_of_button, second_page)
+                
+                # If it's a list, recursively search in all elements
+                elif isinstance(data, list):
+                    result = find_key_in_nested_dict(data[1], target_key)
+                    if result is not None:
+                        return result
+                
+            if second_page : title_of_the_page, dict_of_button = find_key_in_nested_dict(button_groups, second_page)
+        
+        self.ui_manager.clear()           
+        self.ui_manager.classical_display(scrollable_frame=True)
+        self.ui_manager.title(title_of_the_page, initialisation_replace_db=True if title_of_the_page=="Choose the DB" else False)
         
         # Create buttons with fixed height
         for i, (group_name, buttons) in enumerate(dict_of_button.items()):
@@ -302,8 +553,8 @@ class Main:
             group_frame = ctk.CTkFrame(self.frame_main_content, fg_color="transparent", height=200)  # Fixed height Frame
             group_frame.grid(row=row, column=col, padx=30, pady=20, sticky="nsew")
             
-            if isinstance(buttons, list) or isinstance(buttons, dict):
-                if isinstance(buttons, dict) : buttons = self.button_builder(group_name, **buttons)
+            if isinstance(buttons, list) or buttons=={}:
+                if buttons=={} : buttons = self.button_builder(group_name, **buttons)
                 button = ctk.CTkButton(
                     group_frame, 
                     text=group_name, 
@@ -316,11 +567,11 @@ class Main:
                 )
                 button.pack(pady=5, fill="both", expand=True)
             else:
-                if group_name.startswith("Pg"): # doesn't go anywhere, simply launch the program
+                if title_of_the_page == "Choose the program": # doesn't go anywhere, simply launch the program
                     button = ctk.CTkButton(
                         group_frame, 
                         text=group_name, 
-                        command=buttons,
+                        command=lambda : wrap_program(buttons),
                         font=self.font_title,
                         corner_radius=20,
                         border_spacing=20,
@@ -379,39 +630,119 @@ class Main:
     def run(self):
         self.master.mainloop()
             
-    def backups(self):
+    def _create_backup_for_directory(self, source_directory, backup_root_dir):
+        """
+        Helper function to create backup for a specific directory
+        """
         # Create backup directory if it doesn't exist
-        self.backup_dir = os.path.join(parent_directory, "Ressources", "Work", "backups")
-        os.makedirs(self.backup_dir, exist_ok=True)
+        os.makedirs(backup_root_dir, exist_ok=True)
         
         # Generate a timestamp for the backup
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        current_timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         
         # Create backup filename
-        backup_subdir = os.path.join(parent_directory, "Ressources", "Work", "backups", f"backup_{timestamp}")
+        new_backup_subdir = os.path.join(backup_root_dir, f"backup_{current_timestamp}")
         
-        list_of_subdir = [os.path.join(dirpath, dirname) for dirpath, dirnames, _ in os.walk(self.backup_dir) for dirname in dirnames]
-        if len(list_of_subdir)>=1:
-            difference_bool = False #check if there's been any difference since the last backup, if not no need to create a new backup
-            for file_path in [self.history_of_deleted_files_path, self.file_url_db_path, self.save_changes_db_file_path, self.work_db_path]:
-                filename = os.path.relpath(file_path, os.path.join(parent_directory, "Ressources", "Work"))
-                reference_subdir = sorted(list_of_subdir)[-1]
-                backup_file_path = os.path.join(reference_subdir, filename)
-                if not filecmp.cmp(file_path, backup_file_path):
-                    difference_bool = True
-        else : difference_bool = True
+        # Get all existing backup subdirectories
+        existing_backup_subdirs = [os.path.join(dirpath, dirname) 
+                                for dirpath, dirnames, _ in os.walk(backup_root_dir) 
+                                for dirname in dirnames]
         
-        if difference_bool:
-            os.makedirs(backup_subdir, exist_ok=True)
+        # Get all files to backup from source directory
+        files_to_backup = []
+        for root, dirs, files in os.walk(source_directory):
+            for file in files:
+                file_path = os.path.join(root, file)
+                files_to_backup.append(file_path)
+        
+        # Check if backup is needed
+        backup_needed = True
+        
+        if len(existing_backup_subdirs) >= 1:
+            # Get the most recent backup directory
+            most_recent_backup_dir = sorted(existing_backup_subdirs)[-1]
             
-            for file_path in [self.history_of_deleted_files_path, self.file_url_db_path, self.save_changes_db_file_path, self.work_db_path]:
-                filename = os.path.relpath(file_path, parent_directory)
-                backup_file_path = os.path.join(backup_subdir, filename)
-                
-                # Create a backup of the original files
-                if os.path.exists(filename):
-                    shutil.copy2(filename, backup_file_path)
+            # Get all files in the most recent backup
+            backup_files_set = set()
+            for root, dirs, files in os.walk(most_recent_backup_dir):
+                for file in files:
+                    relative_path = os.path.relpath(os.path.join(root, file), most_recent_backup_dir)
+                    backup_files_set.add(relative_path)
+            
+            # Get all current files that should be backed up
+            current_files_set = set()
+            current_files_dict = {}  # Store actual paths for comparison
+            
+            for file_path in files_to_backup:
+                if os.path.exists(file_path):
+                    relative_filename = os.path.relpath(file_path, source_directory)
+                    current_files_set.add(relative_filename)
+                    current_files_dict[relative_filename] = file_path
+            
+            # Compare file sets - backup needed if sets are different
+            if current_files_set != backup_files_set:
+                backup_needed = True
+            else:
+                # Sets are the same, now compare file contents
+                backup_needed = False
+                for relative_filename in current_files_set:
+                    current_file_path = current_files_dict[relative_filename]
+                    backup_file_path = os.path.join(most_recent_backup_dir, relative_filename)
+                    
+                    # Compare file contents
+                    if not filecmp.cmp(current_file_path, backup_file_path):
+                        backup_needed = True
+                        break
+        
+        # Create backup if needed
+        if backup_needed:
+            os.makedirs(new_backup_subdir, exist_ok=True)
+            
+            for file_path in files_to_backup:
+                if os.path.exists(file_path):
+                    relative_filename = os.path.relpath(file_path, source_directory)
+                    backup_file_path = os.path.join(new_backup_subdir, relative_filename)
+                    
+                    # Create directory structure if needed
+                    backup_file_dir = os.path.dirname(backup_file_path)
+                    if backup_file_dir:
+                        os.makedirs(backup_file_dir, exist_ok=True)
+                    
+                    # Create a backup of the original files
+                    shutil.copy2(file_path, backup_file_path)
                     # print(f"Created backup: {backup_file_path}")
+            
+            print(f"Backup created: {new_backup_subdir}")
+            return True
+        else:
+            print(f"No backup needed for {source_directory} - files are identical to the most recent backup")
+            return False
+
+    def backups(self):
+        """
+        Create backups for all directories in self.ressources
+        """
+        # Get all subdirectories in self.ressources
+        resource_subdirs = []
+        for item in os.listdir(self.ressources):
+            item_path = os.path.join(self.ressources, item)
+            if os.path.isdir(item_path) and item!="backups":
+                resource_subdirs.append(item_path)
+                
+        self.backups_dir = os.path.join(self.ressources, "backups")
+        # Create backup for each subdirectory
+        backup_created = False
+        for subdir in resource_subdirs:
+            subdir_name = os.path.basename(subdir)
+            backup_dir_for_subdir = os.path.join(self.backups_dir, subdir_name)
+            
+            if self._create_backup_for_directory(subdir, backup_dir_for_subdir):
+                backup_created = True
+        
+        if backup_created:
+            print("Backup process completed - some directories were backed up")
+        else:
+            print("Backup process completed - no directories needed backup")
      
     def change_master(self, new_master):
         self.master_history += [self.master]
@@ -419,7 +750,7 @@ class Main:
         
     def comeback_master(self):
         self.master = self.master_history.pop()
-        print("new_window=False")
+        # print("new_window=False")
         self.initialisation(new_window=False)  
         
     def save_interesting_object_from_previous_window(self): # cannot deepcopy tkinter things
@@ -436,7 +767,7 @@ class NavigationManager:
 
     def __init__(self, new_window=True):
         if new_window:
-            print("new window", "\n")
+            # print("new window", "\n")
             # Create a new history list for new window
             self.history = []
             self.current_page = None
@@ -444,7 +775,7 @@ class NavigationManager:
             self.current_kwargs = None
             NavigationManager._instances.append(self)
         else:
-            print("remove window", "\n")
+            # print("remove window", "\n")
             # Remove the last instance
             if len(NavigationManager._instances) >= 1:
                 # print("Remove the last instance")
@@ -459,7 +790,7 @@ class NavigationManager:
                 self.current_args = previous.current_args
                 self.current_kwargs = previous.current_kwargs
             else:
-                print("Start Fresh")
+                # print("Start Fresh")
                 # If no previous window exists, start fresh
                 self.history = []
                 self.current_page = None
@@ -522,8 +853,8 @@ class ButtonManager:
         self.main = main
 
     def create_cbbx_from_table_name(self, frame, table_name, all_item=False, pack=True, **kwargs):
-        if table_name == "convention":
-            item_data = self.main.cursor.execute(self.dropdown_convention_query()).fetchall()
+        if table_name in ["convention", "anime", "franchise"] : 
+            item_data = self.main.cursor.execute(getattr(self, f"dropdown_{table_name}_query")()).fetchall()
         else:
             query = f"SELECT id_{table_name}, {table_name} FROM {table_name} ORDER BY {table_name}"
             if table_name == "PG" : query = query.replace(f"ORDER BY {table_name}", "")
@@ -540,14 +871,80 @@ class ButtonManager:
         if pack: artist_combobox.pack(side="left", padx=5, fill="x", expand=True)
         return artist_combobox
     
-    def dropdown_convention_query(self):
-        query = """
+    def dropdown_convention_query(self, select_add="", **kwargs):
+        query = f"""
             SELECT 
                 convention.id_convention,
                 convention_name.convention_name || ', ' || convention.date
+                {select_add}
             FROM convention
             JOIN convention_name ON convention_name.id_convention_name = convention.id_convention_name
             ORDER BY convention_name.convention_name, convention.date DESC
+        """
+        return (query)
+    
+    def dropdown_anime_query(self, best=False, select_add="", **kwargs):
+        query_add = ''
+        list_of_language = ['VF', 'VA', 'VJ']
+        for language in list_of_language: 
+            query_add += f"""franchise.franchise_{language}
+                    || ' ('  
+                    || COALESCE(anime.season_or_film_number, '')
+                    || ' - ' 
+                    || type.type
+                    || ') - ' 
+                    || COALESCE(anime.season_or_film_name, '')"""
+            if language != list_of_language[-1]:
+                query_add += f"""
+                    || ',   '
+                    ||"""
+        query = f"""
+                SELECT 
+                    anime.id_anime, {query_add}{select_add}
+                    {", anime__press.rating AS rating" if best else ""}
+                FROM anime
+                JOIN franchise ON franchise.id_franchise = anime.id_franchise
+                JOIN type ON anime.id_type = type.id_type
+                ORDER BY franchise.franchise_{list_of_language[0]}, anime.season_or_film_number
+        """
+        return (query)
+     
+    def dropdown_franchise_query(self, select_add="", **kwargs):
+        best = kwargs.get("best", False)
+        query_add = ''
+        list_of_language = ['VF', 'VA', 'VJ']
+        for language in list_of_language: 
+            query_add += f"""franchise.franchise_{language}"""
+            if language != list_of_language[-1]:
+                query_add += f"""
+                    || ',   '
+                    ||"""
+        function = "MAX" if kwargs.get("max") else "AVG"
+
+        if best:
+            if function == "AVG":
+                rating_expr = f"""
+                    CASE 
+                        WHEN ROUND(AVG(anime__press.rating), 1) = 10.0 THEN 10 
+                        ELSE ROUND(AVG(anime__press.rating), 1) 
+                    END AS rating
+                """
+            else:  # MAX
+                rating_expr = f"""
+                    CASE 
+                        WHEN MAX(anime__press.rating) = 10 THEN 10 
+                        ELSE MAX(anime__press.rating) 
+                    END AS rating
+                """
+        else:
+            rating_expr = ""
+
+        query = f"""
+            SELECT 
+                franchise.id_franchise, {query_add}{select_add}
+                {"," + rating_expr if best else ""}
+            FROM franchise
+            ORDER BY franchise.franchise_{list_of_language[0]}
         """
         return (query)
     
@@ -560,8 +957,8 @@ class ButtonManager:
             file_path = os.path.join(parent_directory, relative_path)
             if os.path.exists(file_path):
                 try:
-                    work = Image.open(file_path)
-                    work.show()  # Opens in default viewer
+                    artwork = Image.open(file_path)
+                    artwork.show()  # Opens in default viewer
                     pyautogui.press("f11")
                 except Exception as e:
                     print(f"Error opening image: {e}")
@@ -616,7 +1013,7 @@ class AddEditManager:
         self.new_window = self.main.new_window
         self.default_font = self.main.default_font
 
-        self.ctklable_width = 250    
+        self.ctklable_width = 350    
         
     def _show_add_edit_item(self):
         self.add_item_entries = {}
@@ -646,11 +1043,11 @@ class AddEditManager:
     def create_form(self, table_name, item_data=None):
         form_frame = ctk.CTkFrame(self.frame_main_content, fg_color="transparent")
         form_frame.pack(pady=10, padx=5, fill="x")
-        self.first_media_field = True
+        self.first_image_field = True
         
         fields = list(self.main.field_positions[table_name].keys())
-        if "work" == table_name and item_data:        
-            if 1 == item_data[self.main.field_positions["work"]["id_convention"]]:
+        if "artwork" == table_name and item_data:        
+            if 1 == item_data[self.main.field_positions["artwork"]["id_convention"]]:
                 for field in ["id_size", "numerotation"] : fields.remove(field)
         self.add_item_entries[table_name] = {}
         for index, field in enumerate(fields):
@@ -662,44 +1059,100 @@ class AddEditManager:
 
         if table_name == "artist" and item_data is not None:
             id_artist = item_data[self.main.field_positions[table_name]["id_artist"]]  
-            self.display_work_of_artist(table_name, id_artist)
+            self.display_artwork_of_artist(table_name, id_artist)
             
         if table_name == "album" and item_data is not None:
             id_album = item_data[self.main.field_positions[table_name]["id_album"]]  
-            self.display_work_of_album(table_name, id_album)
+            self.display_artwork_of_album(table_name, id_album)
+            
+        if table_name == self.main.db_name and table_name != "artwork":
+            # Create a main grid for image fields
+            self.image_bitable_grid = ctk.CTkFrame(self.frame_main_content, fg_color="blue")
+            self.image_bitable_grid.pack(fill="both", expand=True, padx=10, pady=10)
+            self.image_bitable_grid.grid_columnconfigure((0,1,2,3), weight=1)
+            self.image_bitable_grid.grid_rowconfigure((0,1,2), weight=1)
+            
+            # Track image field positions
+            self.image_bitable_grid_row = 0
+            self.image_bitable_grid_col = 0
+            bitable_grid_frame = ctk.CTkFrame(self.image_bitable_grid, corner_radius=10)
+            bitable_grid_frame.grid(row=self.image_bitable_grid_row, 
+                            column=self.image_bitable_grid_col, 
+                            padx=5, pady=5, 
+                            sticky="nsew")
+            
+            bitable_name = f"{table_name}__image"
+            # For bitable: get existing images from database
+            if item_data:
+                query = f"""
+                SELECT image.id_image 
+                FROM image 
+                JOIN {bitable_name} ON image.id_image = {bitable_name}.id_image 
+                WHERE {bitable_name}.id_{self.main.db_name} = ?
+                """
+                existing_images = self.main.cursor.execute(query, (item_data[self.main.field_positions[table_name][f'id_{table_name}']],))
+                selected_image_id = [row[0] for row in existing_images] if existing_images else []
+                print(query, item_data[self.main.field_positions[table_name][f'id_{table_name}']], selected_image_id)
+            else:
+                selected_image_id = []
+                
+            if bitable_name not in self.add_item_entries:
+                self.add_item_entries[bitable_name] = {}
+                self.add_item_entries[bitable_name][f"id_{self.main.db_name}"] = []
+                self.add_item_entries[bitable_name]["id_image"] = []
+            self.add_item_entries[bitable_name]["id_image"].extend(selected_image_id)
+                
+            for image_id in selected_image_id:
+                # Modify create_image_field to use grid frame
+                self.create_image_field(table_name, field, item_data, container=bitable_grid_frame, image_id=image_id, media_name__image=True)
+                
+                # Update grid position
+                self.image_bitable_grid_col += 1
+                if self.image_bitable_grid_col > 3:
+                    self.image_bitable_grid_col = 0
+                    self.image_bitable_grid_row += 1
+                    
+                bitable_grid_frame = ctk.CTkFrame(self.image_bitable_grid, corner_radius=10)
+                bitable_grid_frame.grid(row=self.image_bitable_grid_row, 
+                            column=self.image_bitable_grid_col, 
+                            padx=5, pady=5, 
+                            sticky="nsew")
+                    
+            self.create_image_field(table_name, field, item_data, container=bitable_grid_frame, media_name__image=True)
+                    
 
     def create_field(self, form_frame, table_name, field, item_data, bitable_name=False):
-        if self.utils.is_media_field(table_name, field):
-            if self.first_media_field: 
-                self.create_media_field(table_name, field, item_data, bitable_name=bitable_name)
+        if self.utils.is_image_field(table_name, field):
+            if self.first_image_field: 
+                self.create_image_field(table_name, field, item_data, bitable_name=bitable_name)
+                self.first_image_field = False
                 
-                # Create a main grid for media fields
-                self.media_grid = ctk.CTkFrame(self.frame_main_content)
-                self.media_grid.pack(fill="both", expand=True, padx=10, pady=10)
-                self.media_grid.grid_columnconfigure((0,1,2,3), weight=1)
-                self.media_grid.grid_rowconfigure((0,1,2), weight=1)
-                
-                # Track media field positions
-                self.media_grid_row = 0
-                self.media_grid_col = 0
-                self.first_media_field = False
+                # Track image field positions
+                self.image_grid_row = 0
+                self.image_grid_col = 0
                 
             else:
-                # Grid media fields
-                grid_frame = ctk.CTkFrame(self.media_grid, corner_radius=10)
-                grid_frame.grid(row=self.media_grid_row, 
-                                column=self.media_grid_col, 
+                # Create a main grid for image fields
+                self.image_grid = ctk.CTkFrame(self.frame_main_content, fg_color="red")
+                self.image_grid.pack(fill="both", expand=True, padx=10, pady=10)
+                self.image_grid.grid_columnconfigure((0,1,2,3), weight=1)
+                self.image_grid.grid_rowconfigure((0,1,2), weight=1)
+                
+                # Grid image fields
+                grid_frame = ctk.CTkFrame(self.image_grid, corner_radius=10)
+                grid_frame.grid(row=self.image_grid_row, 
+                                column=self.image_grid_col, 
                                 padx=5, pady=5, 
                                 sticky="nsew")
                 
-                # Modify create_media_field to use grid frame
-                self.create_media_field(table_name, field, item_data, container=grid_frame)
+                # Modify create_image_field to use grid frame
+                self.create_image_field(table_name, field, item_data, container=grid_frame)
                 
                 # Update grid position
-                self.media_grid_col += 1
-                if self.media_grid_col > 3:
-                    self.media_grid_col = 0
-                    self.media_grid_row += 1
+                self.image_grid_col += 1
+                if self.image_grid_col > 3:
+                    self.image_grid_col = 0
+                    self.image_grid_row += 1
         
         else:
             row = ctk.CTkFrame(form_frame, fg_color="transparent")
@@ -758,22 +1211,22 @@ class AddEditManager:
         edit_button = ctk.CTkButton(
             row, 
             text="Edit", 
-            command=lambda: self.main.show_work_tables(second_page=self.utils.table_name_to_name(foreign_table)), # no need navigate to, already used in def of show_work_tables 
+            command=lambda: self.main.show_generic_tables(second_page=self.utils.table_name_to_name(foreign_table)), # no need navigate to, already used in def of show_generic_tables 
             width=100, 
             font=self.default_font
         )
 
-        edit_button.bind("<Button-2>", lambda event: self.main.show_work_tables(second_page=self.utils.table_name_to_name(foreign_table),
+        edit_button.bind("<Button-2>", lambda event: self.main.show_generic_tables(second_page=self.utils.table_name_to_name(foreign_table),
             new_window=self.new_window.show_in_new_window()[0]))
         edit_button.pack(side="left", padx=5, pady=0)
         edit_button.pack(side="left", padx=5, pady=0)
            
     def get_foreign_key_value(self, table_name, field, id):
-        if table_name=="convention":
-            query = self.button_manager.dropdown_convention_query().split("ORDER")
+        if table_name in ["convention", "anime", "franchise"] : 
+            query = getattr(self.button_manager, f"dropdown_{table_name}_query")().split("ORDER")
             query = query[0].replace(f"{table_name}.id_{table_name},", "") + f"WHERE {table_name}.id_{table_name} = ?" + "ORDER" + query[1]
         else : query = f"SELECT {table_name} FROM {table_name} WHERE {field} = ?"
-        # print(query, (id,), self.main.cursor.execute(query, (id,)).fetchone())
+        print(query, (id,), self.main.cursor.execute(query, (id,)).fetchone())
         data = self.main.cursor.execute(query, (id,)).fetchone()[0]
         return data
     
@@ -786,33 +1239,40 @@ class AddEditManager:
         if bitable_name : self.add_item_entries[table_name][field].append(var)
         else : self.add_item_entries[table_name][field] = var
 
-    def create_media_field(self, table_name, field, item_data, preview_label=None, container=None, bitable_name=False):
+    def create_image_field(self, table_name, field, item_data, preview_label=None, container=None, bitable_name=False, image_id=None, media_name__image=False):
         if container is None:
             container = ctk.CTkFrame(self.frame_main_content)
             container.pack(pady=10)
             
         # Use provided preview_label and container, or create default ones
         if preview_label is None:
-            preview_label = ctk.CTkLabel(container, text="No work selected", width=200, height=200, font=self.main.font_button)
+            preview_label = ctk.CTkLabel(container, text="No image selected", width=200, height=200, font=self.main.font_button)
             preview_label.pack(pady=10)
         
-        
-        # Existing media field logic
-        if item_data:
-            selected_work_path = item_data[self.main.field_positions[table_name][field]]
-        else : 
-            selected_work_path = None
-        if bitable_name:
-            self.add_item_entries[table_name][field].append(selected_work_path)
-        else:
-            self.add_item_entries[table_name][field] = selected_work_path
+        if image_id is None:
+            # Original single field logic
+            if item_data:
+                selected_image_path = item_data[self.main.field_positions[table_name][field]]
+            else : 
+                selected_image_path = None
+            self.add_item_entries[table_name][field] = selected_image_path
             
-        if selected_work_path : self.update_work_preview(selected_work_path, preview_label)
+        # Update preview
+        if image_id is not None:
+            selected_image_path = self.main.cursor.execute("""SELECT image.image FROM image WHERE image.id_image = ?""", (image_id,)).fetchone()[0]
+            self.update_image_preview(selected_image_path, preview_label)
+        elif selected_image_path:
+            self.update_image_preview(selected_image_path, preview_label)
+        else:
+            preview_label.configure(text="No images selected")
         
         # Button within the container
+        button_text = "Add Image" if bitable_name else "Select Work"
+        command = lambda: self.select_image(table_name, field, preview_label, media_name__image=media_name__image)
+        
         button = ctk.CTkButton(container, 
-                            text="Select Work", 
-                            command=lambda: self.select_work(table_name, field, preview_label), 
+                            text=button_text, 
+                            command=command, 
                             font=self.main.font_button)
         button.pack(side="bottom", pady=5)
 
@@ -820,7 +1280,7 @@ class AddEditManager:
         entry = ctk.CTkEntry(row, font=self.default_font)
         if item_data:
             placeholder = str(item_data[self.main.field_positions[table_name][field]])
-            if placeholder is None : placeholder = ""
+            if placeholder is None or placeholder=="None" : placeholder = ""
             entry.insert(0, placeholder)
         entry.pack(side="left", expand=True, fill="x", padx=(5,0))
         if bitable_name : self.add_item_entries[table_name][field].append(entry)
@@ -832,8 +1292,8 @@ class AddEditManager:
             if not any(name in bitable_name for name in self.main.list_of_table_name_with_displayed_bitable[table_name]):
                 list_of_foreign_table_name.append(self.utils.get_foreign_table_name_from_bitable_name(bitable_name, table_name))
         
-        if "work" == table_name and item_data:        
-            if "Photography" == self.main.cursor.execute("SELECT work_type FROM work_type WHERE id_work_type = ?", (item_data[self.main.field_positions["work"]["id_work_type"]],)).fetchall()[0][0]:
+        if "artwork" == table_name and item_data:        
+            if "Photography" == self.main.cursor.execute("SELECT artwork_type FROM artwork_type WHERE id_artwork_type = ?", (item_data[self.main.field_positions["artwork"]["id_artwork_type"]],)).fetchall()[0][0]:
                 for table in ["aesthetic", "technique"] : list_of_foreign_table_name.remove(table)
             
         cbbx = StyledAutocompleteCombobox(
@@ -842,7 +1302,7 @@ class AddEditManager:
             values=list_of_foreign_table_name,
             command=lambda foreign_table_name : self.create_n_n_relation_field(form_frame, table_name, foreign_table_name, item_data),
             dropdown_height=350, 
-            width=250, 
+            width=self.ctklable_width, 
             dropdown_in_frame=False, 
             pack=False, 
             all_item=True
@@ -850,16 +1310,15 @@ class AddEditManager:
         cbbx.pack(side="left", padx=5)
             
             
-
     def create_n_n_relation_field(self, form_frame, table_name, foreign_table_name, item_data):
-        bitable_name = self.utils.get_bitable_name_from_foreign_table_name (table_name, foreign_table_name)
+        bitable_name = self.utils.get_bitable_name_from_foreign_table_name(table_name, foreign_table_name)
         row = ctk.CTkFrame(form_frame, fg_color="transparent")
         row.pack(fill="x", pady=5, padx=0)
 
         label_frame = ctk.CTkFrame(row, fg_color=("gray81", "gray19"))
         label_frame.pack(side="left", anchor="n", padx=5, pady=5)
         label = self.utils.table_name_to_name(foreign_table_name)
-        ctk.CTkLabel(label_frame, text=label, width=self.ctklable_width, font=self.default_font).pack(padx=2, pady=2)
+        ctk.CTkLabel(label_frame, text=label, width=self.ctklable_width-150, font=self.default_font).pack(padx=2, pady=2)
 
         self.add_item_entries[bitable_name] = {}
         fields = list(self.main.field_positions[bitable_name].keys())
@@ -873,83 +1332,93 @@ class AddEditManager:
         entries_container = ctk.CTkFrame(entries_plus_container, fg_color="transparent")
         entries_container.pack(side="top", fill="x", expand=True, padx=0, pady=0)
 
+        # list_part_foreign_table_name = foreign_table_name.split("__")
+        # if len(list_part_foreign_table_name) > 1:
+        #     for part_foreign_table_name in list_part_foreign_table_name : 
         if item_data:
-            related_items = self.get_related_items(table_name, foreign_table_name, item_data[0])
+            related_items = self.get_related_items(table_name, foreign_table_name, bitable_name, item_data[0])
             if related_items == []:
-                self.create_n_n_entry(entries_container, bitable_name, foreign_table_name)
+                self.create_n_n_entry(entries_container, table_name, bitable_name, foreign_table_name)
             else:
                 for related_item in related_items:
-                    self.create_n_n_entry(entries_container, bitable_name, foreign_table_name, related_item)
-        else : self.create_n_n_entry(entries_container, bitable_name, foreign_table_name)
+                    self.create_n_n_entry(entries_container, table_name, bitable_name, foreign_table_name, related_item)
+        else : self.create_n_n_entry(entries_container, table_name, bitable_name, foreign_table_name)
+        # else :  self.create_n_n_entry(entries_container, table_name, bitable_name, foreign_table_name)
 
         # Ajout d'un bouton pour créer une nouvelle entrée
-        ctk.CTkButton(entries_plus_container, text="+", width=35, font=self.default_font, command=lambda: self.create_n_n_entry(entries_container, bitable_name, foreign_table_name)).pack(side="top", anchor="w", padx=(5,0), pady=0)
+        ctk.CTkButton(entries_plus_container, text="+", width=35, font=self.default_font, command=lambda: self.create_n_n_entry(entries_container, table_name, bitable_name, foreign_table_name)).pack(side="top", anchor="w", padx=(5,0), pady=0)
 
-    def create_n_n_entry(self, container, bitable_name, foreign_table_name, related_item=None):
+    def create_n_n_entry(self, container, table_name, bitable_name, foreign_table_name, related_item=None):
         new_container = ctk.CTkFrame(container, fg_color=("gray89", "gray11"))
         new_container.pack(fill="x", pady=(0,10), padx=(0,5))
 
         minus_frame = ctk.CTkFrame(new_container, fg_color="transparent", corner_radius=8)
         minus_frame.pack(side="left", anchor="n", pady=0)
 
-        ctk.CTkButton(minus_frame, text="-", width=35, font=self.default_font, command=lambda: self.remove_n_n_entry(new_container, bitable_name, foreign_table_name, entry)).pack(side="left", padx=(5,0), pady=5)
+        ctk.CTkButton(minus_frame, text="-", width=35, font=self.default_font, command=lambda: self.remove_n_n_entry(new_container, table_name, bitable_name, foreign_table_name, entry)).pack(side="left", padx=(5,0), pady=5)
         
-        secondary_entry_frame = ctk.CTkFrame(new_container, fg_color="transparent", corner_radius=8)
+        secondary_entry_frame = ctk.CTkFrame(new_container, corner_radius=8, fg_color="green")#"transparent")
         secondary_entry_frame.pack(side="left", fill="x", pady=0, expand=True)
 
-        row = ctk.CTkFrame(secondary_entry_frame, fg_color="transparent")
-        row.pack(fill="x", pady=0, padx=0)
+        for i, part_foreign_table_name in enumerate(foreign_table_name.split("__"),0):
+            row = ctk.CTkFrame(secondary_entry_frame, fg_color="blue")#, fg_color="transparent")
+            row.pack(fill="x", pady=0, padx=0)
+            
+            label_frame = ctk.CTkFrame(row, fg_color="red")#, fg_color=("gray81", "gray19"))
+            label_frame.pack(side="left", anchor="n", padx=5, pady=5)
+            label = self.utils.table_name_to_name(part_foreign_table_name)
+            ctk.CTkLabel(label_frame, text=label, width=self.ctklable_width, font=self.default_font).pack(padx=2, pady=2)
         
-        label_frame = ctk.CTkFrame(row, fg_color=("gray81", "gray19"))
-        label_frame.pack(side="left", anchor="n", padx=5, pady=5)
-        label = self.utils.table_name_to_name(foreign_table_name)
-        ctk.CTkLabel(label_frame, text=label, width=self.ctklable_width, font=self.default_font).pack(padx=2, pady=2)
+            value_frame = ctk.CTkFrame(row, fg_color="yellow")#"transparent")
+            value_frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
+            entry = self.button_manager.create_cbbx_from_table_name(value_frame, part_foreign_table_name, all_item=False)
+            entry.pack(side="top", expand=True, fill="x", padx=(5,0), pady=0)         
 
-        value_frame = ctk.CTkFrame(row, fg_color="transparent")
-        value_frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
-        entry = self.button_manager.create_cbbx_from_table_name(value_frame, foreign_table_name, all_item=False)
-        entry.pack(side="top", expand=True, fill="x", padx=0, pady=0)         
+            edit_button = ctk.CTkButton(
+                row, 
+                text="Edit", 
+                command=lambda: self.main.show_generic_tables(second_page=self.utils.table_name_to_name(part_foreign_table_name)), # no need navigate to, already used in def of show_generic_tables 
+                width=100, 
+                font=self.default_font
+            )
 
-        edit_button = ctk.CTkButton(
-            row, 
-            text="Edit", 
-            command=lambda: self.main.show_work_tables(second_page=self.utils.table_name_to_name(foreign_table_name)), # no need navigate to, already used in def of show_work_tables 
-            width=100, 
-            font=self.default_font
-        )
-
-        edit_button.bind("<Button-2>", lambda event: self.main.show_work_tables(second_page=self.utils.table_name_to_name(foreign_table_name),
-            new_window=self.new_window.show_in_new_window()[0]))
-        edit_button.pack(side="left", padx=5, pady=0)
-        edit_button.pack(side="left", padx=5, pady=0)
+            edit_button.bind("<Button-2>", lambda event: self.main.show_generic_tables(second_page=self.utils.table_name_to_name(part_foreign_table_name),
+                new_window=self.new_window.show_in_new_window()[0]))
+            edit_button.pack(side="left", padx=5, pady=0)
+            edit_button.pack(side="left", padx=5, pady=0)
+            
+            if related_item:
+                id_value, value = related_item[i*2], related_item[1+i*2]
+                entry.set(value)
+                entry.selected_id = id_value
+                
+            self.add_item_entries[bitable_name][f"id_{part_foreign_table_name}"].append(entry)
 
         if related_item:
-            id_value, value = related_item[0], related_item[1]
-            entry.set(value)
-            entry.selected_id = id_value
-
             fields = list(self.main.field_positions[bitable_name].keys())
             for field in fields:
                 if not self.utils.is_bitable_key(bitable_name, field):
-                    self.create_field(secondary_entry_frame, bitable_name, field, related_item[2:], bitable_name=True)
+                    self.create_field(secondary_entry_frame, bitable_name, field, related_item[len(foreign_table_name.split("__"))*2:], bitable_name=True)
         else:
             fields = list(self.main.field_positions[bitable_name].keys())
             for field in fields:
                 if not self.utils.is_bitable_key(bitable_name, field):
                     self.create_field(secondary_entry_frame, bitable_name, field, None, bitable_name=True)
 
-        self.add_item_entries[bitable_name][f"id_{foreign_table_name}"].append(entry)
 
         return entry
 
-    def remove_n_n_entry(self, row, bitable_name, foreign_table_name, entry):
+    def remove_n_n_entry(self, row, table_name, bitable_name, foreign_table_name, entry):
         # Supprimer l'entrée de la liste
-        index = self.add_item_entries[bitable_name][f"id_{foreign_table_name}"].index(entry)
+        print(self.add_item_entries[bitable_name])
+        print(entry)
+        part_foreign_table_name = foreign_table_name.split("__")[-1]
+        index = self.add_item_entries[bitable_name][f"id_{part_foreign_table_name}"].index(entry)
         for field in self.add_item_entries[bitable_name].keys():
-            table_name = self.utils.get_foreign_table_name_from_bitable_name(bitable_name, foreign_table_name)
-            if not self.utils.is_primary_key(table_name, field):
+            if not self.utils.is_primary_key(table_name, field) and not self.utils.is_primary_key(bitable_name, field):
                 self.add_item_entries[bitable_name][field].pop(index)
-        
+        print(self.add_item_entries[bitable_name])
+            
         # Supprimer le widget row
         parent_frame = row.master  # Obtenir le frame parent
         row.destroy()
@@ -1015,7 +1484,7 @@ class AddEditManager:
             
             for new_id in id_range:
                 if self.check_id_exists(table_name, new_id): return new_id
-                else : return None
+            return None
 
         def raise_error_if_no_new_id(new_id):
             if new_id is None:
@@ -1043,7 +1512,9 @@ class AddEditManager:
     def check_id_exists(self, table_name, id):
         try:
             query = f"SELECT COUNT(*) FROM {table_name} WHERE id_{table_name} = ?"
+            # print(query, (id,))
             count = self.main.cursor.execute(query, (id,)).fetchone()[0]
+            # print(count)
             return count > 0
         except sqlite3.Error as e:
             return False
@@ -1088,7 +1559,7 @@ class AddEditManager:
                 if self.utils.is_foreign_key(table_name, field):
                     if self.add_item_entries[table_name][field] : data[table_name][field] = self.add_item_entries[table_name][field].get_id()
                     else : data[table_name][field] = 1
-                elif self.utils.is_media_field(table_name, field):
+                elif self.utils.is_image_field(table_name, field):
                     data[table_name][field] = self.add_item_entries[table_name][field]
                 elif self.utils.is_boolean_field(table_name, field):
                     boolean_value = self.add_item_entries[table_name][field].get()
@@ -1108,7 +1579,8 @@ class AddEditManager:
                         if self.utils.is_bitable_key(bitable_name, field):
                             for entry in self.add_item_entries[bitable_name][field]:
                                 data[bitable_name][f"id_{table_name}"].append(id)
-                                data[bitable_name][field].append(entry.get_id())
+                                if isinstance(entry, int): data[bitable_name][field].append(entry) #for {self.media.db_name}__image since image.image is inserted and i have to put the value of the id in the bitable
+                                else : data[bitable_name][field].append(entry.get_id())
                         else :
                             for entry in self.add_item_entries[bitable_name][field]:
                                 data[bitable_name][field].append(entry.get())
@@ -1153,7 +1625,7 @@ class AddEditManager:
                         else:
                             raise ValidationCancelled("User cancelled the operation")
             
-            condition = self.main.field_conditions[table_name].get(field)
+            conditions = self.main.field_conditions[table_name].get(field)
             type = self.main.field_types[table_name].get(field)
             
             if value is None or value == "" or value == "None":
@@ -1166,81 +1638,82 @@ class AddEditManager:
                     value = int(value)
                 except ValueError:
                     raise ValueError(f"{field} must be a valid integer")
-                
-            if condition == "(!)" or condition == "(path)":
-                if not self.is_unique(table_name, field, value, id):
-                    raise ValueError(f"{field} must be unique")
-            elif isinstance(condition, str) and "(" in condition and ")" in condition:
-                if condition == "(YYYY-MM-DD)":
-                    try:
-                        year, month, day = value.split("-")
-                        if int(year) > 2030:
-                            raise ValueError(f"{year} is above 2030")
-                        if int(month) > 12:
-                            raise ValueError(f"{month} is above 12")
-                        if int(day) > 31:
-                            raise ValueError(f"{day} is above 31")
-                    except:
-                        raise ValueError(f"{value} is not in format YYYY-MM-DD")
-                        
-                elif condition == "(YYYY-MM)":
-                    try:
-                        year, month = value.split("-")
-                        if int(year) > 2030:
-                            raise ValueError(f"{year} is above 2030")
-                        if int(month) > 12:
-                            raise ValueError(f"{month} is above 12")
-                    except:
-                        raise ValueError(f"{value} is not in format YYYY-MM")
-                        
-                elif condition == "(YYYY)":
-                    try:
-                        if int(value) > 2030:
-                            raise ValueError(f"{value} is above 2030")
-                    except:
-                        raise ValueError(f"{value} is not in format YYYY")
-                        
-                elif condition == "(HH-MM)":
-                    try:
-                        hours, minutes = value.split("-")
-                        if int(hours) > 24:
-                            raise ValueError(f"{hours} is above 24")
-                        if int(minutes) > 60:
-                            raise ValueError(f"{minutes} is above 60")
-                    except:
-                        raise ValueError(f"{value} is not in format HH-MM")
-                        
-                elif condition == "(HH-MM-SS)":
-                    try:
-                        hours, minutes, secondes = value.split("-")
-                        if int(hours) > 24:
-                            raise ValueError(f"{hours} is above 24")
-                        if int(minutes) > 60:
-                            raise ValueError(f"{minutes} is above 60")
-                        if int(secondes) > 60:
-                            raise ValueError(f"{secondes} is above 60")
-                    except:
-                        raise ValueError(f"{value} is not in format HH-MM-SS")
-                        
-                elif condition == "(url)":
-                    if value[:8] != "https://":
-                        raise ValueError(f"{value} is not an url")
-                        
-                else:  # Handle number range validation
-                    try:
-                        min_val, max_val = map(int, condition[1:-1].split("-"))
-                        if not isinstance(value, int):
-                            value = int(value)  # Convert to int if not already
-                        if not (min_val <= value <= max_val):
-                            raise ValueError(f"{field} must be between {min_val} and {max_val}")
-                    except ValueError as e:
-                        # Only pass if it's not a range condition
-                        if "-" not in condition:
-                            pass
-                        else:
-                            # Re-raise the error for range validation failures
-                            raise ValueError(f"{field} must be a valid number between {min_val} and {max_val}")
-                        
+
+            for condition in conditions : 
+                if condition == "(!)" or condition == "(path)":
+                    if not self.is_unique(table_name, field, value, id):
+                        raise ValueError(f"{field} must be unique")
+                elif isinstance(condition, str) and "(" in condition and ")" in condition:
+                    if condition == "(YYYY-MM-DD)":
+                        try:
+                            year, month, day = value.split("-")
+                            if int(year) > 2030:
+                                raise ValueError(f"{year} is above 2030")
+                            if int(month) > 12:
+                                raise ValueError(f"{month} is above 12")
+                            if int(day) > 31:
+                                raise ValueError(f"{day} is above 31")
+                        except:
+                            raise ValueError(f"{value} is not in format YYYY-MM-DD")
+                            
+                    elif condition == "(YYYY-MM)":
+                        try:
+                            year, month = value.split("-")
+                            if int(year) > 2030:
+                                raise ValueError(f"{year} is above 2030")
+                            if int(month) > 12:
+                                raise ValueError(f"{month} is above 12")
+                        except:
+                            raise ValueError(f"{value} is not in format YYYY-MM")
+                            
+                    elif condition == "(YYYY)":
+                        try:
+                            if int(value) > 2030:
+                                raise ValueError(f"{value} is above 2030")
+                        except:
+                            raise ValueError(f"{value} is not in format YYYY")
+                            
+                    elif condition == "(HH-MM)":
+                        try:
+                            hours, minutes = value.split("-")
+                            if int(hours) > 24:
+                                raise ValueError(f"{hours} is above 24")
+                            if int(minutes) > 60:
+                                raise ValueError(f"{minutes} is above 60")
+                        except:
+                            raise ValueError(f"{value} is not in format HH-MM")
+                            
+                    elif condition == "(HH-MM-SS)":
+                        try:
+                            hours, minutes, secondes = value.split("-")
+                            if int(hours) > 24:
+                                raise ValueError(f"{hours} is above 24")
+                            if int(minutes) > 60:
+                                raise ValueError(f"{minutes} is above 60")
+                            if int(secondes) > 60:
+                                raise ValueError(f"{secondes} is above 60")
+                        except:
+                            raise ValueError(f"{value} is not in format HH-MM-SS")
+                            
+                    elif condition == "(url)":
+                        if value[:8] != "https://":
+                            raise ValueError(f"{value} is not an url")
+                            
+                    else:  # Handle number range validation
+                        try:
+                            min_val, max_val = map(int, condition[1:-1].split("-"))
+                            if not isinstance(value, int):
+                                value = int(value)  # Convert to int if not already
+                            if not (min_val <= value <= max_val):
+                                raise ValueError(f"{field} must be between {min_val} and {max_val}")
+                        except ValueError as e:
+                            # Only pass if it's not a range condition
+                            if "-" not in condition:
+                                pass
+                            else:
+                                # Re-raise the error for range validation failures
+                                raise ValueError(f"{field} must be a valid number between {min_val} and {max_val}")
+                            
             return value
 
         def fill_data(data, table_name, id):
@@ -1252,9 +1725,10 @@ class AddEditManager:
             for bitable_name in self.utils.get_related_bitables(table_name):
                 if bitable_name in data.keys():
                     foreign_table_name = self.utils.get_foreign_table_name_from_bitable_name(bitable_name, table_name)
-                    nb_row = len(data[bitable_name][f"id_{foreign_table_name}"])
-                    if f"id_{table_name}" not in data[bitable_name] : data[bitable_name][f"id_{table_name}"] = nb_row*[id]
-                    if None in data[bitable_name][f"id_{foreign_table_name}"] : data[bitable_name][f"id_{foreign_table_name}"] = nb_row*[1] # it can be a none despite the fact that it is a foreign key
+                    for part_foreign_table_name in foreign_table_name.split("__"):
+                        nb_row = len(data[bitable_name][f"id_{part_foreign_table_name}"])
+                        if f"id_{table_name}" not in data[bitable_name] : data[bitable_name][f"id_{table_name}"] = nb_row*[id]
+                        if None in data[bitable_name][f"id_{part_foreign_table_name}"] : data[bitable_name][f"id_{part_foreign_table_name}"] = nb_row*[1] # it can be a none despite the fact that it is a foreign key
 
         fill_data(data, table_name, id)
         
@@ -1282,15 +1756,15 @@ class AddEditManager:
             return count <= 1
 
     def save_data(self, table_name, data, edit, id=None, include_files=False):
-        # print("save_data", data)
+        print("save_data", data)
         for table, table_data in data.items():
             if table == table_name:
                 id = self.save_main_table_data(table, table_data, edit, id)
-                print("id", id)
+                # print("id", id)
         for table, table_data in data.items():
             if table != table_name:
                 self.save_bitable_data(table_name, table, table_data, id, include_files=include_files)
-
+                
     def save_main_table_data(self, table_name, table_data, edit, id):
         table = self.db_manager.get_table(table_name)
         if edit:
@@ -1301,74 +1775,112 @@ class AddEditManager:
 
     def save_bitable_data(self, main_table, bitable_name, bitable_data, main_id, include_files=False):     
         # print("main_id", main_id)
-        # if not include_files : print("Save the data of :", bitable_name)
+        # print("bitable_data", bitable_data)
+        if not include_files: print("Save the data of :", bitable_name)
         bitable = self.db_manager.get_table(bitable_name)
+        
+        # Get the primary key field name (assuming it's the first field)
+        primary_key_field = list(bitable_data.keys())[0]  # e.g., 'id_video_game__curator'
+        
+        # Calculate number of rows from a non-empty field (not the primary key if it's empty)
+        nb_rows = 0
+        for field_data in bitable_data.values():
+            if len(field_data) > nb_rows:
+                nb_rows = len(field_data)
+        
+        # print(f"nb_rows calculated: {nb_rows}")
+        
+        # Get the maximum existing primary key value
+        max_id_query = f"SELECT MAX({primary_key_field}) FROM {bitable_name}"
+        max_id_result = self.main.cursor.execute(max_id_query).fetchone()[0]
+        next_id = (max_id_result or 0) + 1  # Handle case where table is empty (max_id_result is None)
+        
+        # Generate primary keys for new records
+        if not bitable_data[primary_key_field] or len(bitable_data[primary_key_field]) < nb_rows:
+            # Create or extend the primary key list to match nb_rows
+            bitable_data[primary_key_field] = list(range(next_id, next_id + nb_rows))
+        else:
+            # Fill in missing primary keys (None values)
+            for i, pk in enumerate(bitable_data[primary_key_field]):
+                if pk is None:
+                    bitable_data[primary_key_field][i] = next_id
+                    next_id += 1
+        
+        # print(f"Updated bitable_data: {bitable_data}")
         
         # Récupère les relations existantes
         existing_relations = set(self.main.cursor.execute(f"SELECT * FROM {bitable_name} WHERE id_{main_table} = ?", (main_id,)).fetchall())
         existing_relations = {tuple(relation) for relation in existing_relations}
-        if not include_files : print("Existing relations:", existing_relations)
-
         new_relations = set()
-        nb_rows = len(next(iter(bitable_data.values())))  # Get the number of rows
+        
         for index in range(nb_rows):
             row = tuple(bitable_data[field][index] for field in bitable_data.keys())
-            if row[1] is not None and row[1]!=1 : new_relations.add(row)
-        if not include_files : print("New relations:", new_relations)
+            # print('row', row)
+            # Now check if this is a valid relation (has required data)
+            if row[1] is not None:  # Check if foreign key is not None
+                new_relations.add(row)
 
         relations_to_delete = existing_relations - new_relations
-        if not include_files : print("Relations to delete:", relations_to_delete)
         for row in relations_to_delete:
             dict_to_delete = dict(zip(bitable_data.keys(), row))
-            bitable.delete(dict_to_delete)
+            dict_to_delete = {
+                field: value for field, value in dict_to_delete.items() 
+                if not self.main.utils.is_field(bitable_name, field)
+            }
+            bitable.delete(dict_to_delete, no_save=True)
 
         relations_to_add = new_relations - existing_relations
-        if not include_files : print("Relations to add:", relations_to_add)
         for row in relations_to_add:
             dict_to_add = dict(zip(bitable_data.keys(), row))
-            bitable.insert(dict_to_add) 
-
-        with open(self.main.save_changes_db_file_path, "a", encoding="utf-8") as f:
-            f.write(f"Main Id:  {main_id} \n")
-            f.write(f"Main Table:  {main_table} \n")
-            f.write(f"BiTable:  {bitable_name} \n")
-            f.write(f"Existing relations:  {existing_relations} \n")
-            f.write(f"New relations: {new_relations} \n")
-            f.write(f"Relations to delete: {relations_to_delete} \n")
-            f.write(f"Relations to add: {relations_to_add} \n \n")
+            bitable.insert(dict_to_add, no_save=True)
+        
+        if not include_files and relations_to_delete!=set() and relations_to_delete!=set(): 
+            print("Existing relations:", existing_relations)
+            print("New relations:", new_relations)
+            print("Relations to delete:", relations_to_delete)
+            print("Relations to add:", relations_to_add)            
+                
+            with open(self.main.save_changes_db_file_path, "a", encoding="utf-8") as f:
+                f.write(f"Main Id:  {main_id} \n")
+                f.write(f"Main Table:  {main_table} \n")
+                f.write(f"BiTable:  {bitable_name} \n")
+                f.write(f"Existing relations:  {existing_relations} \n")
+                f.write(f"New relations: {new_relations} \n")
+                f.write(f"Relations to delete: {relations_to_delete} \n")
+                f.write(f"Relations to add: {relations_to_add} \n \n")
         
         
-        
-        query= """
-            SELECT 
-                a.id_artist,
-                as1.url,
-                GROUP_CONCAT(DISTINCT s.site) AS site_names,
-                COUNT(DISTINCT as1.id_site) AS duplicate_count
-            FROM 
-                artist__site as1
-            JOIN 
-                artist a ON as1.id_artist = a.id_artist
-            JOIN 
-                site s ON as1.id_site = s.id_site
-            WHERE 
-                as1.url IS NOT NULL
-            GROUP BY 
-                a.id_artist, as1.url
-            HAVING 
-                COUNT(DISTINCT as1.id_site) >= 2
-            ORDER BY 
-                a.id_artist, duplicate_count DESC
-            """ 
-        
-        if len(self.main.cursor.execute(query).fetchall())>0:
-            self.ui_manager.show_popup_message(
-                    message="Error: Two times the same url",
-                    title="Error",
-                    icon="cancel",
-                    fg_color="brown",
-            )
-                    
+        if self.main.db_name == "artwork": # checking for duplicate URLs across different sites for the same artist
+            query= """
+                SELECT 
+                    a.id_artist,
+                    as1.url,
+                    GROUP_CONCAT(DISTINCT s.site) AS site_names,
+                    COUNT(DISTINCT as1.id_site) AS duplicate_count
+                FROM 
+                    artist__site as1
+                JOIN 
+                    artist a ON as1.id_artist = a.id_artist
+                JOIN 
+                    site s ON as1.id_site = s.id_site
+                WHERE 
+                    as1.url IS NOT NULL
+                GROUP BY 
+                    a.id_artist, as1.url
+                HAVING 
+                    COUNT(DISTINCT as1.id_site) >= 2
+                ORDER BY 
+                    a.id_artist, duplicate_count DESC
+                """ 
+            
+            if len(self.main.cursor.execute(query).fetchall())>0:
+                self.ui_manager.show_popup_message(
+                        message="Error: Two times the same url",
+                        title="Error",
+                        icon="cancel",
+                        fg_color="brown",
+                )
+            
     def delete_and_actualize(self, table_name, id):
         # Créer une fenêtre de dialogue de confirmation avec boutons "Yes" et "No"
         dialog = self.ui_manager.show_popup_message(
@@ -1415,32 +1927,54 @@ class AddEditManager:
                 delay=2000,
             )
             
-    def select_work(self, table_name, field, work_preview):
+    def select_image(self, table_name, field, image_preview, media_name__image=False):
         filetypes_string = " ".join(f"*{ext}" for ext in valid_extentions())
         file_path = filedialog.askopenfilename(filetypes=[("Work files", filetypes_string)])
         
         if file_path:
-            relative_path = os.path.relpath(file_path, self.main.current_directory)
+            relative_path = os.path.relpath(file_path, parent_directory)
+            self.update_image_preview(relative_path, image_preview)
             
-            # If the field doesn't exist or is not a list, initialize it
-            if table_name not in self.add_item_entries or field not in self.add_item_entries[table_name]:
-                self.add_item_entries[table_name][field] = ["", ""]
+            if media_name__image:
+                table = Table(self.main.db_path, "image")
+                table.insert({"image":relative_path}, or_ignore=True)
+                sql = f"SELECT image.id_image FROM image WHERE image.image=?"
+                id_image = self.main.cursor.execute(sql, (relative_path,)).fetchone()[0]
+                self.add_item_entries[f"{self.main.db_name}__image"]["id_image"] += [id_image]
+                
+                
+                self.image_bitable_grid_col += 1
+                if self.image_bitable_grid_col > 3:
+                    self.image_bitable_grid_col = 0
+                    self.image_bitable_grid_row += 1
+                
+                new_bitable_grid_frame = ctk.CTkFrame(self.image_bitable_grid, corner_radius=10)
+                new_bitable_grid_frame.grid(row=self.image_bitable_grid_row, 
+                                        column=self.image_bitable_grid_col, 
+                                        padx=5, pady=5, 
+                                        sticky="nsew")
+                
+                # Create new image field in the new grid cell
+                table_name = self.main.db_name  # or however you get the current table name
+                self.create_image_field(table_name, field, None, container=new_bitable_grid_frame, media_name__image=True)
             
-            # Update the specific image slot
-            self.add_item_entries[table_name][field] = relative_path
+            else : 
+                # If the field doesn't exist or is not a list, initialize it
+                if table_name not in self.add_item_entries or field not in self.add_item_entries[table_name]:
+                    self.add_item_entries[table_name][field] = ["", ""]
+                
+                # Update the specific image slot
+                self.add_item_entries[table_name][field] = relative_path
             
-            # Update the corresponding preview
-            self.update_work_preview(relative_path, work_preview)
-
-    def update_work_preview(self, relative_path, work_preview):
+    def update_image_preview(self, relative_path, image_preview):
         file_path = os.path.join(parent_directory, relative_path)
         
         if is_pic_format(relative_path):
-            # Handle work files
-            work = Image.open(file_path)
-            ctk_work = resize_img_length_goal(work, 400, dimension="height")
-            work_preview.configure(image=ctk_work, text="")
-            work_preview.work = ctk_work
+            # Handle image files
+            image = Image.open(file_path)
+            ctk_image = resize_img_length_goal(image, 400, dimension="height")
+            image_preview.configure(image=ctk_image, text="")
+            image_preview.image = ctk_image
         
         elif is_video_format(relative_path):
             # Handle video files
@@ -1457,21 +1991,21 @@ class AddEditManager:
 
             # Convert BGR to RGB
             frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            work = Image.fromarray(frame_rgb)
-            ctk_work = resize_img_length_goal(work, 400, dimension="height")
-            work_preview.configure(image=ctk_work, text="")
-            work_preview.work = ctk_work
+            image = Image.fromarray(frame_rgb)
+            ctk_image = resize_img_length_goal(image, 400, dimension="height")
+            image_preview.configure(image=ctk_image, text="")
+            image_preview.image = ctk_image
 
             # Function to update video frames
             def update_frame():
                 ret, frame = cap.read()
                 if ret:
                     frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                    work = Image.fromarray(frame_rgb)
-                    ctk_work = resize_img_length_goal(work, 200, dimension="height")
-                    work_preview.configure(image=ctk_work)
-                    work_preview.work = ctk_work
-                    work_preview.after(33, update_frame)  # Update every ~30 fps
+                    image = Image.fromarray(frame_rgb)
+                    ctk_image = resize_img_length_goal(image, 200, dimension="height")
+                    image_preview.configure(image=ctk_image)
+                    image_preview.image = ctk_image
+                    image_preview.after(33, update_frame)  # Update every ~30 fps
                 else:
                     cap.set(cv2.CAP_PROP_POS_FRAMES, 0)  # Reset video to start
                     update_frame()
@@ -1481,25 +2015,27 @@ class AddEditManager:
         
         else:
             print(f"Unsupported file format: {relative_path}")
-            work_preview.configure(image=None, text="Unsupported file format")
+            image_preview.configure(image=None, text="Unsupported file format")
+            
                         
     # Helper methods
-    def get_related_items(self, table_name, foreign_table_name, id):
-        bitable_name = f"{table_name}__{foreign_table_name}"
-        if bitable_name not in self.main.field_positions:
-            bitable_name = f"{foreign_table_name}__{table_name}"
-        
+    def get_related_items(self, table_name, foreign_table_name, bitable_name, id): 
+        list_part_foreign_table_name = foreign_table_name.split("__")  
+        sub_select = ""
+        sub_join = ""
+        for part_foreign_table_name in list_part_foreign_table_name :
+            sub_select += f"{part_foreign_table_name}.id_{part_foreign_table_name}, {part_foreign_table_name}.{part_foreign_table_name},"
+            sub_join += f"""
+            JOIN {part_foreign_table_name} ON {bitable_name}.id_{part_foreign_table_name} = {part_foreign_table_name}.id_{part_foreign_table_name}"""
+            
         query = f"""
-            SELECT {foreign_table_name}.id_{foreign_table_name}, {foreign_table_name}.{foreign_table_name}, {bitable_name}.*
-            FROM {foreign_table_name}
-            JOIN {bitable_name} ON {bitable_name}.id_{foreign_table_name} = {foreign_table_name}.id_{foreign_table_name}
+            SELECT {sub_select} {bitable_name}.*
+            FROM {bitable_name}{sub_join}
             WHERE {bitable_name}.id_{table_name} = ?
-            ORDER BY {foreign_table_name}.{foreign_table_name}
         """
         
-        if foreign_table_name=="convention":
-            query = self.get_related_items_exception(query, self.button_manager.dropdown_convention_query)
-        
+        if foreign_table_name in ["convention", "anime", "franchise"] : query = self.get_related_items_exception(query, getattr(self.button_manager, f"dropdown_{table_name}_query"))
+        print(query, (id,))
         related_items = self.main.cursor.execute(query, (id,)).fetchall()
         
         return related_items
@@ -1511,8 +2047,8 @@ class AddEditManager:
         query = query2_without_order + join_and_where_part
         return(query)
 
-    def edit_work_from_cbbx(self, frame, query, work_height, table_name_of_work):
-        L_work, L_id_work, L_description = [], [], []
+    def edit_artwork_from_cbbx(self, frame, query, artwork_height, table_name_of_artwork):
+        L_artwork, L_id_artwork, L_description = [], [], []
         
         for row in self.main.cursor.execute(query):
             file_path=row[1]
@@ -1520,25 +2056,25 @@ class AddEditManager:
                 if is_pic_format(file_path) :
                     image = os.path.join(parent_directory, row[1])
                     img = Image.open(image)
-                    img = resize_img_length_goal(img, work_height, dimension="height")
+                    img = resize_img_length_goal(img, artwork_height, dimension="height")
 
                 elif is_video_format(file_path):
                     video = VideoFileClip(file_path)
                     video_frame = video.get_frame(0).astype(np.uint8)  # Changed variable name from frame to video_frame
                     img = Image.fromarray(video_frame)
-                    img = resize_img_length_goal(img, work_height, dimension="height")
+                    img = resize_img_length_goal(img, artwork_height, dimension="height")
                     video.close()
                     
-            L_work.append(img)
-            L_id_work.append(row[0])
+            L_artwork.append(img)
+            L_id_artwork.append(row[0])
             L_description.append(row[2])
         
-        L_data_work = [L_work, L_id_work, L_description]
+        L_data_artwork = [L_artwork, L_id_artwork, L_description]
 
         self.entry_manager = ImageAutocompleteCombobox(
             frame, 
-            images=L_data_work, 
-            command=lambda id: self.show_edit_item(table_name_of_work, id), 
+            images=L_data_artwork, 
+            command=lambda id: self.show_edit_item(table_name_of_artwork, id), 
             font=self.main.font_button, 
             font_list=self.default_font, 
             width=500, 
@@ -1546,7 +2082,7 @@ class AddEditManager:
             dropdown_in_frame=True
         )
         self.entry_manager.pack(pady=5, padx=10)
-        self.entry_manager.set(f"Edit {self.utils.table_name_to_name(table_name_of_work)}")
+        self.entry_manager.set(f"Edit {self.utils.table_name_to_name(table_name_of_artwork)}")
     
     def edit_text_from_cbbx(self, frame, query):
         L_id_artist, L_artist = [], []
@@ -1555,50 +2091,50 @@ class AddEditManager:
             L_artist.append(row[1])
         
         L = query.split(" ")
-        table_name_of_work = L[L.index("FROM") + 1]
-        table_name_of_work = table_name_of_work.strip()
+        table_name_of_artwork = L[L.index("FROM") + 1]
+        table_name_of_artwork = table_name_of_artwork.strip()
 
         L_data_artist = [L_artist, L_id_artist]
         self.entry_manager = idStyledAutocompleteCombobox(
             frame, 
             values=L_data_artist, 
-            command=lambda id: self.navigation_manager.navigate_to(self.show_edit_item, table_name_of_work, id), 
+            command=lambda id: self.navigation_manager.navigate_to(self.show_edit_item, table_name_of_artwork, id), 
             font=self.main.font_button, 
             width=300, 
             dropdown_height=350
         )
         self.entry_manager.pack(pady=5, padx=10)
-        self.entry_manager.set(f"Edit {self.utils.table_name_to_name(table_name_of_work)}")     
+        self.entry_manager.set(f"Edit {self.utils.table_name_to_name(table_name_of_artwork)}")     
 
 
-    def display_work_of_artist(self, table_name, id_artist):
+    def display_artwork_of_artist(self, table_name, id_artist):
         frame = ctk.CTkFrame(self.frame_main_content)
         frame.pack(side="bottom", fill="x")
         query = f"""
-                SELECT work.id_work, artist.id_artist, work.work, artist.artist, work.rating
-                FROM work
-                JOIN artist__work ON artist__work.id_work = work.id_work
-                JOIN artist ON artist__work.id_artist = artist.id_artist
+                SELECT artwork.id_artwork, artist.id_artist, artwork.artwork, artist.artist, artwork.rating
+                FROM artwork
+                JOIN artist__artwork ON artist__artwork.id_artwork = artwork.id_artwork
+                JOIN artist ON artist__artwork.id_artist = artist.id_artist
                 WHERE artist.id_artist={id_artist}
-                AND work.work IS NOT NULL
-                GROUP BY work.id_work
+                AND artwork.artwork IS NOT NULL
+                GROUP BY artwork.id_artwork
                 """
-        self.main.display_manager.show_display_item(table_name, query, frame_for_displaying_work=frame)
+        self.main.display_manager.show_display_item_from_query(table_name, query, frame_for_displaying_image=frame)
 
-    def display_work_of_album(self, table_name, id_album):
+    def display_artwork_of_album(self, table_name, id_album):
         frame = ctk.CTkFrame(self.frame_main_content)
         frame.pack(side="bottom", fill="x")
         query = f"""
-                SELECT work.id_work, album.id_album, work.work, album.album, work__album.order_index, work__album.is_front
-                FROM work
-                JOIN work__album ON work__album.id_work = work.id_work
-                JOIN album ON work__album.id_album = album.id_album
+                SELECT artwork.id_artwork, album.id_album, artwork.artwork, album.album, artwork__album.order_index, artwork__album.is_front
+                FROM artwork
+                JOIN artwork__album ON artwork__album.id_artwork = artwork.id_artwork
+                JOIN album ON artwork__album.id_album = album.id_album
                 WHERE album.id_album={id_album}
-                AND work.work IS NOT NULL
-                GROUP BY work.id_work
-                ORDER BY work__album.order_index
+                AND artwork.artwork IS NOT NULL
+                GROUP BY artwork.id_artwork
+                ORDER BY artwork__album.order_index
                 """
-        self.main.display_manager.show_display_item(table_name, query, frame_for_displaying_work=frame, id_album=id_album)
+        self.main.display_manager.show_display_item_from_query(table_name, query, frame_for_displaying_image=frame, id_album=id_album)
 
 
 class DisplayManager:
@@ -1617,8 +2153,18 @@ class DisplayManager:
         self.new_window = self.main.new_window
         self.default_font = self.main.default_font
 
-    def show_display_item(self, table_name, query, is_work=None, frame_for_displaying_work=None, **kwargs):
-        if is_work is None : is_work = frame_for_displaying_work is not None or table_name=="work"
+    def show_display_item(self, table_name, **kwargs):        
+        if table_name == "artwork": 
+            query, kwargs = self.show_display_artwork(**kwargs)
+        
+        else : query = self.show_display_helper(table_name, **kwargs)
+        
+        self.show_display_item_from_query(table_name, query, **kwargs)
+        
+    def show_display_item_from_query(self, table_name, query, **kwargs):
+        frame_for_displaying_image = kwargs.get("frame_for_displaying_image", None)
+        self.is_img = frame_for_displaying_image is not None or table_name=="artwork"
+        if kwargs.get("is_img", None) is not None : self.is_img = kwargs.get("is_img", None)
         # print("self.add_to_album_dict initialisation", getattr(self, "add_to_album_dict", "MISSING"))
         self.rating_dict = {}
         self.deletion_dict = {}
@@ -1627,43 +2173,57 @@ class DisplayManager:
         self.is_front_dict = {}
         self.deletion_from_album_dict = {}
         
-        if frame_for_displaying_work is None : 
+        if frame_for_displaying_image is None : 
             self.ui_manager.clear()           
             self.ui_manager.classical_display()
             self.frame_main_content = self.main.frame_main_content
             self.frame_title = self.main.frame_title
             self.frame_button = self.main.frame_button
+            
             self.ui_manager.title(f"Display {self.utils.table_name_to_name(table_name)}")
+            
+            if table_name == "franchise" : 
+                ctk.CTkButton(self.frame_button, text="Max" if kwargs.get("max", False)==False else "Avg",
+                        command=lambda: toggle_max_avg(**kwargs), 
+                        font=self.main.font_button).pack(side="right", padx=5)
+                
+                def toggle_max_avg(**kwargs):
+                    self.show_display_item("franchise", best=kwargs.get("best",False), max = False if kwargs.get("max", True) else True,
+                                           change_poster_rating=kwargs.get("change_poster_rating",False),
+                                            change_title_rating=kwargs.get("change_title_rating",False), click_callback=kwargs.get("click_callback",False))
+                
 
             ctk.CTkButton(self.main.frame_button, text=f"Add", 
                         command=lambda: self.navigation_manager.navigate_to(self.add_edit_manager.show_add_item, table_name), 
                         font=self.main.font_button).pack(side="right", padx=10)
                 
-            def update(**kwargs): return self.update_display(table_name, query, scroll_frame, is_work, **kwargs)
-            
-            top_frame, first_row_frame = self._create_display_layout(update, is_work, table_name, **kwargs)
-            self._create_dynamic_layout(top_frame, first_row_frame, table_name, is_work, cbbx_manager={}, **kwargs)
-
             scroll_frame = ctk.CTkScrollableFrame(self.frame_main_content)
             scroll_frame.pack(side="bottom", fill="both", expand=True)
+            
+            def update(**kwargs): return self.update_display(table_name, query, scroll_frame, **kwargs)
+            
+            top_frame, first_row_frame = self._create_display_layout(update, table_name, **kwargs)
+            self._create_dynamic_layout(top_frame, first_row_frame, table_name, cbbx_manager={}, **kwargs)
+
+            if kwargs.get("update_now",False) : update(**kwargs)
        
         else : 
-            self.frame_main_content = frame_for_displaying_work
+            self.frame_main_content = frame_for_displaying_image
             bigger_frame = ctk.CTkFrame(self.frame_main_content)
             bigger_frame.pack(side="bottom", fill="both", expand=True)
 
-            def update(**kwargs): return self.update_display(table_name, query, bigger_frame, is_work, click_callback=True, no_cbbx=True, **kwargs)
+            def update(**kwargs): return self.update_display(table_name, query, bigger_frame, click_callback=True, no_cbbx=True, **kwargs)
             
-            top_frame, first_row_frame = self._create_display_layout(update, is_work, table_name, **kwargs)
+            top_frame, first_row_frame = self._create_display_layout(update, table_name, **kwargs)
             update(first_display=True, **kwargs)
 
-    def _create_dynamic_layout(self, top_frame, first_row_frame, table_name, is_work, cbbx_manager : dict, **kwargs):
+    def _create_dynamic_layout(self, top_frame, first_row_frame, table_name, cbbx_manager : dict, **kwargs):
         self.minimal_cbbx_width = 200
         self.cbbx_manager = cbbx_manager
         self.entry_manager = {}
         self.current_row_frame = first_row_frame
-        list_of_table_name_without_bitable = self.utils.get_all_table_name_without_bitable()
-        # if is_work : list_of_table_name_without_bitable.remove(table_name)  
+        list_of_table_name_without_bitable = self.utils.get_all_table_name_related_to_specified_table_name(table_name)
+        # if is_img : list_of_table_name_without_bitable.remove(table_name)  
         list_of_field_name = self.utils.get_all_field_but_foreign_key(table_name)
 
         def create_new_row():
@@ -1675,15 +2235,15 @@ class DisplayManager:
             total_width = sum(child.winfo_reqwidth() for child in self.current_row_frame.winfo_children()) + widget.winfo_reqwidth()
             return total_width > self.master.winfo_width() - 20
 
-        def create_control_buttons(parent_frame, table_name_or_field_name, widget, and_or_condition="AND", sup_eq_inf_condition="="):
+        def create_control_buttons(parent_frame, table_name_or_field_name, widget, and_or_condition="AND"):
             button_frame = ctk.CTkFrame(parent_frame, fg_color="pink")
             button_frame.pack(side="right", padx=5)
             
             def toggle_and_or():
                 # Simply toggle the condition in the dictionary
-                current_condition = self.cbbx_manager[table_name_or_field_name][widget]
+                current_condition = self.cbbx_manager[table_name_or_field_name][widget][0]
                 new_condition = "OR" if current_condition == "AND" else "AND"
-                self.cbbx_manager[table_name_or_field_name][widget] = new_condition
+                self.cbbx_manager[table_name_or_field_name][widget][0] = new_condition
                 
                 # Update button text
                 toggle_btn.configure(text="∨" if new_condition == "OR" else "∧")
@@ -1735,14 +2295,32 @@ class DisplayManager:
 
             return widget_frame, cbbx_or_entry
 
-        def handle_table_name_cbbx(table_name, and_or_condition="AND"):
+
+        def cbbx_sup_eq_inf(sup_eq_inf_condition, field_or_table_name, entry_cbbx):
+            if field_or_table_name in list_of_field_name : self.entry_manager[field_or_table_name][entry_cbbx] = sup_eq_inf_condition
+            else : self.cbbx_manager[field_or_table_name][entry_cbbx][1] = sup_eq_inf_condition
+
+        def handle_table_name_cbbx(table_name, and_or_condition="AND", sup_eq_inf_condition="="):
             label_and_value_frame = ctk.CTkFrame(self.current_row_frame, fg_color="orange")
             label_and_value_frame.pack(side="left", padx=0, pady=0, fill="x", expand=True)
             
             label = ctk.CTkLabel(label_and_value_frame, text=f"{self.utils.table_name_to_name(table_name)}:", font=self.default_font)
             cbbx = self.button_manager.create_cbbx_from_table_name(label_and_value_frame, table_name, width=self.minimal_cbbx_width, pack=False, all_item=True)
+            comparison_cbbx = StyledAutocompleteCombobox(
+                        label_and_value_frame, 
+                        font=self.default_font, 
+                        values=[">=", "=", "<=", "∃", "∅"],
+                        command=lambda sup_eq_inf_condition: cbbx_sup_eq_inf(sup_eq_inf_condition, table_name, cbbx),
+                        dropdown_height=350, 
+                        width=70, 
+                        dropdown_in_frame=False, 
+                        pack=False, 
+                        all_item=True
+                        )
+            comparison_cbbx.set(sup_eq_inf_condition)
             
             label.pack(side="left", padx=5)
+            comparison_cbbx.pack(side="left", padx=5)
             cbbx.pack(side="left", padx=5, fill="x", expand=True)
             
             # Create control buttons - pass the actual combobox reference
@@ -1758,16 +2336,13 @@ class DisplayManager:
             label_and_value_frame.pack(side="left", padx=0, pady=0)
             
             label = ctk.CTkLabel(label_and_value_frame, text=field_name, font=self.default_font)
-            
-            # Create the comparison operator combobox
-            def cbbx_sup_eq_inf(sup_eq_inf_condition):
-                self.entry_manager[field_name][entry] = sup_eq_inf_condition
+            entry = ctk.CTkEntry(label_and_value_frame, font=self.default_font)
             
             comparison_cbbx = StyledAutocompleteCombobox(
                         label_and_value_frame, 
                         font=self.default_font, 
-                        values=[">=", "=", "<="],
-                        command=cbbx_sup_eq_inf,
+                        values=[">=", "=", "<=", "∃", "∅"],
+                        command=lambda sup_eq_inf_condition: cbbx_sup_eq_inf(sup_eq_inf_condition, field_name, entry),
                         dropdown_height=350, 
                         width=70, 
                         dropdown_in_frame=False, 
@@ -1775,8 +2350,6 @@ class DisplayManager:
                         all_item=True
                         )
             comparison_cbbx.set(sup_eq_inf_condition)
-            
-            entry = ctk.CTkEntry(label_and_value_frame, font=self.default_font)
             
             text_width = get_text_width("1000", self.default_font)
             entry_width = min(text_width + 20, 400)
@@ -1804,7 +2377,7 @@ class DisplayManager:
                 if cbbx_or_entry not in self.cbbx_manager:
                     self.cbbx_manager[cbbx_or_entry] = {}
                 
-                self.cbbx_manager[cbbx_or_entry][cbbx] = and_or_condition
+                self.cbbx_manager[cbbx_or_entry][cbbx] = [and_or_condition, sup_eq_inf_condition]
                 
             elif cbbx_or_entry in list_of_field_name:
                 label_and_value_frame, label, entry = handle_table_name_entry(cbbx_or_entry, sup_eq_inf_condition=sup_eq_inf_condition)
@@ -1851,8 +2424,7 @@ class DisplayManager:
                     for entry_widget, sup_eq_inf_condition in for_iteration2:
                         handle_cbbx_and_entry(table_name, sup_eq_inf_condition=sup_eq_inf_condition)
                                 
-        
-    def _create_display_layout(self, update, is_work, table_name, **kwargs):
+    def _create_display_layout(self, update, table_name, **kwargs):
         top_frame = ctk.CTkFrame(self.frame_main_content, fg_color="transparent")
         top_frame.pack(side="top", fill="both", padx=0, pady=0)
 
@@ -1865,18 +2437,21 @@ class DisplayManager:
         if table_name == "album" :
             def add_to_album() :
                 main = self.new_window.show_in_new_window(self)[1]
-                main.navigation_manager.navigate_to(main.display_manager.show_display_work, add_to_album=True)
+                main.navigation_manager.navigate_to(main.display_manager.show_display_item, "artwork", add_to_album=True)
             add_to_album_button = ctk.CTkButton(first_row_frame, text="Add to Album", command=add_to_album, font=self.main.font_button)
             add_to_album_button.pack(side="left", padx=(0, 5))
 
         ctk.CTkLabel(first_row_frame, text="Nb column:", font=self.default_font).pack(side="left", padx=5)
         self.cols_entry = ctk.CTkEntry(first_row_frame, width=50, font=self.default_font)
-        nb_column = "4" if is_work else "5"
+        nb_column = "4" if self.is_img else "5"
+        if table_name in ["anime", "franchise"]: nb_column = "1"
+        if kwargs.get("change_title_rating") or kwargs.get("change_poster_rating") : nb_column = str(max(1, int(nb_column)-1))
         self.cols_entry.pack(side="left", padx=5)
         self.cols_entry.insert(0, nb_column)
         
         self.max_items_entry = ctk.CTkEntry(first_row_frame, width=50, font=self.default_font)
-        max_items = "20" if is_work else "50"
+        max_items = "20" if self.is_img else "50"
+        if max_items == "50" and (kwargs.get("change_title_rating") or kwargs.get("change_poster_rating")) : max_items = "32"
         self.max_items_entry.pack(side="left", padx=5)
         self.max_items_entry.insert(0, max_items)
         
@@ -1884,45 +2459,54 @@ class DisplayManager:
 
         return top_frame, first_row_frame
 
-    def update_display(self, table_name, query, scroll_frame, is_work, **kwargs):
-        # print("self.cbbx_manager, self.entry_manager", self.cbbx_manager, self.entry_manager)
+    def update_display(self, table_name, query, scroll_frame, **kwargs):
+        if not kwargs.get("no_cbbx", False):
+            print("self.cbbx_manager", self.cbbx_manager) 
+            print("self.entry_manager",  self.entry_manager)
         id_album = kwargs.get("id_album", None)
         
-        if table_name == "artist": kwargs["change_rating"]=True
-        if table_name == "album": kwargs["change_work_in_album"]=True
+        if table_name == "artist": kwargs["change_artwork_rating"]=True
+        if table_name == "album": kwargs["change_artwork_in_album"]=True
             
-        if table_name in ["artist", "album"]: table_name2 = "work"
+        if table_name in ["artist", "album"]: table_name2 = "artwork"
         else : table_name2 = table_name
                 
         table = self.db_manager.get_table(table_name)
-        work__album_table = self.db_manager.get_table("work__album")
+        artwork__album_table = self.db_manager.get_table("artwork__album")
         
         if not kwargs.get("first_display", False):
-            for id_work, entry in self.rating_dict.items():
+            for id_artwork, entry in self.rating_dict.items():
                 rating = entry.get()
-                table.update({"rating": rating}, {f"id_{table_name}": int(id_work)})
+                if self.main.db_name == "artwork" : table.update({"rating": rating}, {f"id_{table_name}": int(id_artwork)})
+                else : 
+                    table = self.db_manager.get_table(f"{table_name}__press")
+                    id_press = self.main.cursor.execute("SELECT id_press FROM press WHERE press.press = 'Personal'").fetchone()[0]
+                    try :
+                        table.update({"rating": rating}, {f"id_{table_name}": int(id_artwork), f"id_press": id_press})
+                    except : table.insert({f"id_{table_name}": int(id_artwork), f"id_press": id_press, "rating": rating})
+                    
 
             for id_table_name, button in self.deletion_dict.items():
                 DB(self.db_manager.path).delete_value_from_field_everywhere(f"id_{table_name}", int(id_table_name))
                 
-            for id_work, button in self.add_to_album_dict.items():
-                work__album_table.insert({"id_album": id_album, f"id_work": int(id_work)})
+            for id_artwork, button in self.add_to_album_dict.items():
+                artwork__album_table.insert({"id_album": id_album, f"id_artwork": int(id_artwork)})
                 
-            for id_work, entry in self.order_in_album_dict.items():
+            for id_artwork, entry in self.order_in_album_dict.items():
                 order = entry.get()
-                work__album_table.update({"order_index": order}, {"id_album": id_album, "id_work": int(id_work)})
+                artwork__album_table.update({"order_index": order}, {"id_album": id_album, "id_artwork": int(id_artwork)})
             
             if id_album :
-                for id_work in self.main.cursor.execute(f"""SELECT id_work FROM work__album WHERE id_album={id_album}""").fetchall():
-                    id_work =  id_work[0]       
-                    if id_work in self.is_front_dict.keys():
-                        work__album_table.update({"is_front": 1}, {"id_album": id_album, "id_work": int(id_work)})
+                for id_artwork in self.main.cursor.execute(f"""SELECT id_artwork FROM artwork__album WHERE id_album={id_album}""").fetchall():
+                    id_artwork =  id_artwork[0]       
+                    if id_artwork in self.is_front_dict.keys():
+                        artwork__album_table.update({"is_front": 1}, {"id_album": id_album, "id_artwork": int(id_artwork)})
                     else:
-                        work__album_table.update({"is_front": 0}, {"id_album": id_album, "id_work": int(id_work)})
+                        artwork__album_table.update({"is_front": 0}, {"id_album": id_album, "id_artwork": int(id_artwork)})
                 
-            for id_work, button in self.deletion_from_album_dict.items():
-                work__album_table.delete({"id_album": id_album, "id_work": int(id_work)})
-              
+            for id_artwork, button in self.deletion_from_album_dict.items():
+                artwork__album_table.delete({"id_album": id_album, "id_artwork": int(id_artwork)})
+            
         self.rating_dict.clear()
         self.deletion_dict.clear()
         self.add_to_album_dict.clear()
@@ -1932,8 +2516,8 @@ class DisplayManager:
         
         if table_name == "album" :
             if id_album :
-                for id_work in self.main.cursor.execute(f"""SELECT id_work FROM work__album WHERE id_album={id_album} AND is_front = 1""").fetchall():        
-                    self.is_front_dict[id_work[0]] = ""
+                for id_artwork in self.main.cursor.execute(f"""SELECT id_artwork FROM artwork__album WHERE id_album={id_album} AND is_front = 1""").fetchall():        
+                    self.is_front_dict[id_artwork[0]] = ""
                 
         # print("add_to_album_dict clearance", self.add_to_album_dict)
 
@@ -1946,16 +2530,29 @@ class DisplayManager:
         else : max_items = int(self.max_items_entry.get())
 
         if not kwargs.get("no_cbbx", False):
-            cbbx_id = {f"id_{table_name_cbbx}": [cbbx.get_id() for cbbx in cbbx_list] for table_name_cbbx, cbbx_list in self.cbbx_manager.items()}
-            # print("cbbx_id", cbbx_id)
             # print(query)
-            
             # print("before", query)
-            # print("self.cbbx_manager", self.cbbx_manager)
             # Filter out empty dictionaries first
             non_empty_cbbx_manager = {k: v for k, v in self.cbbx_manager.items() if v}
             non_empty_entry_manager = {k: v for k, v in self.entry_manager.items() if v}
+            
+            cbbx_id = {table_name_cbbx: [cbbx.get_id() for cbbx in cbbx_dict.keys()] for table_name_cbbx, cbbx_dict in non_empty_cbbx_manager.items()}
+            cbbx_value = {table_name_cbbx: [cbbx.get() for cbbx in cbbx_dict.keys()] for table_name_cbbx, cbbx_dict in non_empty_cbbx_manager.items()}
+            print("cbbx_id", cbbx_id)
+            print("cbbx_value", cbbx_value)
+            # print(query)
+            
+            if "PG" in cbbx_id.keys():  # by default put id_PG as SFW (so that it is not cringe) list_of_table_name_without_bitable
+                if cbbx_id["PG"] == [None]: cbbx_id["PG"] = [2]
+            if cbbx_id == {}: 
+                if "PG" in self.cbbx_manager.keys() and "PG" != table_name: 
+                    cbbx_id["PG"] = [2]
+                    query = self.query_joiner.add_join_foreign_table_to_query(query, table_name, "PG")
+                    # print(query)
+                    query = self.query_joiner.add_table_name_condition_to_query(query, "PG")
+                    
 
+            # Handle combobox conditions (foreign keys and bitables)
             for (i, foreign_table_name) in enumerate(non_empty_cbbx_manager.keys(), 0):
                 next_one = "AND"
                 # Only add the JOIN once per foreign table, regardless of how many comboboxes
@@ -1964,7 +2561,8 @@ class DisplayManager:
                 elif table_name!=foreign_table_name: 
                     query = self.query_joiner.add_join_bitable_to_query(query, table_name, self.utils.get_bitable_name_from_foreign_table_name(table_name, foreign_table_name))
                     
-                for (j, (cbbx, and_or_condition)) in enumerate(non_empty_cbbx_manager[foreign_table_name].items()):
+                for (j, (cbbx, (and_or_condition, sup_eq_inf_condition))) in enumerate(non_empty_cbbx_manager[foreign_table_name].items()):
+                    print("enumerate", (j, (cbbx, (and_or_condition, sup_eq_inf_condition))))
                     # Add interrogation marks for each instance of the combobox
                     if next_one == "OR": 
                         and_or_condition, next_one = "OR", "AND"
@@ -1980,31 +2578,40 @@ class DisplayManager:
                         end_condition = True
                     else: 
                         end_condition = False
-                        
-                    query = self.query_joiner.add_table_name_condition_to_query(query, foreign_table_name, and_or_condition=and_or_condition, begin_condition=begin_condition, end_condition=end_condition)        #         print("after query", query)
-                    # print("after", query)
-                        
-            if "id_PG" in cbbx_id.keys():  # by default put id_PG as SFW (so that it is not cringe) list_of_table_name_without_bitable
-                if cbbx_id["id_PG"] == [None]: cbbx_id["id_PG"] = [2]
-            if cbbx_id == {}: 
-                if "PG" in self.cbbx_manager.keys() and "PG" != table_name: 
-                    cbbx_id["id_PG"] = [2]
-                    query = self.query_joiner.add_join_foreign_table_to_query(query, table_name, "PG")
-                    # print(query)
-                    query = self.query_joiner.add_table_name_condition_to_query(query, "PG")
-            # print(query)
                     
+                    if sup_eq_inf_condition in ["∃", "∅"]:
+                        # Handle exists/empty conditions for foreign keys or bitables
+                        if self.utils.is_foreign_key(table_name, f"id_{foreign_table_name}"):
+                            query = self.query_joiner.add_table_name_condition_to_query(query, foreign_table_name, and_or_condition=and_or_condition, 
+                                                                                        begin_condition=begin_condition, end_condition=end_condition, sup_eq_inf_condition=sup_eq_inf_condition)
+                        else:
+                            # This is a bitable relationship
+                            bitable_name = self.utils.get_bitable_name_from_foreign_table_name(table_name, foreign_table_name)
+                            query = self.query_joiner.add_bitable_condition_to_query(query, table_name, bitable_name, and_or_condition=and_or_condition, 
+                                                                                     begin_condition=begin_condition, end_condition=end_condition, sup_eq_inf_condition=sup_eq_inf_condition)
+                    else:
+                        # Standard condition
+                        query = self.query_joiner.add_table_name_condition_to_query(query, foreign_table_name, and_or_condition=and_or_condition, 
+                                                                                    begin_condition=begin_condition, end_condition=end_condition, sup_eq_inf_condition=sup_eq_inf_condition)
+                    # print("after", query)
+                                            
             true_params = []
             # print(cbbx_id)
-            for foreign_key, _id in cbbx_id.items():
-                values = cbbx_id[foreign_key]
-                if values != [] :
-                    value = values[0]
-                    true_params += 3*[value]
-                for value in values[1:] : 
-                    true_params += [value]
+            
+            # Handle parameters for combobox conditions
+            for foreign_table_name in non_empty_cbbx_manager.keys():
+                for (j, (cbbx, (and_or_condition, sup_eq_inf_condition))) in enumerate(non_empty_cbbx_manager[foreign_table_name].items(),0):
+                    if sup_eq_inf_condition not in ["∃", "∅"]:
+                        ids = cbbx_id[foreign_table_name]
+                        simple_id = ids[j]
+                        values = cbbx_value[foreign_table_name]
+                        value = values[j]
+                        
+                        true_param = value if sup_eq_inf_condition != "=" else simple_id 
+                        if j==0 : true_params += 3*[true_param]  # Standard 3-parameter pattern
+                        else : true_params += [true_param]
 
-
+            # Handle entry conditions (field filters)
             for (i, (field_name, entry_dict)) in enumerate(non_empty_entry_manager.items(),0):
                 for (j, (widget, sup_eq_inf_condition)) in enumerate(entry_dict.items(),0):
                     if i == 0 and j == 0:
@@ -2015,20 +2622,56 @@ class DisplayManager:
                         end_condition = True
                     else: 
                         end_condition = False
-                    if not (widget.get()=="" or widget.get is None) :
-                        query = self.query_joiner.add_field_name_condition_to_query(query, table_name, field_name, and_or_condition="AND", sup_eq_inf_condition=sup_eq_inf_condition, begin_condition=begin_condition, end_condition=end_condition)
-                        true_params += [widget.get()]
-    
+                    
+                    widget_value = widget.get()
+                    if not (widget_value == "" or widget_value is None):
+                        query = self.query_joiner.add_field_name_condition_to_query(query, table_name, field_name, and_or_condition="AND", sup_eq_inf_condition=sup_eq_inf_condition, 
+                                                                                    begin_condition=begin_condition, end_condition=end_condition)
+                        
+                        # Only add parameter if it's not ∃ or ∅ condition
+                        if sup_eq_inf_condition not in ["∃", "∅"]:
+                            true_params += [widget_value]
+
             
             tuple_params = tuple(true_params)
             # print(true_params)
             # print(len(true_params))        
                     
-            query = f"{query} LIMIT {max_items};"     
+            query = f"{query} LIMIT {max_items};"  
             print(query, tuple_params)
-            print(len(true_params))
+            print(self.main.db_name)   
         
             items = self.main.cursor.execute(query, tuple_params).fetchall()
+            
+            if kwargs.get("best", False) : 
+                query = self._add_coefficiented_rating(table_name)
+                id_and_coefficiented_rating = self.main.cursor.execute(query).fetchall()
+                print(query)
+                
+                artwork_dict = {row[0]: row for row in items}  # key: id_artwork
+                coeff_dict = {row[0]: row for row in id_and_coefficiented_rating}  # key: id_anime
+                
+                combined_results = []
+                for image_id, artwork_row in artwork_dict.items():
+                    coeff_row = coeff_dict.get(image_id, (None, None))  # Default if not found
+                    coeff_rating = coeff_row[1] if kwargs.get("max", True) else coeff_row[2]
+                    combined_row = artwork_row + (coeff_rating,)
+                    combined_results.append(combined_row)
+                
+                # Sort by personal_rating (index 6) DESC, then total_sum_2 (index 7) DESC
+                # Handle None values by putting them at the end
+                def sort_key(row):
+                    if self.is_img: 
+                        personal_rating = row[4] if row[4] is not None else float('-inf')
+                        total_sum_2 = row[6] if row[6] is not None else float('-inf')
+                    else: 
+                        personal_rating = row[2] if row[2] is not None else float('-inf')
+                        total_sum_2 = row[3] if row[3] is not None else float('-inf')
+                    return (-personal_rating, -total_sum_2)  # Negative for DESC order
+                
+                combined_results.sort(key=sort_key)
+                items = combined_results
+            
         
         else : 
             query = f"{query} LIMIT {max_items};"     
@@ -2037,12 +2680,288 @@ class DisplayManager:
         # print(items)
         main_grid, extra_items, max_width = self._update_helper(items, nb_cols, scroll_frame)
 
-        if is_work :
-            self._display_work_grid(main_grid, extra_items, max_width, nb_cols, scroll_frame, table_name2, **kwargs)
+        if self.is_img :
+            self._display_image_grid(main_grid, extra_items, max_width, nb_cols, scroll_frame, table_name2, **kwargs)
         else:
-            self._display_text_grid(main_grid, extra_items, nb_cols, scroll_frame, table_name, **kwargs)
+            self._display_text_grid(main_grid, extra_items, nb_cols, scroll_frame, table_name, **kwargs)        
 
-        # print("▶ update_display end, add_to_album_dict =", self.add_to_album_dict)
+    # def _add_coefficiented_rating(self, table_name):
+    #     # Core query that calculates the coefficented rating
+    #     core_query = f"""
+    #         SELECT
+    #             {self.main.db_name}.id_{self.main.db_name},
+    #             CASE
+    #                 WHEN Total_Sum IS NULL THEN NULL
+    #                 ELSE ROUND(Total_Sum, 1)
+    #             END AS Total_Sum_2
+    #         FROM
+    #             {self.main.db_name}
+    #             LEFT JOIN (
+    #                 -- Dynamic calculation of total sum for all press sources except 'Personal'
+    #                 SELECT
+    #                     a.id_{self.main.db_name},
+    #                     SUM(coeff.rating_coeff) / COUNT(coeff.rating_coeff) AS Total_Sum
+    #                 FROM
+    #                     {self.main.db_name} a
+    #                     LEFT JOIN (
+    #                         -- Calculate coefficient for each press source dynamically
+    #                         SELECT
+    #                             ap.id_{self.main.db_name},
+    #                             p.press,
+    #                             ap.rating / avg_r.Mean_Rating AS rating_coeff
+    #                         FROM
+    #                             {self.main.db_name}__press ap
+    #                             INNER JOIN press p 
+    #                                 ON ap.id_press = p.id_press
+    #                             INNER JOIN (
+    #                                 -- Calculate average rating for each press source
+    #                                 SELECT
+    #                                     p2.id_press,
+    #                                     p2.press,
+    #                                     AVG(ap2.rating) AS Mean_Rating
+    #                                 FROM
+    #                                     {self.main.db_name}__press ap2
+    #                                     INNER JOIN press p2 
+    #                                         ON ap2.id_press = p2.id_press
+    #                                 WHERE
+    #                                     p2.press <> 'Personal'
+    #                                 GROUP BY
+    #                                     p2.id_press,
+    #                                     p2.press
+    #                             ) avg_r 
+    #                                 ON p.id_press = avg_r.id_press
+    #                         WHERE
+    #                             p.press <> 'Personal'
+    #                     ) AS coeff 
+    #                         ON a.id_{self.main.db_name} = coeff.id_{self.main.db_name}
+    #                 GROUP BY
+    #                     a.id_{self.main.db_name}
+    #             ) AS total_sum 
+    #                 ON {self.main.db_name}.id_{self.main.db_name} = total_sum.id_{self.main.db_name}
+    #             LEFT JOIN (
+    #                 -- Count of press sources (excluding 'Personal')
+    #                 SELECT
+    #                     a.id_{self.main.db_name},
+    #                     COUNT(p.press) AS Press_Count
+    #                 FROM
+    #                     {self.main.db_name} a
+    #                     INNER JOIN {self.main.db_name}__press ap 
+    #                         ON a.id_{self.main.db_name} = ap.id_{self.main.db_name}
+    #                     INNER JOIN press p 
+    #                         ON ap.id_press = p.id_press
+    #                 WHERE
+    #                     p.press <> 'Personal'
+    #                 GROUP BY
+    #                     a.id_{self.main.db_name}
+    #             ) AS press_count 
+    #                 ON {self.main.db_name}.id_{self.main.db_name} = press_count.id_{self.main.db_name}
+    #     """
+        
+    #     if table_name != "franchise":
+    #         # Direct query with ordering
+    #         query = f"{core_query} ORDER BY Total_Sum_2 DESC"
+    #     else:
+    #         # Franchise aggregation wrapper
+    #         query = f"""
+    #         SELECT
+    #             franchise.id_franchise,
+    #             ROUND(MAX(anime_ratings.Total_Sum_2), 1) AS Max_Total_Sum_2,
+    #             ROUND(AVG(anime_ratings.Total_Sum_2), 1) AS Total_Sum_2
+    #         FROM
+    #             franchise
+    #             INNER JOIN {self.main.db_name} 
+    #                 ON franchise.id_franchise = {self.main.db_name}.id_franchise
+    #             INNER JOIN (
+    #                 {core_query}
+    #             ) AS anime_ratings 
+    #                 ON {self.main.db_name}.id_{self.main.db_name} = anime_ratings.id_{self.main.db_name}
+    #         GROUP BY
+    #             franchise.id_franchise
+    #         ORDER BY
+    #             Total_Sum_2 DESC
+    #         """
+        
+    #     return query
+       
+    def _add_coefficiented_rating(self, table_name, debug_id=None):
+        # Core query that calculates the coefficented rating using percentile approach
+        core_query = f"""
+            SELECT
+                {self.main.db_name}.id_{self.main.db_name},
+                CASE
+                    WHEN Total_Sum IS NULL THEN NULL
+                    ELSE ROUND(Total_Sum, 1)
+                END AS Total_Sum_2
+            FROM
+                {self.main.db_name}
+                LEFT JOIN (
+                    -- Calculate average of percentile coefficients for each item
+                    SELECT
+                        a.id_{self.main.db_name},
+                        AVG(coeff.rating_coeff) AS Total_Sum
+                    FROM
+                        {self.main.db_name} a
+                        LEFT JOIN (
+                            -- Pure percentile approach - scale independent
+                            SELECT
+                                ap.id_{self.main.db_name},
+                                p.press,
+                                ap.rating,
+                                avg_r.Mean_Rating as mean_rating,
+                                -- Percentile within each press source (0 to 1)
+                                PERCENT_RANK() OVER (PARTITION BY p.id_press ORDER BY ap.rating) as percentile,
+                                -- Convert percentile to score: 0-100 scale
+                                (PERCENT_RANK() OVER (PARTITION BY p.id_press ORDER BY ap.rating)) * 100 AS rating_coeff
+                            FROM
+                                {self.main.db_name}__press ap
+                                INNER JOIN press p 
+                                    ON ap.id_press = p.id_press
+                                INNER JOIN (
+                                    -- Calculate average rating for each press source (kept for reference)
+                                    SELECT
+                                        p2.id_press,
+                                        p2.press,
+                                        AVG(ap2.rating) AS Mean_Rating
+                                    FROM
+                                        {self.main.db_name}__press ap2
+                                        INNER JOIN press p2 
+                                            ON ap2.id_press = p2.id_press
+                                    WHERE
+                                        p2.press <> 'Personal'
+                                    GROUP BY
+                                        p2.id_press,
+                                        p2.press
+                                ) avg_r 
+                                    ON p.id_press = avg_r.id_press
+                            WHERE
+                                p.press <> 'Personal'
+                        ) AS coeff 
+                            ON a.id_{self.main.db_name} = coeff.id_{self.main.db_name}
+                    GROUP BY
+                        a.id_{self.main.db_name}
+                ) AS total_sum 
+                    ON {self.main.db_name}.id_{self.main.db_name} = total_sum.id_{self.main.db_name}
+        """
+        
+        # Debug version with detailed coefficient information
+        debug_query = f"""
+            SELECT
+                {self.main.db_name}.id_{self.main.db_name},
+                coeff.press,
+                coeff.rating,
+                coeff.mean_rating,
+                coeff.percentile,
+                coeff.rating_coeff,
+                CASE
+                    WHEN Total_Sum IS NULL THEN NULL
+                    ELSE ROUND(Total_Sum, 1)
+                END AS Total_Sum_2
+            FROM
+                {self.main.db_name}
+                LEFT JOIN (
+                    SELECT
+                        a.id_{self.main.db_name},
+                        AVG(coeff.rating_coeff) AS Total_Sum
+                    FROM
+                        {self.main.db_name} a
+                        LEFT JOIN (
+                            -- Pure percentile approach - scale independent
+                            SELECT
+                                ap.id_{self.main.db_name},
+                                p.press,
+                                ap.rating,
+                                avg_r.Mean_Rating as mean_rating,
+                                -- Percentile within each press source (0 to 1)
+                                PERCENT_RANK() OVER (PARTITION BY p.id_press ORDER BY ap.rating) as percentile,
+                                -- Convert percentile to score: 0-100 scale
+                                (PERCENT_RANK() OVER (PARTITION BY p.id_press ORDER BY ap.rating)) * 100 AS rating_coeff
+                            FROM
+                                {self.main.db_name}__press ap
+                                INNER JOIN press p ON ap.id_press = p.id_press
+                                INNER JOIN (
+                                    -- Calculate average rating for each press source (kept for reference)
+                                    SELECT
+                                        p2.id_press,
+                                        p2.press,
+                                        AVG(ap2.rating) AS Mean_Rating
+                                    FROM
+                                        {self.main.db_name}__press ap2
+                                        INNER JOIN press p2 ON ap2.id_press = p2.id_press
+                                    WHERE
+                                        p2.press <> 'Personal'
+                                    GROUP BY
+                                        p2.id_press,
+                                        p2.press
+                                ) avg_r ON p.id_press = avg_r.id_press
+                            WHERE
+                                p.press <> 'Personal'
+                        ) AS coeff ON a.id_{self.main.db_name} = coeff.id_{self.main.db_name}
+                    GROUP BY
+                        a.id_{self.main.db_name}
+                ) AS total_sum ON {self.main.db_name}.id_{self.main.db_name} = total_sum.id_{self.main.db_name}
+                -- Add the detailed coefficient data for debugging
+                LEFT JOIN (
+                    SELECT
+                        ap.id_{self.main.db_name},
+                        p.press,
+                        ap.rating,
+                        avg_r.Mean_Rating as mean_rating,
+                        PERCENT_RANK() OVER (PARTITION BY p.id_press ORDER BY ap.rating) as percentile,
+                        (PERCENT_RANK() OVER (PARTITION BY p.id_press ORDER BY ap.rating)) * 100 AS rating_coeff
+                    FROM
+                        {self.main.db_name}__press ap
+                        INNER JOIN press p ON ap.id_press = p.id_press
+                        INNER JOIN (
+                            SELECT
+                                p2.id_press,
+                                p2.press,
+                                AVG(ap2.rating) AS Mean_Rating
+                            FROM
+                                {self.main.db_name}__press ap2
+                                INNER JOIN press p2 ON ap2.id_press = p2.id_press
+                            WHERE
+                                p2.press <> 'Personal'
+                            GROUP BY
+                                p2.id_press,
+                                p2.press
+                        ) avg_r ON p.id_press = avg_r.id_press
+                    WHERE p.press <> 'Personal'
+                ) AS coeff ON {self.main.db_name}.id_{self.main.db_name} = coeff.id_{self.main.db_name}
+            WHERE {self.main.db_name}.id_{self.main.db_name} = {debug_id}
+            ORDER BY coeff.press
+        """
+        
+        # Use debug query if debug_id is provided
+        if debug_id is not None:
+            return debug_query
+        
+        if table_name != "franchise":
+            # Direct query with ordering
+            query = f"{core_query} ORDER BY Total_Sum_2 DESC"
+        else:
+            # Franchise aggregation wrapper
+            query = f"""
+            SELECT
+                franchise.id_franchise,
+                ROUND(MAX({self.main.db_name}_ratings.Total_Sum_2), 1) AS Max_Total_Sum_2,
+                ROUND(AVG({self.main.db_name}_ratings.Total_Sum_2), 1) AS Total_Sum_2
+            FROM
+                franchise
+                INNER JOIN {self.main.db_name} 
+                    ON franchise.id_franchise = {self.main.db_name}.id_franchise
+                INNER JOIN (
+                    {core_query}
+                ) AS {self.main.db_name}_ratings 
+                    ON {self.main.db_name}.id_{self.main.db_name} = {self.main.db_name}_ratings.id_{self.main.db_name}
+            GROUP BY
+                franchise.id_franchise
+            ORDER BY
+                Total_Sum_2 DESC
+            """
+        
+        return query    
+        
+        
         
     def _update_helper(self, result_from_query, nb_cols, scroll_frame):
         nb_rows, remainder = divmod(len(result_from_query), nb_cols)
@@ -2055,9 +2974,9 @@ class DisplayManager:
         max_width = scroll_frame.winfo_width()/zoom
         return main_grid, extra_items, max_width
 
-    def _display_work_grid(self, main_grid, extra_media, max_width, nb_cols, scroll_frame, table_name, **kwargs):
+    def _display_image_grid(self, main_grid, extra_image, max_width, nb_cols, scroll_frame, table_name, **kwargs):
         # print("nb_cols", nb_cols)
-        def get_media_dimensions(file_path):
+        def get_image_dimensions(file_path):
             if is_pic_format(file_path):
                 with Image.open(file_path) as img:
                     return img.width, img.height
@@ -2088,16 +3007,16 @@ class DisplayManager:
                 label.pack(fill="both", expand=True)
                 return label
      
-        def display_row(row_media, fixed_height=None):
+        def display_row(row_image, fixed_height=None):
             if fixed_height is None:
                 fixed_height = 1000
-                L_get_media_dimensions = []
-                for media_data in row_media : 
-                    # print(media_data)
-                    file_path = os.path.join(parent_directory, media_data[2])
+                L_get_image_dimensions = []
+                for image_data in row_image : 
+                    # print(image_data)
+                    file_path = os.path.join(parent_directory, image_data[2])
                     print(file_path)
-                    L_get_media_dimensions.append(get_media_dimensions(file_path)[0] * (fixed_height / get_media_dimensions(file_path)[1]))
-                total_width = sum(L_get_media_dimensions)
+                    L_get_image_dimensions.append(get_image_dimensions(file_path)[0] * (fixed_height / get_image_dimensions(file_path)[1]))
+                total_width = sum(L_get_image_dimensions)
                 scale = (max_width - nb_cols * 10) / total_width
                 fixed_height *= scale
                 if fixed_height>1000: fixed_height=1000
@@ -2105,17 +3024,17 @@ class DisplayManager:
             row = ctk.CTkFrame(scroll_frame, fg_color="transparent")
             row.pack(fill="x", padx=0, pady=3)
 
-            for media_data in row_media:
-                file_path = os.path.join(parent_directory, media_data[2])
-                original_width, original_height = get_media_dimensions(file_path)
+            for image_data in row_image:
+                file_path = os.path.join(parent_directory, image_data[2])
+                original_width, original_height = get_image_dimensions(file_path)
                 ratio = fixed_height / original_height
                 new_width = int(original_width * ratio)
                 
-                label = self.ui_manager.show_1_work(file_path, new_width, fixed_height, lambda ctk_img: place_label_frame(row, file_path, new_width, fixed_height, ctk_img))
+                label = self.ui_manager.show_1_image(file_path, new_width, fixed_height, lambda ctk_img: place_label_frame(row, file_path, new_width, fixed_height, ctk_img))
             
                 # Apply interaction handlers
                 target_widget = label 
-                self._apply_work_interaction(list(media_data), target_widget, table_name, new_width, fixed_height, **kwargs)
+                self._apply_image_interaction(list(image_data), target_widget, table_name, new_width, fixed_height, **kwargs)
                 
             return int(fixed_height)
 
@@ -2123,8 +3042,8 @@ class DisplayManager:
         for row in main_grid:
             row_height = display_row(row)
 
-        if extra_media:
-            display_row(extra_media, fixed_height=row_height)
+        if extra_image:
+            display_row(extra_image, fixed_height=row_height)
 
     def _display_text_grid(self, main_grid, extra_items, nb_cols, scroll_frame, table_name, **kwargs):
         container = ctk.CTkFrame(scroll_frame, fg_color="transparent")
@@ -2140,8 +3059,8 @@ class DisplayManager:
                 frame = ctk.CTkFrame(container, fg_color=("gray85", "gray15"), corner_radius=8)
                 frame.grid(row=row_index, column=col_index, padx=5, pady=5, sticky="nsew")
                 
-                label = ctk.CTkLabel(frame, text=item_data[1], font=self.default_font)
-                label.pack(fill="both", expand=True)
+                label = ctk.CTkLabel(frame, text=item_data[1], font=self.default_font, anchor="w")
+                label.pack(fill="both", expand=True, padx=10)
 
                 self._apply_text_interaction(item_data, label, table_name, **kwargs)
 
@@ -2151,67 +3070,157 @@ class DisplayManager:
         if extra_items:
             display_row(extra_items, len(main_grid))
                    
-    def _apply_work_interaction(self, img_data, label, table_name, width, height, **kwargs):
+    def _apply_artwork_interaction(self, img_data, label, table_name, width, height, **kwargs):
+            # artwork.id_artwork, 
+            # artist.id_artist, 
+            # artwork.artwork, 
+            # artist.artist, 
+            # artwork.rating,
+            # album.id_album
         if kwargs.get("mouse_over", False) and len(img_data)>3:
             self.tk_manager.mouse_over(img_data[3], label)
         if kwargs.get("click_callback", False):
             self.tk_manager.click_callback(img_data[0], label, table_name, relative_path=img_data[2])
         if kwargs.get("standalone_and_front_album", False):
-            if img_data[5] : self.tk_manager.standalone_and_front_album(img_data, label, width, height, table_name)
-        elif kwargs.get("change_rating", False):
-            self.tk_manager.change_rating(img_data[4], img_data[0], label, self.rating_dict, self.deletion_dict)
+            if img_data[5] : self.tk_manager.standalone_and_front_album(img_data, label, width, height, table_name, **kwargs)
+        if kwargs.get("change_artwork_rating", False):
+            self.tk_manager.change_artwork_rating(img_data[4], img_data[0], label, self.rating_dict, self.deletion_dict)
         elif kwargs.get("add_to_album"):
             self.tk_manager.add_to_album(img_data[0], label, self.add_to_album_dict)
-        elif kwargs.get("change_work_in_album"):
-            self.tk_manager.change_work_in_album(img_data[4], img_data[5], img_data[0], label, self.order_in_album_dict, self.is_front_dict, self.deletion_from_album_dict)
+        elif kwargs.get("change_artwork_in_album"):
+            self.tk_manager.change_artwork_in_album(img_data[4], img_data[5], img_data[0], label, self.order_in_album_dict, self.is_front_dict, self.deletion_from_album_dict)
 
 
     def _apply_text_interaction(self, item_data, label, table_name, **kwargs):
-        if kwargs.get("mouse_over", False) and len(item_data)>2:
-            self.tk_manager.mouse_over(item_data[2], label) 
-        elif kwargs.get("click_callback", False):
-            self.tk_manager.click_callback(item_data[0], label, table_name)
+        # artist.id_artist, artist.artist, 
+        # la troisième place est soit i.artwork quand on est dans les tables display (mouse_over = True), soit le rating si on est dans les query (best=True) 
+        if kwargs.get("change_title_rating", False):
+            self.tk_manager.change_title_rating(item_data[2], item_data[0], label, self.rating_dict, item_data[3], **kwargs)
+            if kwargs.get("click_callback", False):
+                self.tk_manager.click_callback(item_data[0], label, table_name)
+            
+        elif len(item_data)>2 and not kwargs.get("best", False):
+            if kwargs.get("mouse_over", False):
+                self.tk_manager.mouse_over(item_data[2], label) 
+            if kwargs.get("click_callback", False):
+                self.tk_manager.click_callback(item_data[0], label, table_name, mouse_over=item_data[2])
+        else : 
+            if kwargs.get("click_callback", False):
+                self.tk_manager.click_callback(item_data[0], label, table_name)
 
-    def show_display_work(self, best=False, **kwargs):
-        table_name = "work"
+    def show_display_artwork(self, **kwargs):
+        best=kwargs.get("best")
         query = """
         SELECT 
-            work.id_work, 
+            artwork.id_artwork, 
             artist.id_artist, 
-            work.work, 
+            artwork.artwork, 
             artist.artist, 
-            work.rating,
+            artwork.rating,
             album.id_album
-        FROM work
-        LEFT JOIN work__album ON work.id_work = work__album.id_work AND work__album.is_front = 1
-        LEFT JOIN album ON work__album.id_album = album.id_album
-        LEFT JOIN artist__work ON work.id_work = artist__work.id_work
-        LEFT JOIN artist ON artist__work.id_artist = artist.id_artist
-        WHERE work.work IS NOT NULL
-        AND work.id_work != 1
+        FROM artwork
+        JOIN artwork__album ON artwork.id_artwork = artwork__album.id_artwork AND artwork__album.is_front = 1
+        JOIN album ON artwork__album.id_album = album.id_album
+        JOIN artist__artwork ON artwork.id_artwork = artist__artwork.id_artwork
+        JOIN artist ON artist__artwork.id_artist = artist.id_artist
+        WHERE artwork.artwork IS NOT NULL
+        AND artwork.id_artwork != 1
         AND(
             -- Either standalone (not in any album)
             NOT EXISTS (
                 SELECT 1 
-                FROM work__album aw_check 
-                WHERE aw_check.id_work = work.id_work
+                FROM artwork__album aw_check 
+                WHERE aw_check.id_artwork = artwork.id_artwork
             )
             -- Or is the front of an album
-            OR work__album.is_front = 1
+            OR artwork__album.is_front = 1
         )
-        GROUP BY work.id_work, work.work, work__album.is_front, album.id_album, album.album
+        GROUP BY artwork.id_artwork, artwork.artwork, artwork__album.is_front, album.id_album, album.album
         """
 
-        if best : query += "ORDER BY work.rating DESC, artist.id_artist DESC"
-        else : query += "ORDER BY work.id_work DESC"
-        list_of_field_name = {"Numerotation =": "", "Rating >=": 1, "Rating <=": 6, "To_buy_again =":""}
+        if best : query += """
+        ORDER BY artwork.rating DESC"""
+        else : query += """
+        ORDER BY artwork.id_artwork DESC"""
+        kwargs["standalone_and_front_album"]=True
         
-        self.show_display_item(table_name, query, standalone_and_front_album=True, **kwargs)
-        
-    def show_best_works(self, **kwargs): self.show_display_work(best=True, **kwargs)
+        return query, kwargs
+   
+    def show_display_artist(self, **kwargs):
+        table_name = "artist"
+        query = """ 
+            SELECT artist.id_artist, artist.artist, i.artwork
+            FROM artist
+            JOIN (
+                SELECT aw1.id_artist, i1.artwork, i1.id_artwork
+                FROM artwork i1
+                JOIN artist__artwork aw1 ON aw1.id_artwork = i1.id_artwork
+                WHERE i1.rating = (
+                    SELECT MAX(i2.rating)
+                    FROM artwork i2
+                    JOIN artist__artwork aw2 ON aw2.id_artwork = i2.id_artwork
+                    WHERE aw2.id_artist = aw1.id_artist
+                )
+                AND i1.id_artwork = (
+                    SELECT MIN(i3.id_artwork)
+                    FROM artwork i3
+                    JOIN artist__artwork aw3 ON aw3.id_artwork = i3.id_artwork
+                    WHERE aw3.id_artist = aw1.id_artist
+                    AND i3.rating = i1.rating
+                )
+            ) i ON artist.id_artist = i.id_artist
+            ORDER BY artist.artist
+        """
+        self.show_display_item_from_query(table_name, query, **kwargs)
+
+    def show_display_helper(self, table_name, **kwargs):
+        best=kwargs.get("best")
+        if table_name in ["convention", "anime", "franchise"] : 
+            query = getattr(self.button_manager, f"dropdown_{table_name}_query")(**kwargs)
+            if best : query = query.split("ORDER BY")[0]
+        else : 
+            query = f""" 
+                    SELECT {table_name}.id_{table_name},
+                    {table_name}.{table_name}
+                    {f", {table_name}__press.rating" if best else ""}
+                    FROM {table_name}"""
+        if best and table_name!="franchise": query += f"""
+                JOIN {table_name}__press ON {table_name}__press.id_{table_name} = {table_name}.id_{table_name}
+                JOIN press ON {table_name}__press.id_press = press.id_press
+                WHERE press = 'Personal'
+                ORDER BY {table_name}__press.rating DESC, {table_name}.id_{table_name} DESC"""
+        elif best and table_name=="franchise" : query += f"""
+                JOIN anime ON anime.id_franchise = franchise.id_franchise
+                JOIN anime__press ON anime__press.id_anime = anime.id_anime
+                JOIN press ON anime__press.id_press = press.id_press
+                WHERE press = 'Personal'
+                {f"GROUP BY franchise.id_franchise" if best else ""}
+                ORDER BY anime__press.rating DESC, anime.id_anime DESC"""
+                
+        return query  
         
 
     # Error / To complete
+    def same_poster_for_different_site(self, **kwargs):
+        table_name = self.main.db_name
+        query = f"""
+            SELECT 
+                MIN(t.id_{table_name}),
+                GROUP_CONCAT(t.id_{table_name} ORDER BY t.id_{table_name}) AS id_list
+            FROM 
+                {table_name} t
+            WHERE 
+                t.poster IS NOT NULL 
+                AND t.poster != ''
+            GROUP BY 
+                t.poster
+            HAVING 
+                COUNT(t.id_{table_name}) >= 2
+            ORDER BY 
+                duplicate_count DESC, t.poster
+            """ 
+        self.show_display_item_from_query(table_name, query, **kwargs)
+    
     def same_url_for_different_site(self, **kwargs):
         table_name = "artist"
         query = """
@@ -2235,17 +3244,33 @@ class DisplayManager:
             ORDER BY 
                 a.id_artist, duplicate_count DESC
             """ 
-        self.show_display_item(table_name, query, **kwargs)
+        self.show_display_item_from_query(table_name, query, **kwargs)
 
-    def show_work_without_path(self, **kwargs):
-        table_name = "work"
+    def show_artwork_without_path(self, **kwargs):
+        table_name = "artwork"
         query = """
-            SELECT work.id_work, work.id_work
-            FROM work
-            WHERE work.work IS NULL
-            ORDER BY work.id_work
+            SELECT artwork.id_artwork, artwork.artwork
+            FROM artwork
+            WHERE artwork.artwork IS NULL
+            OR artwork.artwork = ''
+            ORDER BY artwork.id_artwork
             """ 
-        self.show_display_item(table_name, query, is_work=False, **kwargs)
+        self.show_display_item_from_query(table_name, query, is_img=False, **kwargs)
+        
+    def show_media_without_path(self, **kwargs):
+        table_name = self.main.db_name
+        if table_name in ["convention", "anime", "franchise"] : 
+            query = getattr(self.button_manager, f"dropdown_{table_name}_query")().split("ORDER")[0]
+        else : 
+            query = f"""
+                SELECT {table_name}.id_{table_name}, {table_name}.{table_name}
+                FROM {table_name}"""
+        query += f"""
+                WHERE {table_name}.poster IS NULL
+                OR {table_name}.poster = ''
+                ORDER BY {table_name}.id_{table_name}
+            """ 
+        self.show_display_item_from_query(table_name, query, is_img=False, **kwargs)
 
     def show_artist_without_rating(self, **kwargs):
         table_name = "artist"
@@ -2255,35 +3280,35 @@ class DisplayManager:
             WHERE rating IS NULL
             ORDER BY id_artist
             """ 
-        self.show_display_item(table_name, query, **kwargs)
+        self.show_display_item_from_query(table_name, query, **kwargs)
 
-    def show_work_without_rating_to_draw(self, **kwargs):
-        table_name = "work"
+    def show_artwork_without_rating_to_draw(self, **kwargs):
+        table_name = "artwork"
         query = """
-            SELECT work.id_work, artist.artist
-            FROM work
-            JOIN artist__work ON artist__work.id_work = work.id_work
-            JOIN artist ON artist__work.id_artist = artist.id_artist
-            JOIN work__to_draw ON work__to_draw.id_work = work.id_work
-            JOIN to_draw ON work__to_draw.id_to_draw = to_draw.id_to_draw
-            WHERE (work.rating_to_draw IS NULL
-                OR work.rating_to_draw = "")
+            SELECT artwork.id_artwork, artist.artist
+            FROM artwork
+            JOIN artist__artwork ON artist__artwork.id_artwork = artwork.id_artwork
+            JOIN artist ON artist__artwork.id_artist = artist.id_artist
+            JOIN artwork__to_draw ON artwork__to_draw.id_artwork = artwork.id_artwork
+            JOIN to_draw ON artwork__to_draw.id_to_draw = to_draw.id_to_draw
+            WHERE (artwork.rating_to_draw IS NULL
+                OR artwork.rating_to_draw = "")
                 AND to_draw.to_draw != "No"
-            ORDER BY work.id_work
+            ORDER BY artwork.id_artwork
             """ 
-        self.show_display_item(table_name, query, **kwargs)
+        self.show_display_item_from_query(table_name, query, **kwargs)
 
-    def show_work_without_rating(self, **kwargs):
-        table_name = "work"
+    def show_artwork_without_rating(self, **kwargs):
+        table_name = "artwork"
         query = """
-            SELECT work.id_work, artist.artist
-            FROM work
-            JOIN artist__work ON artist__work.id_work = work.id_work
-            JOIN artist ON artist__work.id_artist = artist.id_artist
-            WHERE work.rating IS NULL
-            ORDER BY work.id_work
+            SELECT artwork.id_artwork, artist.artist
+            FROM artwork
+            JOIN artist__artwork ON artist__artwork.id_artwork = artwork.id_artwork
+            JOIN artist ON artist__artwork.id_artist = artist.id_artist
+            WHERE artwork.rating IS NULL
+            ORDER BY artwork.id_artwork
             """ 
-        self.show_display_item(table_name, query, **kwargs)
+        self.show_display_item_from_query(table_name, query, **kwargs)
 
     def show_bad_association_url_to_site(self, **kwargs):
         table_name = "artist"
@@ -2323,21 +3348,155 @@ class DisplayManager:
         ORDER BY a.id_artist
         """
 
-        self.show_display_item(table_name, query, **kwargs)
+        self.show_display_item_from_query(table_name, query, **kwargs)
 
     def to_buy_again(self, **kwargs):
-        table_name = "work"
+        table_name = "artwork"
         query = """
-            SELECT work.id_work, artist.artist, work.work
-            FROM work
-            JOIN artist__work ON artist__work.id_work = work.id_work
-            JOIN artist ON artist__work.id_artist = artist.id_artist
-            WHERE work.work IS NOT NULL
-            AND work.id_work != 1
-            AND work.to_buy_again = 1
-            ORDER BY work.id_work
+            SELECT artwork.id_artwork, artist.artist, artwork.artwork
+            FROM artwork
+            JOIN artist__artwork ON artist__artwork.id_artwork = artwork.id_artwork
+            JOIN artist ON artist__artwork.id_artist = artist.id_artist
+            WHERE artwork.artwork IS NOT NULL
+            AND artwork.id_artwork != 1
+            AND artwork.to_buy_again = 1
+            ORDER BY artwork.id_artwork
             """ 
-        self.show_display_item(table_name, query, **kwargs)
+        self.show_display_item_from_query(table_name, query, **kwargs)
+
+
+    def subquery_media_to_complete (self):
+        table_name = self.main.db_name
+        if table_name in ["convention", "anime", "franchise"] : 
+            query = getattr(self.button_manager, f"dropdown_{table_name}_query")(select_add=f", '{table_name}.to_complete wrong' as empty_field").split("ORDER")[0]
+        else : 
+            query = f"""
+                SELECT {table_name}.id_{table_name}, {table_name}.{table_name}, '{table_name}.to_complete wrong' as empty_field
+                FROM {table_name}"""
+        query += f"""
+            WHERE {table_name}.to_complete = 1
+            AND {table_name}.id_{table_name} != 1
+            """ 
+        return query
+        
+    def subquery_media_without_rating(self, personal_rating=True):
+        table_name = self.main.db_name
+        if table_name in ["convention", "anime", "franchise"] : 
+            query = getattr(self.button_manager, f"dropdown_{table_name}_query")(select_add=f", '{table_name}.rating_field wrong' as empty_field").split("ORDER")[0]
+        else : 
+            rating_field = 'personal_rating' if personal_rating else 'other_rating'
+            query = f"""
+                SELECT {table_name}.id_{table_name}, {table_name}.{table_name}, '{table_name}.{rating_field} wrong' as empty_field
+                FROM {table_name}"""
+        query += f"""
+                WHERE NOT EXISTS (
+                    SELECT 1 
+                    FROM {table_name}__press 
+                    JOIN press ON {table_name}__press.id_press = press.id_press
+                    WHERE {table_name}__press.id_{table_name} = {table_name}.id_{table_name}
+                    AND press.press {'=' if personal_rating else '!='} 'Personal'
+                    AND {table_name}__press.rating IS NOT NULL 
+                    AND {table_name}__press.rating != ''
+                )
+                AND {table_name}.id_{table_name} !=1
+            """ 
+        return query
+
+    def show_media_with_empty_field(self, **kwargs):
+        print(self.main.field_positions)
+        table_name = self.main.db_name
+        
+        queries = []
+        for i, (table, fields_dict) in enumerate(self.main.field_positions.items()):
+            if not self.main.utils.is_bitable(table):
+                for field in fields_dict.keys():
+                    if (table, field) not in [(table_name, "description"), (table_name, "next_volume_to_buy"), (table_name, "next_chapter_to_read"),
+                                              (table_name, "season_or_film_number"), (table_name, "season_or_film_name"), (table_name, "poster")]:
+                        if table in ["convention", "anime", "franchise"] : 
+                            query = getattr(self.button_manager, f"dropdown_{table}_query")(select_add=f", '{table}.{field} wrong' as empty_field").split("ORDER")
+                            query = query[0]
+                        else:
+                            query = f"""
+                                SELECT {table}.id_{table}, {table}.{table}, '{table}.{field} wrong' as empty_field
+                                FROM {table}"""
+                        if self.main.utils.is_field(table, field) and not self.main.utils.is_boolean_field(table, field):
+                            query += f"""
+                            WHERE {table}.{field} is NULL OR {table}.{field}=0
+                            AND {table}.id_{table} !=1 """
+                            queries.append(query) 
+                        if self.main.utils.is_foreign_key(table, field):
+                            query += f"""
+                            WHERE {table}.{field} = 1
+                            AND {table}.id_{table} !=1 """
+                            queries.append(query) 
+            else :
+                list_of_foreign_table_name = table.split("__")
+                main_table = list_of_foreign_table_name[0]
+                for field in fields_dict.keys():
+                    if (table, field) not in [(f"{table_name}__experienced_date", "from_volume"), (f"{table_name}__experienced_date", "from_season"),
+                                              (f"{table_name}__experienced_date", "to_included"),
+                                            (f"{table_name}__press", "from_season"), (f"{table_name}__press", "from_volume"), (f"{table_name}__press", "to_included"),
+                                            (f"{table_name}__curator", "time"), (f"{table_name}__curator", "importance"), (f"{table_name}__publisher", "id_publisher")]:
+                        if main_table in ["convention", "anime", "franchise"] : 
+                            query = getattr(self.button_manager, f"dropdown_{main_table}_query")(select_add=f", '{main_table}.{field} wrong' as empty_field").split("ORDER")
+                            query = query[0]
+                        else:
+                            query = f"""
+                                SELECT {main_table}.id_{main_table}, {main_table}.{main_table}, '{main_table}.{field} wrong' as empty_field
+                                FROM {main_table}"""
+                        query = self.main.query_joiner.add_join_bitable_to_query(query, main_table, table)
+                        if self.main.utils.is_field(table, field) and not self.main.utils.is_boolean_field(table, field):
+                            query += f"""
+                            WHERE {table}.{field} is NULL OR {table}.{field}=0
+                            AND {main_table}.id_{main_table} !=1 """
+                            queries.append(query) 
+                        if self.main.utils.is_foreign_key(table, field):
+                            query += f"""
+                            WHERE {table}.{field} = 1
+                            AND {main_table}.id_{main_table} !=1 """
+                            queries.append(query) 
+                
+        queries.append(self.subquery_media_without_rating(personal_rating=True))
+        queries.append(self.subquery_media_without_rating(personal_rating=False))
+        queries.append(self.subquery_media_to_complete())
+                
+        final_query = "\nUNION ALL\n".join(queries)
+        final_query += f"""
+            ORDER BY empty_field ASC"""
+            
+        self.show_display_item_from_query(table_name, final_query, **kwargs)
+     
+
+    def show_media_with_empty_bitable(self, **kwargs):
+        table_name = self.main.db_name
+        queries = []
+        for i, (table, fields_dict) in enumerate(self.main.field_positions.items()):
+            if self.main.utils.is_bitable(table):
+                list_of_foreign_table_name = table.split("__")
+                main_table = list_of_foreign_table_name[0]
+                if table not in [f"{table_name}__publisher", f"{table_name}__studio", f"{table_name}__image", f"{table_name}__curator", f"{table_name}__employee__job", f"{table_name}__experienced_date"]:
+                    if main_table in ["convention", "anime", "franchise"] : 
+                        query = getattr(self.button_manager, f"dropdown_{main_table}_query")(select_add=f", '{main_table}.{table} wrong' as empty_field").split("ORDER")
+                        query = query[0]
+                    else:
+                        query = f"""
+                            SELECT {main_table}.id_{main_table}, {main_table}.{main_table}, '{main_table}.{table} wrong' as empty_field
+                            FROM {main_table}"""
+                    query += f"""
+                            WHERE NOT EXISTS (
+                                SELECT 1 
+                                FROM {table}
+                                WHERE {table}.id_{main_table} = {main_table}.id_{main_table}
+                            )
+                        """ 
+                    queries.append(query) 
+   
+        final_query = "\nUNION ALL\n".join(queries)
+        final_query += f"""
+            ORDER BY empty_field ASC"""
+            
+        self.show_display_item_from_query(table_name, final_query, **kwargs)
+
 
     # Program
     def opening_artist_url(self):
@@ -2370,7 +3529,7 @@ class DisplayManager:
         
         # Créer une fenêtre pour chaque artiste
         for artist_id, urls in artist_urls.items():
-            if int(artist_id) < 93: continue
+            # if int(artist_id) < 93: continue
             if self.quit_requested:
                 break 
 
@@ -2389,9 +3548,7 @@ class DisplayManager:
             return files
 
         files = list_files(os.path.join(parent_directory, "Image", "Convention"))
-        query = "SELECT 1 FROM work WHERE work = ?"
-        for i in range (2, 14):
-            query += f"OR work{i} = ?" 
+        query = "SELECT 1 FROM artwork WHERE artwork = ?"
         for file in files:
             # Vérifie si le chemin existe dans la base de données
             self.main.cursor.execute(query, 13*(os.path.relpath(file, parent_directory),))
@@ -2439,10 +3596,10 @@ class DisplayManager:
                     file_path = os.path.join(subdirectory, filename)
                     relative_path = os.path.relpath(file_path, parent_directory)
                     url = self.main.file_url_db.get_url_by_filename(filename)
-                    if not self.main.cursor.execute( "SELECT * FROM work WHERE work = ?", (relative_path,)).fetchone():
-                        data  = {"work": {"work":relative_path, "url": url}, "artist__work": {"id_artist": [int(id_artist)]}}
-                        self.add_edit_manager.validate_data(data, "work", include_files=True)
-                        self.add_edit_manager.save_data("work", data, edit=False, include_files=True)
+                    if not self.main.cursor.execute( "SELECT * FROM artwork WHERE artwork = ?", (relative_path,)).fetchone():
+                        data  = {"artwork": {"artwork":relative_path, "url": url}, "artist__artwork": {"id_artist": [int(id_artist)]}}
+                        self.add_edit_manager.validate_data(data, "artwork", include_files=True)
+                        self.add_edit_manager.save_data("artwork", data, edit=False, include_files=True)
                     # else : print("already included")
                     
                 self.ui_manager.show_popup_message(
@@ -2461,44 +3618,7 @@ class DisplayManager:
                 fg_color="brown",
                 delay=1500  
             )
-            
-
-    def show_display_artist(self, **kwargs):
-        table_name = "artist"
-        query = """ 
-            SELECT artist.id_artist, artist.artist, i.work
-            FROM artist
-            LEFT JOIN (
-                SELECT aw1.id_artist, i1.work, i1.id_work
-                FROM work i1
-                JOIN artist__work aw1 ON aw1.id_work = i1.id_work
-                WHERE i1.rating = (
-                    SELECT MAX(i2.rating)
-                    FROM work i2
-                    JOIN artist__work aw2 ON aw2.id_work = i2.id_work
-                    WHERE aw2.id_artist = aw1.id_artist
-                )
-                AND i1.id_work = (
-                    SELECT MIN(i3.id_work)
-                    FROM work i3
-                    JOIN artist__work aw3 ON aw3.id_work = i3.id_work
-                    WHERE aw3.id_artist = aw1.id_artist
-                    AND i3.rating = i1.rating
-                )
-            ) i ON artist.id_artist = i.id_artist
-            ORDER BY artist.artist;
-        """
-        self.show_display_item(table_name, query, **kwargs)
-
-    def show_display_convention(self, **kwargs):
-        table_name = "convention"
-        query = self.button_manager.dropdown_convention_query()
-        self.show_display_item(table_name, query, **kwargs)
-
-    def show_display_helper(self, table_name, **kwargs):
-        query = f" SELECT {table_name}.id_{table_name}, {table_name}.{table_name} FROM {table_name}"
-        self.show_display_item(table_name, query, **kwargs)
-      
+                  
 
 class ToolkitManager:
     def __init__(self, main):
@@ -2544,10 +3664,10 @@ class ToolkitManager:
                 file_path = id_artist
                 if is_pic_format(file_path):
                     # Handle image files
-                    img = Image.open(file_path)
+                    img = Image.open(os.path.join(parent_directory, file_path))
                     ctk_img = resize_img_length_goal(img, 200, dimension = "height")
                     label = ctk.CTkLabel(tooltip, image=ctk_img, text="", text_color="#FFFFFF", 
-                                    font=self.ui_manager.default_font, corner_radius=8)
+                                    font=self.main.default_font, corner_radius=8)
                     label.pack(padx=10, pady=5)
                 
                 elif is_video_format(file_path):
@@ -2597,7 +3717,7 @@ class ToolkitManager:
         label_to_bind.bind("<Enter>", lambda event : self.show_toolkit(event, item_to_show))
         label_to_bind.bind("<Leave>", self.hide_toolkit)
 
-    def click_callback(self, item_to_mouse_over, label_to_bind, table_name, relative_path=None, wait_window=False):
+    def click_callback(self, item_to_mouse_over, label_to_bind, table_name, relative_path=None, wait_window=False, mouse_over=""):
         label_to_bind.unbind("<Button-1>")
         label_to_bind.unbind("<Button-2>")
         label_to_bind.unbind("<Button-3>")
@@ -2608,7 +3728,8 @@ class ToolkitManager:
             if wait_window: 
                 ctk.CTkButton(main.frame_main_content, text="QUIT", font=self.default_font).pack()
                 self.master.wait_window(main.master)
-
+        
+        if 'wrong' in mouse_over: table_name=mouse_over.split('.')[0]
         if label_to_bind is None : custom_show_in_new_window(wait_window=wait_window)
         else :             
             label_to_bind.bind("<Button-1>", lambda event: self.navigation_manager.navigate_to(self.add_edit_manager.show_edit_item, table_name, item_to_mouse_over))
@@ -2616,9 +3737,10 @@ class ToolkitManager:
             if relative_path:
                 label_to_bind.bind("<Button-3>", lambda event: self.button_manager.open_image_full_via_windows_app(event, relative_path))  # Right click
 
-    def change_rating(self, rating, item_to_mouse_over, label_to_bind, rating_dict, deletion_dict):
+    def change_artwork_rating(self, rating, item_to_mouse_over, label_to_bind, rating_dict, deletion_dict):
         entry = ctk.CTkEntry(label_to_bind, width=20, font=self.default_font)
-        entry.place(relx=0, rely=0, anchor="nw")
+        window_width = label_to_bind.winfo_reqwidth()
+        entry.place(x=window_width - 55, rely=0, anchor="ne")
         entry.insert(0, str(rating))
         rating_dict[str(item_to_mouse_over)] = entry
         
@@ -2630,6 +3752,43 @@ class ToolkitManager:
             command=lambda item_id=str(item_to_mouse_over): self.mark_for_deletion(item_id, deletion_dict, button)
             )
         button.place(relx=1.0, rely=0, anchor="ne")
+        
+    def change_title_rating(self, rating, item_to_mouse_over, label_to_bind, rating_dict, coefficiented_rating, **kwargs):
+        label_to_bind.update_idletasks()
+        width=110
+        if not kwargs.get("max",True): width+=15
+        frame = ctk.CTkFrame(label_to_bind, width=width, fg_color=("gray89", "gray11"))
+        frame.place(x=label_to_bind.winfo_width(), rely=0, anchor="ne")
+        
+        # Create entry with right-aligned text
+        width=40
+        if not kwargs.get("max",True): width+=15
+        entry = ctk.CTkEntry(frame, width=width, height=20, font=self.main.default_font, justify="right")
+        entry.pack(side="right", padx=(0, 5), pady=0)
+        entry.insert(0, str(rating))
+        rating_dict[str(item_to_mouse_over)] = entry
+        
+        # Create label with right-aligned text
+        label = ctk.CTkLabel(frame, width=40, text=coefficiented_rating, font=self.default_font, anchor="e")
+        label.pack(side="right", padx=(0, 5), pady=0)
+        
+        # Update and get required height
+        frame.update_idletasks()
+        required_height = frame.winfo_reqheight()
+        
+        # Now set fixed dimensions
+        frame.configure(height=required_height)
+        frame.pack_propagate(False)
+        
+        
+        # Update and get required height
+        entry.update_idletasks()
+        required_height = entry.winfo_reqheight()
+        
+        # Now set fixed dimensions
+        entry.configure(height=required_height-5)
+        entry.pack_propagate(False)
+        
 
     def mark_for_deletion(self, item_id, deletion_dict, button):
         if item_id in deletion_dict.keys():
@@ -2655,14 +3814,14 @@ class ToolkitManager:
             del add_to_album_dict[item_id]
             button.configure(fg_color=self.ui_manager.default_button_color)
         else :  
-            print("▶ Avant ajout au dict:", self.main.display_manager.add_to_album_dict)
+            # print("▶ Avant ajout au dict:", self.main.display_manager.add_to_album_dict)
             add_to_album_dict[item_id] = button
-            print("▶ Après ajout au dict:", self.main.display_manager.add_to_album_dict)
+            # print("▶ Après ajout au dict:", self.main.display_manager.add_to_album_dict)
             button.configure(fg_color="green")  # Highlight the item for deletion
-        print("add_to_album_dict mark", add_to_album_dict)
+        # print("add_to_album_dict mark", add_to_album_dict)
              
 
-    def change_work_in_album(self, order, is_front, item_to_mouse_over, label_to_bind, order_in_album_dict, is_front_dict, deletion_from_album_dict):
+    def change_artwork_in_album(self, order, is_front, item_to_mouse_over, label_to_bind, order_in_album_dict, is_front_dict, deletion_from_album_dict):
         entry = ctk.CTkEntry(label_to_bind, width=40, font=self.default_font)
         entry.place(relx=0, rely=0, y=35, anchor="nw")
         entry.insert(0, str(order))
@@ -2688,14 +3847,14 @@ class ToolkitManager:
         del_button.place(relx=1.0, rely=0, anchor="ne")
 
     def mark_for_front(self, item_id, is_front_dict, button):
-        print("is_front_dict before", is_front_dict)
+        # print("is_front_dict before", is_front_dict)
         if item_id in is_front_dict.keys():
             del is_front_dict[item_id]
             button.configure(fg_color=self.main.default_button_color)
         else :  
             is_front_dict[item_id] = button
             button.configure(fg_color="green")  # Highlight the item for deletion
-        print("is_front_dict after", is_front_dict)
+        # print("is_front_dict after", is_front_dict)
             
     def mark_for_deletion_from_album(self, item_id, deletion_from_album_dict, button):
         if item_id in deletion_from_album_dict.keys():
@@ -2705,31 +3864,31 @@ class ToolkitManager:
             deletion_from_album_dict[item_id] = button
             button.configure(fg_color="red")  # Highlight the item for deletion
             
-    def standalone_and_front_album(self, img_data, label, width, height, table_name):  
+    def standalone_and_front_album(self, img_data, label, width, height, table_name, **kwargs):  
         id_album = img_data[5]
-        id_work = img_data[0]
+        id_artwork = img_data[0]
         
-        def show_display_work_of_an_album(frame):
-            table_name = "work"
+        def show_display_artwork_of_an_album(frame):
+            table_name = "artwork"
             query = f"""
-                SELECT work.id_work, artist.id_artist, work.work, artist.artist, work.rating
-                FROM work
-                LEFT JOIN artist__work ON work.id_work = artist__work.id_work
-                LEFT JOIN artist ON artist__work.id_artist = artist.id_artist
-                LEFT JOIN work__album ON work.id_work = work__album.id_work
-                LEFT JOIN album ON work__album.id_album = album.id_album
-                WHERE work.work IS NOT NULL
-                AND work.id_work != 1
+                SELECT artwork.id_artwork, artist.id_artist, artwork.artwork, artist.artist, artwork.rating
+                FROM artwork
+                JOIN artist__artwork ON artwork.id_artwork = artist__artwork.id_artwork
+                JOIN artist ON artist__artwork.id_artist = artist.id_artist
+                JOIN artwork__album ON artwork.id_artwork = artwork__album.id_artwork
+                JOIN album ON artwork__album.id_album = album.id_album
+                WHERE artwork.artwork IS NOT NULL
+                AND artwork.id_artwork != 1
                 AND album.id_album = {id_album}
-                GROUP BY work.id_work
+                GROUP BY artwork.id_artwork
                 """
-            self.main.display_manager.show_display_item(table_name, query, frame_for_displaying_work=frame)
+            self.main.display_manager.show_display_item_from_query(table_name, query, frame_for_displaying_image=frame)
             
         def on_backspace(): 
-            print("open")
+            # print("open")
             # No condition needed - only the focused label will receive this event
             new_window=self.new_window.show_in_new_window()[0]
-            show_display_work_of_an_album(new_window)
+            show_display_artwork_of_an_album(new_window)
             
         # def on_enter():
         #     print(label)
@@ -2747,67 +3906,69 @@ class ToolkitManager:
         
         def update_display(current_index):
             # Update the image display
-            current_work_id, file_path = array_of_work_of_album[current_index]
-            self.ui_manager.show_1_work(file_path, width, height, lambda ctk_img: place_label_frame(label, file_path, ctk_img), update_from_album=True)
-            img_data[0] = current_work_id
+            current_image_id, file_path, rating = array_of_artwork_of_album[current_index]
+            file_path = os.path.join(parent_directory, file_path)
+            self.ui_manager.show_1_artwork(file_path, width, height, lambda ctk_img: place_label_frame(label, file_path, ctk_img))
+            img_data[0] = current_image_id
             img_data[2] = file_path
-            self.main.display_manager._apply_work_interaction(img_data, label, table_name, width, height, mouse_over=True, click_callback=True)
+            img_data[4] = rating
+            self.main.display_manager._apply_artwork_interaction(img_data, label, table_name, width, height, **kwargs)
             
             # Update the counter label
-            nb_works_label.configure(text=f"{current_index + 1}/{nb_works_in_album}")
+            nb_artworks_label.configure(text=f"{current_index + 1}/{nb_artworks_in_album}")
             
             return current_index
         
-        def next_work_of_the_album():
-            nonlocal current_work_index # like a self.  but only for the method, not the entire class
-            current_work_index = (current_work_index + 1) % len(array_of_work_of_album)
-            update_display(current_work_index)
+        def next_artwork_of_the_album():
+            nonlocal current_artwork_index # like a self.  but only for the method, not the entire class
+            current_artwork_index = (current_artwork_index + 1) % len(array_of_artwork_of_album)
+            update_display(current_artwork_index)
             
-        def previous_work_of_the_album():
-            nonlocal current_work_index
-            current_work_index = (current_work_index - 1) % len(array_of_work_of_album)
-            update_display(current_work_index)
+        def previous_artwork_of_the_album():
+            nonlocal current_artwork_index
+            current_artwork_index = (current_artwork_index - 1) % len(array_of_artwork_of_album)
+            update_display(current_artwork_index)
         
         # Fixed SQL injection vulnerability
-        list_of_work_of_album = self.main.cursor.execute("""
-                                SELECT work.id_work, work.work
-                                FROM work
-                                LEFT JOIN work__album ON work.id_work = work__album.id_work
-                                LEFT JOIN album ON work__album.id_album = album.id_album
+        list_of_artwork_of_album = self.main.cursor.execute("""
+                                SELECT artwork.id_artwork, artwork.artwork, artwork.rating
+                                FROM artwork
+                                JOIN artwork__album ON artwork.id_artwork = artwork__album.id_artwork
+                                JOIN album ON artwork__album.id_album = album.id_album
                                 WHERE album.id_album = ?
-                                ORDER BY work__album.order_index
+                                ORDER BY artwork__album.order_index
                                 """, (id_album,)).fetchall()
         
-        nb_works_in_album = len(list_of_work_of_album)
-        array_of_work_of_album = np.array(list_of_work_of_album)
+        nb_artworks_in_album = len(list_of_artwork_of_album)
+        array_of_artwork_of_album = np.array(list_of_artwork_of_album)
         
-        # Find current work index with error handling
+        # Find current artwork index with error handling
         try:
-            current_work_index = list(array_of_work_of_album[:,0]).index(str(id_work))
+            current_artwork_index = list(array_of_artwork_of_album[:,0]).index(str(id_artwork))
         except ValueError:
-            print(f"Work ID {id_work} not found in album {id_album}")
+            print(f"Work ID {id_artwork} not found in album {id_album}")
             return
         
-        nb_works_label = ctk.CTkLabel(label, text=f"{current_work_index + 1}/{nb_works_in_album}", font=self.default_font)
-        nb_works_label.place(relx=0, rely=0, anchor="nw")
+        nb_artworks_label = ctk.CTkLabel(label, text=f"{current_artwork_index + 1}/{nb_artworks_in_album}", font=self.default_font)
+        nb_artworks_label.place(relx=0, rely=0, anchor="nw")
 
-        slide_work_album_to_right_button = ctk.CTkButton(
+        slide_artwork_album_to_right_button = ctk.CTkButton(
             label, 
             width=20, 
             font=self.default_font, 
             text=">",
-            command=next_work_of_the_album  # Removed lambda and parameters
+            command=next_artwork_of_the_album  # Removed lambda and parameters
         )
-        slide_work_album_to_right_button.place(relx=1.0, rely=0.5, anchor="ne")
+        slide_artwork_album_to_right_button.place(relx=1.0, rely=0.5, anchor="ne")
         
-        slide_work_album_to_left_button = ctk.CTkButton(
+        slide_artwork_album_to_left_button = ctk.CTkButton(
             label, 
             width=20, 
             font=self.default_font, 
             text="<",
-            command=previous_work_of_the_album  # Removed lambda and parameters
+            command=previous_artwork_of_the_album  # Removed lambda and parameters
         )
-        slide_work_album_to_left_button.place(relx=0, rely=0.5, anchor="nw")
+        slide_artwork_album_to_left_button.place(relx=0, rely=0.5, anchor="nw")
         
         
 class UIManager:
@@ -2830,6 +3991,7 @@ class UIManager:
         self.main.font_button = ("Helvetica", 35)
         self.main.fg_color = ctk.ThemeManager.theme["CTk"]["fg_color"]
         self.main.default_font = ("Helvetica", 24)
+        self.main.entry_font = ("Helvetica", 20)
 
     def register_top_frame(self, top_frame):
         self.main.current_top_frame = top_frame
@@ -2944,10 +4106,11 @@ class UIManager:
     def title(self, text, initialisation_replace_db=False):
         ctk.CTkLabel(self.main.frame_title, text=text, font=self.main.font_title).pack(pady=10)
         if initialisation_replace_db : ctk.CTkButton(self.main.frame_home, text="Ini", command=lambda : self.main.show_test_scaling(), font=self.main.font_button, corner_radius=20, width = self.main.frame_home_width/3-2).pack(side="left", fill="both", expand=True, padx=(0,2), pady=5)
-        else : ctk.CTkButton(self.main.frame_home, text="Ressources", command=lambda : self.main.show_choose_db(), font=self.main.font_button, corner_radius=20, width = self.main.frame_home_width/3-2).pack(side="left", fill="both", expand=True, padx=(0,2), pady=5)
-        ctk.CTkButton(self.main.frame_home, text="Back", command=lambda : self.main.navigation_manager.go_back(), font=self.main.font_button, corner_radius=20, width = self.main.frame_home_width/3-4).pack(side="left", fill="both", expand=True, padx=(2,2), pady=5)
-        button = ctk.CTkButton(self.main.frame_home, text="🔄", command=lambda : self.main.navigation_manager.refresh(), font=self.main.font_button, corner_radius=20, width = self.main.frame_home_width/3-2)
-        button.pack(side="left", fill="both", expand=True, padx=(2,0), pady=5)
+        else : ctk.CTkButton(self.main.frame_home, text="DB", command=lambda : self.main.show_choose_db(), font=self.main.font_button, corner_radius=20, width = self.main.frame_home_width/3-2).pack(side="left", fill="both", expand=True, padx=(0,2), pady=5)
+        button = ctk.CTkButton(self.main.frame_home, text="Back", command=lambda : self.main.navigation_manager.go_back(), font=self.main.font_button, corner_radius=20, width = self.main.frame_home_width/3-4)
+        button.pack(side="left", fill="both", expand=True, padx=(2,2), pady=5)
+        if not initialisation_replace_db :
+            ctk.CTkButton(self.main.frame_home, text="🔄", command=lambda : self.main.navigation_manager.refresh(), font=self.main.font_button, corner_radius=20, width = self.main.frame_home_width/3-2).pack(side="left", fill="both", expand=True, padx=(2,0), pady=5)
         
         self.main.default_button_color = button.cget("fg_color") 
 
@@ -2969,7 +4132,7 @@ class UIManager:
             self.main.master.after(1500, return_to)
         return dialog
    
-    def show_1_work(self, file_path, width, height, place_label_frame, update_from_album=False):
+    def show_1_artwork(self, file_path, width, height, place_label_frame):
         print(file_path)
         
         # Stop any existing video updates
@@ -3033,8 +4196,6 @@ class Utils:
         self.main = main
         
     def is_primary_key(self, table_name, field):
-        # print(field, table_name, self.main.field_positions[table_name])
-        # print("id_" in field and table_name == field.replace("id_", "") and field in self.main.field_positions[table_name].keys())
         return "id_" in field and table_name == field.replace("id_", "") and field in self.main.field_positions[table_name].keys()
     
     def is_bitable_key(self, table_name, field):
@@ -3043,14 +4204,17 @@ class Utils:
     def is_foreign_key(self, table_name, field):
         return "id_" in field and table_name!=field.replace("id_", "") and field in self.main.field_positions[table_name].keys()
 
+    def is_field(self, table_name, field):
+        return not (self.is_primary_key(table_name, field) or self.is_foreign_key(table_name, field))
+
     def is_boolean_field(self, table_name, field):
         return self.main.field_types[table_name][field] == "BOOLEAN"
 
-    def is_media_field(self, table_name, field):
-        return self.main.field_conditions[table_name][field] == "(path)"
+    def is_image_field(self, table_name, field):
+        return "(path)" in self.main.field_conditions[table_name][field]
 
     def is_url_field(self, table_name, field):
-        return self.main.field_conditions[table_name][field] == "(url)"
+        return "(url)" in self.main.field_conditions[table_name][field]
 
 
     def get_item_data(self, table_name, id):
@@ -3059,7 +4223,7 @@ class Utils:
     def get_all_field(self, table_name):
         return self.main.field_positions[table_name].keys()
 
-    def get_all_foreign_key (self, table_name):
+    def get_all_foreign_key(self, table_name):
         all_foreign_key = []
         for field in self.get_all_field(table_name):
             if self.is_foreign_key(table_name, field): all_foreign_key.append(field)
@@ -3075,13 +4239,29 @@ class Utils:
     def is_bitable(self, table_name):
         return "__" in table_name
        
-    def get_bitable_name_from_foreign_table_name (self, table_name, foreign_table_name):
-        bitable_name = f"{table_name}__{foreign_table_name}" if f"{table_name}__{foreign_table_name}" in self.main.field_positions.keys() else f"{foreign_table_name}__{table_name}"
-        return bitable_name
+    def get_bitable_name_from_foreign_table_name(self, table_name, foreign_table_name):
+        print(table_name, foreign_table_name)
+        foreign_parts = foreign_table_name.split("__")
+        
+        # Check each key to see if it contains table_name and all foreign_parts
+        for key in self.main.field_positions.keys():
+            key_parts = key.split("__")
+            
+            # Check if table_name is in the key parts
+            has_table_name = table_name in key_parts
+            # Check if all foreign_parts are in the key parts
+            has_all_foreign_parts = all(part in key_parts for part in foreign_parts)
+            
+            if has_table_name and has_all_foreign_parts:
+                return key
+        
+        print("No matching key found")
+        return None
  
     def get_foreign_table_name_from_bitable_name(self, bitable_name, table_name):
-        return bitable_name.replace("__", "").replace(table_name, "")
-   
+        table_parts = bitable_name.split("__")
+        return "__".join([part for part in table_parts if part != table_name])
+    
     def get_related_bitables(self, table_name):
         return [bitable for bitable in self.main.field_positions.keys() if table_name in bitable and "__" in bitable]
     
@@ -3090,23 +4270,43 @@ class Utils:
     
     def get_all_table_name_without_bitable(self):
         return [table_name for table_name in self.main.field_positions.keys() if not self.is_bitable(table_name)]
+    
+    def get_all_foreign_table_name(self, table_name):
+        return [table_name[3:] for table_name in self.get_all_foreign_key(table_name)]
+    
+    def get_all_table_name_related_to_specified_table_name(self, table_name):
+        result = []
+        for table_name in self.get_all_table_name_without_bitable():
+            unique = True
+            for bitable_name in self.get_related_bitables(table_name):
+                if table_name in bitable_name and unique == True:
+                    result.append(table_name)
+                    unique = False
+        return result
 
 
     def field_name_to_name(self, table_name, field):
         if self.is_foreign_key(table_name, field):
             return field.split("id_")[1].replace("_", " ").title()
         else:
-            condition = self.main.field_conditions[table_name][field]
-            return f"{field.replace('_', ' ').title()} {condition}"
+            conditions = self.main.field_conditions[table_name][field]
+            name = f"{field.replace('_', ' ').title()}"
+            for condition in conditions :
+                name += f" {condition}"
+            return  
 
     def table_name_to_name(self, table_name):
-        name = table_name.replace("_"," ")
-        name = name.split(" ")
-        for index, caracter in enumerate(name):
-            if caracter!="":
-                break
-        return (" ".join(name[index:])).title()
-    
+        name = table_name.replace("_", " ").replace("tv", "TV")
+        relevant_words = name.split(" ")
+        processed_words = []
+        for word in relevant_words:
+            if word.isupper():
+                processed_words.append(word)  # Keep uppercase as-is
+            else:
+                processed_words.append(word.title())  # Apply title case
+        
+        return " ".join(processed_words)
+
     def name_to_table_name(self, name): 
         name = name.strip()
         # Replace multiple spaces with a single space
@@ -3239,21 +4439,32 @@ class SQLQueryJoiner:
         
 
     def add_join_bitable_to_query(self, query, table_name, bitable_name):   
-        # print ("before query", "\n", query, "\n")   
+        # print ("before query", "\n", query, "\n")  
         foreign_table_name = self.utils.get_foreign_table_name_from_bitable_name(bitable_name, table_name)
-        foreign_key = f"id_{foreign_table_name}"
         primary_key = f"id_{table_name}"
         
         split_query = query.split(f"FROM {table_name}")
         Loop = []
         To_add = []
-        Loop.append(f" LEFT JOIN {bitable_name} ON {table_name}.{primary_key} = {bitable_name}.{primary_key}")
-        Loop.append(f" LEFT JOIN {foreign_table_name} ON {bitable_name}.{foreign_key} = {foreign_table_name}.{foreign_key}")
+        
+        # Add the first join from main table to bitable
+        Loop.append(f" JOIN {bitable_name} ON {table_name}.{primary_key} = {bitable_name}.{primary_key}")
+        
+        # Handle foreign_table_name parts - loop through each part
+        if foreign_table_name:
+            foreign_parts = foreign_table_name.split("__")
+            
+            # Each foreign table part joins directly to the bitable (junction table)
+            for part in foreign_parts:
+                foreign_key = f"id_{part}"
+                Loop.append(f" JOIN {part} ON {bitable_name}.{foreign_key} = {part}.{foreign_key}")
+        
         # print("before remove", Loop)
         for join_sentence in Loop:
             # print("before remove", join_sentence)
             if not self.verify_join_already_in_query(split_query[1].strip(), join_sentence.strip()): 
                 To_add.append(join_sentence)
+        
         # print("L", To_add, "L")
         query = split_query[0] + f"FROM {table_name}" + "".join(To_add) + f"FROM {table_name}".join(split_query[1:])
         # print ("after query", "\n", query, "\n") 
@@ -3273,19 +4484,44 @@ class SQLQueryJoiner:
         # print("L", To_add, "L")
         return split_query[0] + f"FROM {table_name}" + "".join(To_add) + f"FROM {table_name}".join(split_query[1:])
 
-    def add_table_name_condition_to_query(self, query, table_name_condition, and_or_condition="AND", begin_condition=False, end_condition=False):
-        table_name_key = f"id_{table_name_condition}"
-        condition = f"( ? IS NULL OR ? = 'ALL' OR {table_name_condition}.{table_name_key} = ? )"
+    def add_field_name_condition_to_query(self, query, table_name, field_name, and_or_condition="AND", begin_condition=False, end_condition=False, sup_eq_inf_condition="="):
+        print("add_field_name_condition_to_query", query, table_name, field_name, and_or_condition, begin_condition, end_condition, sup_eq_inf_condition)
+        # Handle special cases for ∃ (exists) and ∅ (empty/null)
+        if sup_eq_inf_condition == "∃":
+            # Something exists: field is not NULL and not empty string
+            condition = f"( {table_name}.{field_name} IS NOT NULL AND {table_name}.{field_name} != '' )"
+        elif sup_eq_inf_condition == "∅":
+            # Nothing exists: field is NULL or empty string
+            condition = f"( {table_name}.{field_name} IS NULL OR {table_name}.{field_name} = '' )"
+        else:
+            # Standard comparison operators
+            condition = f"{table_name}.{field_name} {sup_eq_inf_condition} ? )"
         
-        if condition[:-1] in query:
-            replacement = f"{table_name_condition}.{table_name_key} = ? {and_or_condition} {table_name_condition}.{table_name_key} = ? )"
+        # For ∃ and ∅, we look for the exact condition since they don't use parameters
+        if sup_eq_inf_condition in ["∃", "∅"]:
+            condition_to_check = condition[:-1]  # Remove the closing parenthesis
+        else:
+            condition_to_check = f"( {table_name}.{field_name} {sup_eq_inf_condition} ?"
+        
+        if condition_to_check in query:
+            # Build replacement based on operator type
+            if sup_eq_inf_condition == "∃":
+                replacement = f"{table_name}.{field_name} IS NOT NULL AND {table_name}.{field_name} != '' {and_or_condition} {table_name}.{field_name} IS NOT NULL AND {table_name}.{field_name} != '' )"
+            elif sup_eq_inf_condition == "∅":
+                replacement = f"{table_name}.{field_name} IS NULL OR {table_name}.{field_name} = '' {and_or_condition} {table_name}.{field_name} IS NULL OR {table_name}.{field_name} = '' )"
+            else:
+                replacement = f"{table_name}.{field_name} {sup_eq_inf_condition} ? {and_or_condition} {table_name}.{field_name} = ? )"
             
             before_sub_query, sub_query, after_sub_query = self.split_subqueries(query)
             if "WHERE" in after_sub_query or "WHERE" in before_sub_query:
                 if end_condition:
                     replacement += ") "
             
-            query = replacement.join(query.rsplit(f"{table_name_condition}.{table_name_key} = ? )",1))
+            # Replace the condition in the query
+            if sup_eq_inf_condition in ["∃", "∅"]:
+                query = replacement.join(query.rsplit(condition_to_check + " )", 1))
+            else:
+                query = replacement.join(query.rsplit(f"{table_name}.{field_name} = ? )", 1))
             
         else:
             # First remove any subqueries to simplify the query
@@ -3314,23 +4550,69 @@ class SQLQueryJoiner:
         
         return query
 
-    def add_field_name_condition_to_query(self, query, table_name, field_name, and_or_condition="AND", begin_condition=False, end_condition=False, sup_eq_inf_condition="="):
-        condition = f"( {table_name}.{field_name} {sup_eq_inf_condition} ? )"
+    def add_table_name_condition_to_query(self, query, table_name_condition, and_or_condition="AND", begin_condition=False, end_condition=False, sup_eq_inf_condition="="):
+        print("add_table_name_condition_to_query", query)
+        print(table_name_condition, and_or_condition, begin_condition, end_condition, sup_eq_inf_condition)
+        table_name_key = f"id_{table_name_condition}"
         
-        if condition[:-1] in query:
-            replacement = f"{table_name}.{field_name} {sup_eq_inf_condition} ? {and_or_condition} {table_name}.{field_name} = ? )"
-            
-            before_sub_query, sub_query, after_sub_query = self.split_subqueries(query)
-            if "WHERE" in after_sub_query or "WHERE" in before_sub_query:
-                if end_condition:
-                    replacement += ") "
-            
-            query = replacement.join(query.rsplit(f"{table_name}.{field_name} = ? )",1))
-            
+        # Handle special cases for ∃ (exists) and ∅ (empty/null) for foreign keys
+        if sup_eq_inf_condition == "∃":
+            # Something exists: foreign key is not 1 (assuming 1 is the "null" foreign key value)
+            condition = f"( {table_name_condition}.{table_name_key} != 1 )"
+        elif sup_eq_inf_condition == "∅":
+            # Nothing exists: foreign key is 1 (assuming 1 is the "null" foreign key value)
+            condition = f"( {table_name_condition}.{table_name_key} = 1 )"
+        elif sup_eq_inf_condition != "=" : 
+            # Fixed: Set condition instead of replacement
+            condition = f"( ? IS NULL OR ? = 'ALL' OR {table_name_condition}.{table_name_condition} {sup_eq_inf_condition} ? )"
         else:
+            # Standard condition with null checks
+            condition = f"( ? IS NULL OR ? = 'ALL' OR {table_name_condition}.{table_name_key} {sup_eq_inf_condition} ? )"
+        
+        # Check if a similar condition already exists
+        if sup_eq_inf_condition in ["∃", "∅"]:
+            condition_to_check_list = []
+            condition_to_check_list.append(condition[:-1])  # Remove the closing parenthesis
+        else:
+            condition_to_check_list = []
+            for probable_sup_eq_inf_condition in ["<=", "=", ">="]:
+                condition_to_check_list.append(f"{table_name_condition}.{table_name_key} {probable_sup_eq_inf_condition} ? )")
+                condition_to_check_list.append(f"{table_name_condition}.{table_name_condition} {probable_sup_eq_inf_condition} ? )")
+        
+        not_in_loop=True
+        for condition_to_check in condition_to_check_list:
+            if condition_to_check in query and not_in_loop==True:
+                # Build replacement based on operator type
+                if sup_eq_inf_condition == "∃":
+                    replacement = f"{table_name_condition}.{table_name_key} != 1 {and_or_condition} {table_name_condition}.{table_name_key} != 1 )"
+                elif sup_eq_inf_condition == "∅":
+                    replacement = f"{table_name_condition}.{table_name_key} = 1 {and_or_condition} {table_name_condition}.{table_name_key} = 1 )"
+                elif sup_eq_inf_condition != "=" : 
+                    replacement = f"{condition_to_check[:-1]} {and_or_condition} {table_name_condition}.{table_name_condition} {sup_eq_inf_condition} ? )"
+                else:
+                    if and_or_condition == "OR":
+                        replacement = f"{condition_to_check[:-1]} {and_or_condition} {table_name_condition}.{table_name_key} {sup_eq_inf_condition} ? )"
+                    elif and_or_condition == "AND":
+                        replacement = f"""{self.main.db_name}.id_{self.main.db_name} IN (
+                            SELECT id_{self.main.db_name} FROM {self.main.utils.get_bitable_name_from_foreign_table_name(self.main.db_name, table_name_condition)} WHERE {table_name_key} = ?
+                            )"""
+                        replacement +=f"""
+                        AND {replacement} )"""
+
+                
+                if sup_eq_inf_condition in ["∃", "∅"]:
+                    query = replacement.join(query.rsplit(condition_to_check + " )", 1))
+                    not_in_loop = False
+                else:
+                    query = query.replace(condition_to_check, replacement)
+                    # if and_or_condition == "AND" and sup_eq_inf_condition == "=": query = query.replace(" ? IS NULL OR ? = 'ALL' OR", "")
+                    not_in_loop = False
+            
+        if not_in_loop:      
+            # print("not_in_loop")
             # First remove any subqueries to simplify the query
             before_sub_query, sub_query, after_sub_query = self.split_subqueries(query)
-            
+                        
             if "GROUP BY " in after_sub_query:
                 item_to_split = "GROUP BY "
             elif "ORDER BY " in after_sub_query:
@@ -3339,6 +4621,10 @@ class SQLQueryJoiner:
                 item_to_split = ""
                 
             query_order = after_sub_query.split(item_to_split) if item_to_split != "" else [after_sub_query, ""]
+            
+            if item_to_split == "GROUP BY " and not f"{self.main.db_name}.id_{self.main.db_name}" in query_order[1].split("ORDER BY")[0]:
+                item_to_split += f"{self.main.db_name}.id_{self.main.db_name}, "
+            else : item_to_split += "GROUP BY " + f"{self.main.db_name}.id_{self.main.db_name} "
             
             if "WHERE" in after_sub_query or "WHERE" in before_sub_query:
                 if begin_condition:
@@ -3353,37 +4639,83 @@ class SQLQueryJoiner:
             query = before_sub_query + sub_query + query_order[0] + query_add + condition + item_to_split + query_order[1]
         
         return query
+
+
+    def add_bitable_condition_to_query(self, query, main_table_name, bitable_name, and_or_condition="AND", begin_condition=False, end_condition=False, sup_eq_inf_condition="="):
+        """
+        Handle bitable (n-n relation) conditions for ∃ and ∅ operators.
+        This method should be called when dealing with many-to-many relationships.
+        """
+        main_table_key = f"id_{main_table_name}"
+        
+        if sup_eq_inf_condition == "∃":
+            # Something exists: there should be at least one entry in the bitable with the main table's id
+            condition = f"( EXISTS (SELECT 1 FROM {bitable_name} WHERE {bitable_name}.{main_table_key} = {main_table_name}.{main_table_key}) )"
+        elif sup_eq_inf_condition == "∅":
+            # Nothing exists: there should be no entries in the bitable with the main table's id
+            condition = f"( NOT EXISTS (SELECT 1 FROM {bitable_name} WHERE {bitable_name}.{main_table_key} = {main_table_name}.{main_table_key}) )"
+        else:
+            # For standard operators, you might want to handle this differently based on your needs
+            # This is a placeholder - adjust according to your bitable logic
+            condition = f"( {bitable_name}.{main_table_key} IS NOT NULL )"
+        
+        # Similar logic to the other methods for adding the condition to the query
+        before_sub_query, sub_query, after_sub_query = self.split_subqueries(query)
+        
+        if "GROUP BY " in after_sub_query:
+            item_to_split = "GROUP BY "
+        elif "ORDER BY " in after_sub_query:
+            item_to_split = "ORDER BY "
+        else:
+            item_to_split = ""
+            
+        query_order = after_sub_query.split(item_to_split) if item_to_split != "" else [after_sub_query, ""]
+        
+        if "WHERE" in after_sub_query or "WHERE" in before_sub_query:
+            if begin_condition:
+                query_add = f"AND ("
+            else:
+                query_add = f" {and_or_condition} "
+            if end_condition:
+                condition += ") "
+        else:
+            query_add = " WHERE "
+                        
+        query = before_sub_query + sub_query + query_order[0] + query_add + condition + item_to_split + query_order[1]
+        
+        return query
+
 
 class DatabaseManager:
-    def __init__(self, main, work2_db_path = None):
+    def __init__(self, main, comparison_db_path = None):
         self.main = main
         
-        self.main.conn = sqlite3.connect(self.main.work_db_path)
+        self.main.conn = sqlite3.connect(self.main.db_path)
         self.main.cursor = self.main.conn.cursor()
-        initialization = DB_initialization(self.main.work_db_path)
+        initialization = DB_initialization(os.path.basename(self.main.db_path).replace(".db", ""))
         self.main.field_positions, self.main.field_conditions, self.main.field_types = initialization.get_column_positions
+        self.main.backups_subdir = os.path.join(self.main.backups_dir, self.main.utils.table_name_to_name(os.path.basename(self.main.db_path).replace(".db", "")))
         
         try:
             self.main.db1 = self.main.conn
             # If a second database name is provided, use it
-            if work2_db_path:
-                self.main.db2 = sqlite3.connect(work2_db_path)
+            if comparison_db_path:
+                self.main.db2 = sqlite3.connect(comparison_db_path)
             else:
                 # Otherwise, use the most recent backup as the comparison database
-                list_of_subdir = [os.path.join(dirpath, dirname) for dirpath, dirnames, _ in os.walk(self.main.backup_dir) for dirname in dirnames]
+                list_of_subdir = [os.path.join(dirpath, dirname) for dirpath, dirnames, _ in os.walk(self.main.backups_subdir) for dirname in dirnames]
                 if len(list_of_subdir) > 1:
-                    comparison_db = os.path.join(self.main.backup_dir, list_of_subdir[-2], "work.db")
+                    comparison_db = os.path.join(self.main.backups_subdir, list_of_subdir[-2], os.path.basename(self.main.db_path))
                     self.main.db2 = sqlite3.connect(comparison_db)
                     # print(f"Using previous backup for comparison: {comparison_db}")
                 else:
                     self.main.db2 = None
-        
         except Exception as e:
             print(f"Error during database backup: {e}")
             raise    
 
     def get_table(self, table_name):
-        return Table(self.main.work_db_path, table_name)
+        return Table(self.main.db_path, table_name)
 
 
 class CustomPopupMessagebox(CTkMessagebox):
@@ -3423,46 +4755,7 @@ class ComparisonMain(Main):
         if hasattr(self, "db2"):
             self.db2.close()
 
-    def show_work_DB(self):
-        # Override only the show_work_DB method to add the difference button
-        self.ui_manager.clear()
-        
-        home_frame = ctk.CTkFrame(self.master)
-        home_frame.pack(fill=ctk.BOTH, expand=True)
-        
-        home_frame.grid_columnconfigure((0, 1, 2), weight=1, uniform="col")
-        home_frame.grid_rowconfigure(0, weight=1)
-
-        # Reuse the same buttons from parent class
-        self.left_button = ctk.CTkButton(
-            home_frame, 
-            text="Query", 
-            font=("Arial", 100), 
-            command=self.show_work_query, 
-            corner_radius=0
-        )
-        self.left_button.grid(row=0, column=0, sticky="nsew")
-
-        self.middle_button = ctk.CTkButton(
-            home_frame, 
-            text="Table", 
-            font=("Arial", 100), 
-            command=self.show_work_tables, 
-            corner_radius=0
-        )
-        self.middle_button.grid(row=0, column=1, sticky="nsew")
-
-        # Add the new difference button
-        self.right_button = ctk.CTkButton(
-            home_frame, 
-            text="Difference", 
-            font=("Arial", 100), 
-            command=self.show_difference, 
-            corner_radius=0
-        )
-        self.right_button.grid(row=0, column=2, sticky="nsew")
-
-    def show_difference(self):
+    def show_difference(self, back_function):
         self.ui_manager.clear()
 
         frame = ctk.CTkFrame(self.master)
@@ -3484,8 +4777,8 @@ class ComparisonMain(Main):
         back_button = ctk.CTkButton(
             self.master, 
             text="Back", 
-            command=self.show_work_DB, 
-            font=self.main.font_button
+            command=back_function, 
+            font=self.font_button
         )
         back_button.pack(pady=10)
 
@@ -3533,12 +4826,11 @@ class ComparisonMain(Main):
         
     
 if __name__ == "__main__":
-    # db_path = f"work.db"
-    # path=db_path
-    # initialization = DB_initialization(path, import_values_from_jbdownloader_instagram=True)
+    for (db_name, access_name) in [("anime", "Anime"), ("comic", "BD"), ("film", "Film"), ("manga", "Manga"), ("novel","Roman"), ("tv_series", "Série"), ("video_game", "Jeux Video")]: # ("anime", "Anime"), ("video_game", "Jeux Video"), ("film", "Film"), ("tv_series", "Série"), ("manga", "Manga"), ("comic", "BD"), ("novel","Roman")
+        initialization = DB_initialization(db_name, access_name, create_and_import_the_DB_bool=True)
     
     root = ctk.CTk()
-    # app = Main(root, db_name="work")
+    # app = Main(root, db_name="artwork")
     app = ComparisonMain(root)
     app.run()
 
