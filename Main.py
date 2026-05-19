@@ -46,8 +46,8 @@ class Main:
 
         self.show_test_scaling()
         
-    def initialisation(self):
-        self.navigation_manager = NavigationManager()
+    def initialisation(self, new_window=True):
+        self.navigation_manager = NavigationManager(new_window=new_window)
         self.db_manager = DatabaseManager(self.db_name)
         self.ui_manager = UIManager(self.master, self.navigation_manager, self.db_manager, self.show_choose_db)
         self.button_manager = ButtonManager(self.master, self.db_manager, self.ui_manager)
@@ -358,11 +358,11 @@ class Main:
     def change_master(self, new_master):
         self.original_master = self.master
         self.master = new_master
-        self.initialisation()
+        self.initialisation(new_window=True)
         
     def comeback_master(self):
         self.master = self.original_master
-        self.initialisation()
+        self.initialisation(new_window=False)
         
     def scaling_and_appearance(self, frame):
         frame = ctk.CTkFrame(frame, fg_color="transparent")
@@ -387,22 +387,38 @@ class Main:
         
     def run(self):
         self.master.mainloop()
-        
-class CustomButton(ctk.CTkButton):
-    def __init__(self, *args, middle_click_command=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.middle_click_command = middle_click_command
-        self.bind('<Button-2>', self._on_middle_click)  # Middle click on most systems
-        self.bind('<Button-3>', self._on_middle_click)  # Middle click on some systems
-
-    def _on_middle_click(self, event):
-        if self.middle_click_command:
-            self.middle_click_command()
             
 class NavigationManager:
-    def __init__(self):
-        self.history = []
-        self.current_page = None
+    _instances = []  # Class variable to store all navigation instances
+
+    def __init__(self, new_window=True):
+        if new_window:
+            # Create a new history list for new window
+            self.history = []
+            self.current_page = None
+            self.current_args = None
+            self.current_kwargs = None
+            NavigationManager._instances.append(self)
+        else:
+            # Remove the last instance
+            if len(NavigationManager._instances) >= 1:
+                NavigationManager._instances.pop()  # Remove last window
+            
+            # Get history from the previous window (if it exists)
+            if NavigationManager._instances:
+                previous = NavigationManager._instances[-1]
+                self.history = previous.history.copy()
+                self.current_page = previous.current_page
+                self.current_args = previous.current_args
+                self.current_kwargs = previous.current_kwargs
+            else:
+                # If no previous window exists, start fresh
+                self.history = []
+                self.current_page = None
+                self.current_args = None
+                self.current_kwargs = None
+            
+            NavigationManager._instances.append(self)
 
     def navigate_to(self, page_function, *args, **kwargs):
         if self.current_page:
@@ -422,12 +438,15 @@ class NavigationManager:
         else:
             print("No previous page in history")
 
+    def refresh(self):
+        if self.current_page:
+            self.current_page(*self.current_args, **self.current_kwargs)
+
     def clear_history(self):
         self.history.clear()
         self.current_page = None
         self.current_args = None
         self.current_kwargs = None
-
 
 class ButtonManager:
     def __init__(self, master, db_manager, ui_manager):
@@ -560,8 +579,7 @@ class AddEditManager:
                 self.create_url_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
             elif self.utils.is_boolean_field(table_name, field):
                 self.create_boolean_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
-            else:
-                self.create_regular_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
+            else:self.create_regular_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
 
     def create_primary_key_field(self, row, table_name, field, item_data, bitable_name):
         entry = ctk.CTkLabel(row, text=str(item_data[self.field_positions[table_name][field]]), font=self.default_font)
@@ -777,7 +795,7 @@ class AddEditManager:
 
         ctk.CTkButton(self.frame_button, text=f"Add", width=100,
                     command=lambda: self.show_add_item(table_name), 
-                    font=self.font_button).pack(side="left", padx=10)
+                    font=self.font_button).pack(side="right", padx=10)
 
         if id:
             ctk.CTkButton(self.frame_button, text=f"Del", width=100,
@@ -1806,7 +1824,7 @@ class UIManager:
         self.frame_top_frame.pack(side="top", fill="x", padx=15, pady=(15,0))
         self.frame_top_frame.pack_propagate(False)  
         
-        self.frame_home_width = 250
+        self.frame_home_width = 300
         self.frame_home = ctk.CTkFrame(self.frame_top_frame, width=self.frame_home_width, fg_color="transparent")
         self.frame_home.pack(side="left", padx=10, pady=0)
         self.frame_home.pack_propagate(False)  
@@ -1857,8 +1875,9 @@ class UIManager:
   
     def title(self, text):
         ctk.CTkLabel(self.frame_title, text=text, font=self.font_title).pack(pady=10)
-        ctk.CTkButton(self.frame_home, text="DB", command=lambda : self.show_choose_db(), font=self.font_button, corner_radius=20, width = self.frame_home_width/2-2).pack(side="left", fill="both", expand=True, padx=(0,2), pady=5)
-        ctk.CTkButton(self.frame_home, text="Back", command=lambda : self.navigation_manager.go_back(), font=self.font_button, corner_radius=20, width = self.frame_home_width/2-2).pack(side="left", fill="both", expand=True, padx=(2,0), pady=5)
+        ctk.CTkButton(self.frame_home, text="DB", command=lambda : self.show_choose_db(), font=self.font_button, corner_radius=20, width = self.frame_home_width/3-2).pack(side="left", fill="both", expand=True, padx=(0,2), pady=5)
+        ctk.CTkButton(self.frame_home, text="Back", command=lambda : self.navigation_manager.go_back(), font=self.font_button, corner_radius=20, width = self.frame_home_width/3-4).pack(side="left", fill="both", expand=True, padx=(2,2), pady=5)
+        ctk.CTkButton(self.frame_home, text="🔄", command=lambda : self.navigation_manager.refresh(), font=self.font_button, corner_radius=20, width = self.frame_home_width/3-2).pack(side="left", fill="both", expand=True, padx=(2,0), pady=5)
 
     def show_popup_message(self, delay=None, return_to=None, **kwargs):
         dialog = CustomPopupMessagebox(self.default_font, delay=delay, **kwargs)
