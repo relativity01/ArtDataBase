@@ -1,6 +1,8 @@
 import sqlite3
+import os
 import sys
 from pathlib import Path
+from typing import List, Dict
 
 current_directory = Path(__file__).parent.resolve()
 utils_directory = current_directory / "Utils"
@@ -71,7 +73,7 @@ class DB_initialization:
         images_table = Table("test.db", 'images')
         image_directory = current_directory / "Image"
         
-        for i in range(10):
+        for i in range(1):
             for image_path in image_directory.glob('*'):
                 image_byte = self._path_to_byte(image_path)
                 images_table.insert({
