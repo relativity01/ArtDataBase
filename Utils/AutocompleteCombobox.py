@@ -4,7 +4,7 @@ from PIL import Image
 
 class BaseAutocompleteCombobox(ctk.CTkFrame):
     def __init__(self, master: any, command: Optional[Callable] = None, 
-                 width: int = 140, height: int = 28, dropdown_height: int = 100, font: int = None,
+                 width: int = None, height: int = 28, dropdown_height: int = 100, font: int = None,
                  dropdown_in_frame: bool = False, **kwargs):
         super().__init__(master, fg_color="transparent")
 
@@ -22,17 +22,18 @@ class BaseAutocompleteCombobox(ctk.CTkFrame):
 
         self.button = ctk.CTkButton(self.main_frame, text="▼", width=height, height=height, 
                                     command=self.toggle_dropdown)
-        self.button.pack(side="right")
+        self.button.pack(side="right", fill='y')
 
         if self.dropdown_in_frame:
             self.dropdown_frame = ctk.CTkFrame(self)
             self.dropdown_frame.pack(fill="x", expand=True)
             self.dropdown_frame.pack_forget()
+            self.dropdown_frame.bind("<Configure>", self.update_dropdown_width)
         else:
             self.dropdown_frame = ctk.CTkToplevel(self)
             self.dropdown_frame.withdraw()
             self.dropdown_frame.overrideredirect(True)
-
+        
         self.dropdown_listbox = ctk.CTkScrollableFrame(self.dropdown_frame, fg_color="transparent", width=width, height=dropdown_height)
         self.dropdown_listbox._scrollbar.configure(height=0)
         self.dropdown_listbox.pack(fill="both", expand=True)
@@ -47,11 +48,18 @@ class BaseAutocompleteCombobox(ctk.CTkFrame):
         if not self.dropdown_in_frame:
             self.bind("<Configure>", self.update_dropdown_position)
 
+
+    def update_dropdown_width(self, event=None):
+        if not self.dropdown_in_frame:
+            total_width = self.winfo_width()
+            self.dropdown_frame.geometry(f"{total_width}x{self.dropdown_height}")
+
     def update_dropdown_position(self, event=None):
         if not self.dropdown_in_frame:
             x = self.winfo_rootx()
             y = self.winfo_rooty() + self.winfo_height()
-            self.dropdown_frame.geometry(f"{self.width}x{self.dropdown_height}+{x}+{y}")
+            total_width = self.winfo_width()
+            self.dropdown_frame.geometry(f"{total_width}x{self.dropdown_height}+{x}+{y}")
 
     def show_dropdown(self):
         if not self.dropdown_visible:
@@ -109,9 +117,13 @@ class BaseAutocompleteCombobox(ctk.CTkFrame):
 
     def get_all_values(self):
         raise NotImplementedError("Subclasses should implement this method.")
-
+  
     def create_dropdown_item(self, value):
-        raise NotImplementedError("Subclasses should implement this method.")
+            display_value, id_value = value
+            btn = ctk.CTkButton(self.dropdown_listbox, text=display_value, anchor="w",
+                                command=lambda d=display_value, i=id_value: self.select_value(d, i),
+                                font=self.font)
+            btn.pack(fill="x", padx=2, pady=1)
 
     def show_all_options(self, event=None):
         self.update_dropdown(self.get_all_values())
@@ -134,14 +146,18 @@ class BaseAutocompleteCombobox(ctk.CTkFrame):
 
 class idStyledAutocompleteCombobox(BaseAutocompleteCombobox):
     def __init__(self, master: any, values: List[List[str]], command: Optional[Callable] = None, 
-                 width: int = 140, height: int = 28, dropdown_height: int = 100, 
+                 width: int = 140, height: int = 28, dropdown_height: int = 300, 
                  font=None, dropdown_in_frame: bool = False, **kwargs):
         self.display_values = values[0]
         self.id_values = values[1]
         self.combined_values = list(zip(self.display_values, self.id_values))
         self.font = font
         self.selected_id = None
-        super().__init__(master, command=command, width=width, height=height, dropdown_height=dropdown_height, font=font, dropdown_in_frame=False, **kwargs)
+        super().__init__(master, command=command, width=width, height=height, dropdown_height=dropdown_height, font=font, dropdown_in_frame=dropdown_in_frame, **kwargs)
+
+        # Modifier la configuration de l'entry et du bouton pour qu'ils s'étendent
+        self.entry.pack(side="left", fill="x", expand=True)
+        self.button.pack(side="right", fill="y")
 
     def filter_values(self, value: str):
         return [item for item in self.combined_values if value.lower() in item[0].lower()]

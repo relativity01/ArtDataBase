@@ -17,31 +17,48 @@ class DB_initialization:
 
     def create_tables(self):
         tables = { # DEFAULT 'unknown_author' 
-            'authors': '''
-                CREATE TABLE IF NOT EXISTS authors (
+            'author': '''
+                CREATE TABLE IF NOT EXISTS author (
                     id_author INTEGER PRIMARY KEY,
                     author TEXT UNIQUE 
                 )
             ''',
-            'images': '''
-                CREATE TABLE IF NOT EXISTS images (
+            'image': '''
+                CREATE TABLE IF NOT EXISTS image (
                     id_image INTEGER PRIMARY KEY,
-                    id_author__images INTEGER,
-                    id_convention__images INTEGER,
+                    id_author INTEGER,
+                    id_convention INTEGER,
                     rating INTEGER,
                     classification TEXT,
                     image TEXT UNIQUE,
-                    FOREIGN KEY(id_author__images) REFERENCES authors(id_author)
-                    FOREIGN KEY(id_convention__images) REFERENCES authors(id_convention)
+                    FOREIGN KEY(id_author) REFERENCES author(id_author)
+                    FOREIGN KEY(id_convention) REFERENCES convention(id_convention)
                 )
             ''',
-            'conventions': '''
-                CREATE TABLE IF NOT EXISTS conventions (
+            'convention': '''
+                CREATE TABLE IF NOT EXISTS convention (
                     id_convention INTEGER PRIMARY KEY,
-                    convention TEXT
+                    id_nom_convention INTEGER,
+                    date TEXT,
+                    FOREIGN KEY(id_nom_convention) REFERENCES nom_convention(id_nom_convention)
+                )
+            ''',
+            'nom_convention': '''
+                CREATE TABLE IF NOT EXISTS nom_convention (
+                    id_nom_convention INTEGER PRIMARY KEY,
+                    nom_convention TEXT UNIQUE
+                )
+            ''',
+            'author__convention': '''
+                CREATE TABLE IF NOT EXISTS author__convention (
+                    id_author INTEGER,
+                    id_convention INTEGER,
+                    PRIMARY KEY (id_author, id_convention),
+                    FOREIGN KEY (id_author) REFERENCES authors(id_author),
+                    FOREIGN KEY (id_convention) REFERENCES conventions(id_convention)
                 )
             '''
-        }
+            }
         for table_name, create_statement in tables.items():
             self.cursor.execute(create_statement)
         
@@ -67,44 +84,69 @@ class DB_initialization:
             types[table] = {col[1]: col[2] for col in columns_info}
             conditions[table] = {col[1]: "" for col in columns_info}
 
-        conditions["images"]["rating"]="(1-5)"
-        conditions["authors"]["author"]="(!)"
-        conditions["images"]["image"]="(path)"
+        conditions["image"]["rating"]="(1-5)"
+        conditions["author"]["author"]="(!)"
+        conditions["nom_convention"]["nom_convention"]="(!)"
+        conditions["image"]["image"]="(path)"
         
         return schema, conditions, types
 
 
     def create_values(self):
-        authors_table = Table("test.db", 'authors')
-        authors_table.insert({'author': 'Jane Smith'})
-        authors_table.insert({'author': 'Alan Smithee'})
-        conventions_table = Table("test.db", 'conventions')
-        conventions_table.insert({'convention': 'Japan Expo'})
-        conventions_table.insert({'convention': 'Harajuku'})
+        path='test.db'
 
-        images_table = Table("test.db", 'images')
+        def loop_insert(path, table_name, dictio):
+            table = Table(path, table_name)
+            for index in range (len(dictio[list(dictio.keys())[0]])):
+                dict_to_insert={}
+                for key in dictio.keys(): 
+                    dict_to_insert[key] = dictio[key][index]
+                table.insert(dict_to_insert)
+
+        # author
+        L_author = ['Alan Smithee', 'Judas Booth', 'John Smith', 'Kenneth Brannah']
+        dictio = {'author' : L_author}
+        loop_insert (path, 'author', dictio)
+
+        # nom_convention
+        L_nom_convention = ['', 'Harajuku', 'Japan Expo', 'Salon Fantastique', 'Jonetsu', 'Y-con', 'Le Raincy']
+        dictio = {'nom_convention' : L_nom_convention}
+        loop_insert (path, 'nom_convention', dictio)
+        
+        # convention
+        len_convention = len(L_nom_convention)
+        author__convention = Table('test.db', 'convention')
+        for index in range(len_convention):
+            author__convention.insert({
+                'id_nom_convention': (index % len(L_nom_convention)) + 1, 
+                'date': f'2024-08-{index}'
+            })
+            
+        # author_convention
+        len_author_convention = 9
+        author__convention = Table('test.db', 'author__convention')
+        for index in range(len_author_convention):
+            author__convention.insert({
+                'id_author': (index % len(L_author)) + 1,
+                'id_convention': (index % len_convention) + 1
+            })
+
+        # image
+        image_table = Table('test.db', 'image')
         image_directory = Path("Image")
-
-        for image_path in natsorted(image_directory.glob('*'))[:5]:
-            images_table.insert({
-                'id_author__images': 1,
-                'id_convention__images': 1,
-                'rating': 4,
+        L_image = natsorted(image_directory.glob('*'))
+        for index, image in enumerate(L_image):
+            image_table.insert({
+                'id_author': (index % len(L_author)) + 1,
+                'id_convention': (index % len_convention) + 1,
+                'rating': (index % 5) + 1,
                 'classification': 'portrait',
-                'image': str(image_path)
+                'image': str(image)
             })
-            print(image_path)
-
-        for image_path in natsorted(image_directory.glob('*'))[5:]:
-            images_table.insert({
-                'id_author__images': 2,
-                'id_convention__images': 2,
-                'rating': 3,
-                'classification': 'photo',
-                'image': str(image_path)
-            })
-            print(image_path)
-
+            print(image)
+            
+        
+            
     def close_connection(self):
         self.conn.close()
 

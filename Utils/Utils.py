@@ -8,10 +8,9 @@ def is_path (whatever, valid_extensions):
         return(False)
     return(False)
 
-def table_name_to_name(table_name, title=True):
-        name = table_name.replace("_"," ")[:len(table_name)-1]
-        if title : return (name.title())
-        else : return (name)
+def table_name_to_name(table_name):
+        name = table_name.replace("_"," ")
+        return name.title()
 
 def resize_image(img, length_goal, dimension="height"):
     dim_map = {
