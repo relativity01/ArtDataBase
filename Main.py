@@ -15,6 +15,7 @@ import time
 import numpy as np
 import re
 import pyautogui
+from moviepy.editor import VideoFileClip
 
 import sys
 import os
@@ -24,9 +25,7 @@ utils_directory = os.path.join(current_directory, "Utils")
 sys.path.insert(1, utils_directory)
 sys.path.insert(1, current_directory)
 
-### TODO top priority add poster size
-### TODO photography don't add some field
-### TODO term : fichier mp4?
+### TODO top priority fill poster size
 ### TODO long term : query pour verif si pas de pb genre (enc cours pour vrai faux)
 ### TODO optimiser
 ### TODO create a code that fill the id void  (no more 1->3->9 ...) berefull with bitable
@@ -166,6 +165,11 @@ class Main:
                     "Add Work Type": lambda: self.add_edit_manager.show_add_item("work_type"),
                     "Display Work Type": lambda: self.display_manager.show_display_helper('work_type', mouse_over=False, click_callback=True),
                     "Edit Work Type": lambda frame: self.create_edit_button_helper("work_type", frame) 
+                },
+                "Size": {
+                    "Add Size": lambda: self.add_edit_manager.show_add_item("size"),
+                    "Display Size": lambda: self.display_manager.show_display_helper('size', mouse_over=False, click_callback=True),
+                    "Edit Size": lambda frame: self.create_edit_button_helper("size", frame) 
                 },
                 "To Draw": {
                     "Add To Draw": lambda: self.add_edit_manager.show_add_item("to_draw"),
@@ -601,6 +605,9 @@ class AddEditManager:
         self.path = self.db_manager.path
         
     def _show_add_edit_item(self):
+        self.add_item_entries = {}
+        self.L_delete_if_photography = []
+        self.L_if_no__convention = []
         self.ui_manager.clear()
         self.ui_manager.classical_display(scrollable_frame=True)
         self.frame_main_content = self.ui_manager.frame_main_content
@@ -608,7 +615,6 @@ class AddEditManager:
         self.frame_button = self.ui_manager.frame_button
 
     def show_add_item(self, table_name):
-        self.add_item_entries = {}
         self._show_add_edit_item()
         self.ui_manager.title(f"Add {self.utils.table_name_to_name(table_name)}")
         self.create_form(table_name)
@@ -616,7 +622,6 @@ class AddEditManager:
 
     def show_edit_item(self, table_name, id):   
         # print("show_edit_item", self.ui_manager.master)
-        self.add_item_entries = {}
         self._show_add_edit_item()
         self.ui_manager.title(f"Edit {self.utils.table_name_to_name(table_name)}")
         item_data = self.utils.get_item_data(table_name, id)
@@ -625,6 +630,9 @@ class AddEditManager:
             return
         self.create_form(table_name, item_data)
         self.create_action_buttons(table_name, id)
+        self.delete_if_photography(table_name, id)
+        self.delete_if_no_in_convention(table_name, id)
+
 
     def create_form(self, table_name, item_data=None):
         form_frame = ctk.CTkFrame(self.frame_main_content, fg_color="transparent")
@@ -644,6 +652,8 @@ class AddEditManager:
         else:
             row = ctk.CTkFrame(form_frame, fg_color="transparent")
             row.pack(fill="x", pady=5, padx=0)
+            
+            self.L_if_no__convention.append([table_name, field, row])
 
             label_frame = ctk.CTkFrame(row, fg_color=("gray81", "gray19"))
             label_frame.pack(side="left",  padx=5, pady=0)
@@ -707,13 +717,13 @@ class AddEditManager:
             new_window=self.button_manager.show_in_new_window()[0]))
         edit_button.pack(side="left", padx=5, pady=0)
         edit_button.pack(side="left", padx=5, pady=0)
-
            
     def get_foreign_key_value(self, table_name, field, id):
         if table_name=="convention":
             query = self.button_manager.dropdown_convention_query().split('ORDER')
             query = query[0].replace(f'{table_name}.id_{table_name},', '') + f"WHERE {table_name}.id_{table_name} = ?" + 'ORDER' + query[1]
         else : query = f"SELECT {table_name} FROM {table_name} WHERE {field} = ?"
+        print(query, (id,), self.db_manager.cursor.execute(query, (id,)).fetchone())
         data = self.db_manager.cursor.execute(query, (id,)).fetchone()[0]
         return data
     
@@ -843,6 +853,7 @@ class AddEditManager:
                     self.create_field(secondary_entry_frame, bitable_name, field, None, bitable_name=True)
 
         self.add_item_entries[bitable_name][f"id_{foreign_table_name}"].append(entry)
+        self.L_delete_if_photography.append([new_container, bitable_name, foreign_table_name, entry])
 
         return entry
 
@@ -862,6 +873,7 @@ class AddEditManager:
         remaining_children = parent_frame.winfo_children()
         if not remaining_children:  # Si plus aucun enfant
             parent_frame.destroy()  # Supprimer le frame parent
+
 
     def create_action_buttons(self, table_name, id=None):
         button_frame = ctk.CTkFrame(self.frame_main_content)
@@ -890,7 +902,6 @@ class AddEditManager:
             ctk.CTkButton(nav_frame, text=">", 
                         command=lambda:self.navigation_manager.navigate_to(self.navigate_to_id, table_name, id, direction="forward"),  # On spécifie direction "forward"
                         font=self.font_button, width=30).pack(side="left", padx=5)
-
 
     def handle_button_action(self, table_name, id):
         try:
@@ -1136,7 +1147,6 @@ class AddEditManager:
             query = f"SELECT COUNT(*) FROM {table_name} WHERE {field} = ?"
             count = self.db_manager.cursor.execute(query, (value,)).fetchone()[0]
             return count <= 1
-            
 
     def save_data(self, table_name, data, id=None):
         for table, table_data in data.items():
@@ -1287,6 +1297,31 @@ class AddEditManager:
             print(f"Unsupported file format: {relative_path}")
             self.work_preview.configure(image=None, text="Unsupported file format")
 
+    def delete_if_photography(self, table_name, id):
+        data = self.gather_form_data(table_name, id)
+        if "work" in data.keys():
+            if "Photography" == self.db_manager.cursor.execute("SELECT work_type FROM work_type WHERE id_work_type = ?", (data["work"]["id_work_type"],)).fetchall()[0][0]:
+                for argument_list in self.L_delete_if_photography:
+                    foreign_table_name = argument_list[2]
+                    row = argument_list[0]
+                    if foreign_table_name in ["aesthetic", "technique", "to_draw"]:
+                        parent_frame = row.master
+                        grand_parent_frame = parent_frame.master
+                        grand_grand_parent_frame = grand_parent_frame.master
+                        self.ui_manager.clear_frame(row)
+                        self.ui_manager.clear_frame(parent_frame)
+                        self.ui_manager.clear_frame(grand_parent_frame)
+                        self.ui_manager.clear_frame(grand_grand_parent_frame)
+                        grand_parent_frame.destroy()
+                        
+    def delete_if_no_in_convention(self, table_name, id):
+        data = self.gather_form_data(table_name, id)
+        if "work" in data.keys():
+            if 1 == data["work"]["id_convention"]:
+                for argument_list in self.L_if_no__convention:
+                    table_name, field, row = argument_list
+                    if table_name == "work" and field=="id_size": row.destroy()
+
     # Helper methods
     def get_related_items(self, table_name, foreign_table_name, id):
         bitable_name = f"{table_name}__{foreign_table_name}"
@@ -1319,14 +1354,23 @@ class AddEditManager:
         L_work, L_id_work, L_description = [], [], []
         
         for row in self.db_manager.cursor.execute(query):
-            image=row[1]
-            if not (image is None or image=="")  :
-                image = os.path.join(current_directory, row[1])
-                img = Image.open(image)
-                img = resize_image(img, work_height, dimension="height")
-                L_work.append(img)
-                L_id_work.append(row[0])
-                L_description.append(row[2])
+            file_path=row[1]
+            if not (file_path is None or file_path==""):
+                if file_path.lower().endswith(('.png', '.jpg', '.jpeg', '.bmp', '.webp', '.heic')) :
+                    image = os.path.join(current_directory, row[1])
+                    img = Image.open(image)
+                    img = resize_image(img, work_height, dimension="height")
+
+                elif file_path.lower().endswith(('.mp4', '.avi', '.mov', '.mkv')):
+                    video = VideoFileClip(file_path)
+                    video_frame = video.get_frame(0).astype(np.uint8)  # Changed variable name from frame to video_frame
+                    img = Image.fromarray(video_frame)
+                    img = resize_image(img, work_height, dimension="height")
+                    video.close()
+                    
+            L_work.append(img)
+            L_id_work.append(row[0])
+            L_description.append(row[2])
         
         L_data_work = [L_work, L_id_work, L_description]
 

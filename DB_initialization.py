@@ -492,6 +492,7 @@ class artist:
         conditions["scene"]["scene"] = "(!)"
         conditions["tag"]["tag"] = "(!)"
         conditions["PG"]["PG"] = "(!)"
+        conditions["size"]["size"] = "(!)"
         conditions["site"]["site"] = "(!)"
         conditions["to_draw"]["to_draw"] = "(!)"
         conditions["fanart"]["fanart"] = "(!)"
@@ -664,9 +665,9 @@ class helper:
                 dict_to_insert[key] = dictio[key][index]
             table.insert(dict_to_insert)
 
-if __name__ == "__main__":# Utilisation
-    db = DB_initialization("artist.db")
-    db.create_tables()
-    schema, conditions, types = db.get_column_positions()
+# if __name__ == "__main__":# Utilisation
+#     db = DB_initialization("artist.db")
+#     db.create_tables()
+#     schema, conditions, types = db.get_column_positions()
 
-    print(schema, "\n", conditions, "\n", types)
+#     print(schema, "\n", conditions, "\n", types)

@@ -15,38 +15,111 @@ class DB:
         self.db_path = db_path
         self.conn = None
         self.cursor = None
+        # Connect immediately upon initialization
+        self.connect()
 
     def __enter__(self):
-        self.connect()
+        if not self.conn:
+            self.connect()
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.close()
 
     def connect(self):
+        """Establish database connection and cursor"""
         if not self.conn:
             self.conn = sqlite3.connect(self.db_path)
             self.cursor = self.conn.cursor()
 
     def close(self):
+        """Close database connection"""
         if self.conn:
             self.conn.close()
             self.conn = self.cursor = None
 
     def execute_query(self, query: str, params: Union[Tuple, Dict] = None):
-        if not self.conn:
+        """Execute a query with optional parameters"""
+        if not self.conn or not self.cursor:
             self.connect()
         self.cursor.execute(query, params or ())
         self.conn.commit()
 
     def fetch_all(self, query: str, params: Union[Tuple, Dict] = None) -> List[Tuple]:
-        self.execute_query(query, params)
+        """Execute query and fetch all results"""
+        if not self.conn or not self.cursor:
+            self.connect()
+        self.cursor.execute(query, params or ())
         return self.cursor.fetchall()
     
-    def fetchone(self, query: str, params: Union[Tuple, Dict] = None) -> List[Tuple]:
-        self.execute_query(query, params)
+    def fetchone(self, query: str, params: Union[Tuple, Dict] = None) -> Tuple:
+        """Execute query and fetch one result"""
+        if not self.conn or not self.cursor:
+            self.connect()
+        self.cursor.execute(query, params or ())
         return self.cursor.fetchone()
 
+    def get_table_names(self) -> List[str]:
+        """Get all table names from the database"""
+        if not self.conn or not self.cursor:
+            self.connect()
+        self.cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';")
+        return [row[0] for row in self.cursor.fetchall()]
+    
+    def is_primary_key(self, table: str, column: str) -> bool:
+        """Check if a column is a primary key"""
+        if not self.conn or not self.cursor:
+            self.connect()
+        self.cursor.execute(f"PRAGMA table_info({table})")
+        columns_info = self.cursor.fetchall()
+        for col in columns_info:
+            if col[1] == column and col[5] == 1:  # col[5] is the pk flag
+                return True
+        return False
+
+    def is_foreign_key(self, table: str, column: str) -> bool:
+        """Check if a column is a foreign key"""
+        if not self.conn or not self.cursor:
+            self.connect()
+        self.cursor.execute(f"PRAGMA foreign_key_list({table})")
+        foreign_keys = self.cursor.fetchall()
+        return any(fk[3] == column for fk in foreign_keys)
+    
+    def create_blank_values(self):
+        """Create blank values for all tables"""
+        if not self.conn or not self.cursor:
+            self.connect()
+            
+        schema = {}
+        tables = self.get_table_names()
+        
+        # Build schema information
+        for table in tables:
+            self.cursor.execute(f"PRAGMA table_info({table})")
+            columns_info = self.cursor.fetchall()
+            schema[table] = {col[1]: col[0] for col in columns_info}
+
+        # Insert blank values
+        for table_name in schema.keys():
+            column_names = list(schema[table_name].keys())
+            values = []
+            
+            for field in column_names:
+                if self.is_primary_key(table_name, field) or self.is_foreign_key(table_name, field):
+                    values.append(1)
+                else:
+                    values.append("")
+
+            placeholders = ','.join(['?' for _ in values])
+            insert_sql = f"INSERT OR IGNORE INTO {table_name} ({','.join(column_names)}) VALUES ({placeholders})"
+            
+            try:
+                print(f"Executing: {insert_sql}")
+                print(f"Values: {values}")
+                self.cursor.execute(insert_sql, values)
+                self.conn.commit()
+            except sqlite3.Error as e:
+                print(f"Error inserting blank value into {table_name}: {e}")
 
 class Table(DB):
     def __init__(self, db_path: str, table_name: str):
@@ -102,7 +175,8 @@ class Table(DB):
 
         old_columns = self._get_table_info()
         new_columns = old_columns.copy()
-        foreign_keys = []
+        # Get existing foreign keys
+        foreign_keys = self._get_foreign_keys()
         column_order = list(old_columns.keys())
 
         for op in operations:
@@ -112,19 +186,23 @@ class Table(DB):
                 if old_name in new_columns:
                     new_columns[new_name] = new_columns.pop(old_name)
                     column_order[column_order.index(old_name)] = new_name
+                    # Update foreign key references if column is renamed
+                    for i, (col, ref_table, ref_col) in enumerate(foreign_keys):
+                        if col == old_name:
+                            foreign_keys[i] = (new_name, ref_table, ref_col)
                 else:
                     print(f"Column '{old_name}' does not exist in table '{self.table_name}'.")
             elif op_type == 'add':
-                _, new_name, col_type, *fk_info = args
+                _, new_name, col_type = args
                 new_columns[new_name] = {'type': col_type, 'pk': 0}
                 column_order.append(new_name)
-                if fk_info and fk_info[0] == 'foreign key':
-                    foreign_keys.append((new_name, fk_info[1], fk_info[2]))
             elif op_type == 'delete':
                 old_name = args[0]
                 if old_name in new_columns:
                     del new_columns[old_name]
                     column_order.remove(old_name)
+                    # Remove any foreign keys associated with deleted column
+                    foreign_keys = [fk for fk in foreign_keys if fk[0] != old_name]
                 else:
                     print(f"Column '{old_name}' does not exist in table '{self.table_name}'.")
             elif op_type == 'key':
@@ -138,6 +216,18 @@ class Table(DB):
                 if col_name in column_order:
                     column_order.remove(col_name)
                     column_order.insert(new_position, col_name)
+                else:
+                    print(f"Column '{col_name}' does not exist in table '{self.table_name}'.")
+            elif op_type == 'foreign key':
+                col_name, ref_table, ref_col = args
+                if col_name in new_columns:
+                    # Check if this foreign key already exists
+                    fk_exists = any(
+                        fk[0] == col_name and fk[1] == ref_table and fk[2] == ref_col 
+                        for fk in foreign_keys
+                    )
+                    if not fk_exists:
+                        foreign_keys.append((col_name, ref_table, ref_col))
                 else:
                     print(f"Column '{col_name}' does not exist in table '{self.table_name}'.")
 
@@ -155,6 +245,25 @@ class Table(DB):
         self.conn.commit()
         print(f"Table '{self.table_name}' has been modified.")
 
+    def _get_foreign_keys(self) -> List[Tuple[str, str, str]]:
+        """
+        Get existing foreign keys from the table.
+        Returns list of tuples (column_name, referenced_table, referenced_column)
+        """
+        query = f"""
+        SELECT 
+            p."from",
+            p."table", 
+            p."to"
+        FROM pragma_foreign_key_list('{self.table_name}') p
+        """
+        try:
+            self.cursor.execute(query)
+            return [(row[0], row[1], row[2]) for row in self.cursor.fetchall()]
+        except sqlite3.Error as e:
+            print(f"Error getting foreign keys: {e}")
+            return []
+        
     def __create_new_table(self, new_columns: Dict, foreign_keys: List[Tuple], column_order: List[str]):
         columns_str = ", ".join([f'"{col_name}" {new_columns[col_name]["type"]} {"PRIMARY KEY" if new_columns[col_name]["pk"] else ""}'
                                  for col_name in column_order])
@@ -181,7 +290,7 @@ class Table(DB):
     def _replace_old_table(self):
         self.execute_query(f"DROP TABLE IF EXISTS '{self.table_name}'")
         self.execute_query(f"ALTER TABLE new_{self.table_name} RENAME TO '{self.table_name}'")
-
+    
 
 
 
@@ -262,7 +371,26 @@ def print_all_tables_and_columns(db_path, conn=None):
         return(result)
     
 
+# if __name__ == "__main__":
+    # # # Create the "size" table
+    # size_table = Table(os.path.join(parent_directory, "work.db"), "size")
+    # size_table.create_new_table('''
+    #     id_size INTEGER PRIMARY KEY,
+    #     size TEXT UNIQUE
+    # ''')
+
+    # # Update the "work" table
+    # work_table = Table(os.path.join(parent_directory, "work.db"), "work")
+    # operations = [
+    #     ('add', None, 'id_size', 'INTEGER'),
+    #     ('foreign key', 'id_size', 'size', 'id_size')
+    # ]
+    # work_table.modify_columns(operations)
+    
+    
+    
 # if __name__ == "__main__":# Utilisation
+    # parent_directory = os.path.dirname(os.path.abspath(__file__))
     # table = Table(os.path.join(parent_directory, "work.db"), "fanart")
     # table.create_new_table('''
     #                 id_fanart INTEGER PRIMARY KEY,
