@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import List, Dict
 from natsort import natsorted
 import time 
+import matplotlib
 current_directory = Path(__file__).parent.resolve()
 utils_directory = current_directory / "Utils"
 sys.path.extend([str(utils_directory), str(current_directory)])
@@ -12,8 +13,10 @@ sys.path.extend([str(utils_directory), str(current_directory)])
 from DB_utils import Table
 from Access import export_from_access
 
+from contextlib import contextmanager
+
 class DB_initialization:
-    def __init__(self, db_path: str):
+    def __init__(self, db_path: str, import_values_from_jbdownloader=False):
         self.db_path = db_path
         self.conn = sqlite3.connect(db_path)
         self.cursor = self.conn.cursor()
@@ -30,6 +33,7 @@ class DB_initialization:
         self.helper = helper(db_path)
         class_ = artist(db_path, self.helper)
         initialize_the_class(class_)
+        if import_values_from_jbdownloader : self.import_values_from_jbdownloader = class_.import_values_from_jbdownloader()
         # class_ = film(db_path, self.helper)
         # initialize(class_)
         
@@ -604,6 +608,88 @@ class artist:
                         print(f"Error inserting into {table_name_db}: {e}")
                         print(f"Problematic data: {d}")
 
+
+    def import_values_from_jbdownloader(self):
+        matplotlib.use('Agg')  # Set non-interactive backend
+        
+        # Path to artwork folder
+        artwork_path = os.path.join(current_directory, 'Image', 'Instagram', 'Mysteriousgentlemann')
+        
+        # Create database handler
+        db_handler = DatabaseHandler(self.db_path)
+        
+        # Process files
+        for index, filename in enumerate(os.listdir(artwork_path)):
+            print(f"Processing file {index}: {filename}")
+            
+            if filename.endswith('.txt'):
+                continue
+                
+            # Process each file in a new database connection
+            with db_handler.get_connection() as conn:
+                cursor = conn.cursor()
+                
+                try:
+                    # Split filename
+                    artist_name, shortcode, date, number = filename.split('---')
+                    
+                    # Check if artist exists
+                    cursor.execute("SELECT id_artist FROM artist WHERE artist = ?", (artist_name,))
+                    artist_result = cursor.fetchone()
+                    
+                    if artist_result is None:
+                        # Create new artist
+                        cursor.execute("""
+                            INSERT OR IGNORE INTO artist (artist, see_in_convention, linktree, rating)
+                            VALUES (?, NULL, NULL, NULL)
+                        """, (artist_name,))
+                        artist_id = cursor.lastrowid
+                    else:
+                        artist_id = artist_result[0]
+                    
+                    # Full file path and Instagram URL
+                    full_file_path = os.path.join(artwork_path, filename)
+                    relative_path = os.path.relpath(full_file_path, current_directory)
+                    instagram_url = f"https://www.instagram.com/p/{shortcode}"
+                    
+                    # Insert work
+                    cursor.execute("""
+                        INSERT INTO work 
+                        (id_artist, id_convention, id_work_type, id_PG, rating, work, website)
+                        VALUES (?, 1, 4, 1, NULL, ?, ?)
+                    """, (artist_id, relative_path, instagram_url))
+                    
+                    # Commit each file individually
+                    conn.commit()
+                    print(f"Successfully processed file {index}")
+                    
+                except ValueError as e:
+                    print(f"Error processing file {filename}: {str(e)}")
+                    continue
+                except sqlite3.Error as e:
+                    print(f"Database error processing file {filename}: {str(e)}")
+                    continue
+                except Exception as e:
+                    print(f"Unexpected error processing file {filename}: {str(e)}")
+                    continue
+
+
+
+class DatabaseHandler:
+    def __init__(self, db_path):
+        self.db_path = db_path
+        
+    @contextmanager
+    def get_connection(self):
+        """Context manager for database connections"""
+        conn = None
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=20)  # Added timeout
+            yield conn
+        finally:
+            if conn:
+                conn.close()
+
 class helper:
     def __init__(self, db_path: str):
         self.db_path = db_path
@@ -664,6 +750,17 @@ class helper:
             for key in dictio.keys(): 
                 dict_to_insert[key] = dictio[key][index]
             table.insert(dict_to_insert)
+
+if __name__ == "__main__":# Utilisation
+    db = DB_initialization("artist.db")
+    db.import_values_from_jbdownloader()
+
+# if __name__ == "__main__":# Utilisation
+#     db = DB_initialization("artist.db")
+#     db.create_tables()
+#     schema, conditions, types = db.get_column_positions()
+
+#     print(schema, "\n", conditions, "\n", types)
 
 # if __name__ == "__main__":# Utilisation
 #     db = DB_initialization("artist.db")

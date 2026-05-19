@@ -372,6 +372,14 @@ def print_all_tables_and_columns(db_path, conn=None):
     
 
 # if __name__ == "__main__":
+#     # Update the "work" table
+#     work_table = Table(os.path.join(parent_directory, "work.db"), "work")
+#     operations = [
+#         ('add', None, 'numerotation', 'TEXT')
+#     ]
+#     work_table.modify_columns(operations)
+    
+# if __name__ == "__main__":
     # # # Create the "size" table
     # size_table = Table(os.path.join(parent_directory, "work.db"), "size")
     # size_table.create_new_table('''

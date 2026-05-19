@@ -455,13 +455,13 @@ class NavigationManager:
                 self.current_kwargs = None
         
         print("__init__", "\n", NavigationManager._instances)
-        for instance in NavigationManager._instances:
-            print(instance.history,"\n", instance.current_page, instance.current_args,"\n")
+        for index, instance in enumerate(NavigationManager._instances):
+            print(index, "instance.history", instance.history,"\n", "instance.current_page", instance.current_page, instance.current_args,"\n","\n")
 
     def navigate_to(self, page_function, *args, **kwargs):
         print("pre_navigate_to", page_function, "\n", NavigationManager._instances)
-        for instance in NavigationManager._instances:
-            print(instance.history,"\n", instance.current_page, instance.current_args,"\n","\n")
+        for index, instance in enumerate(NavigationManager._instances):
+            print(index, "instance.history", instance.history,"\n", "instance.current_page", instance.current_page, instance.current_args,"\n")
         if self.current_page:
             self.history.append((self.current_page, self.current_args, self.current_kwargs))
         self.current_page = page_function
@@ -469,9 +469,8 @@ class NavigationManager:
         self.current_kwargs = kwargs
         page_function(*args, **kwargs)
         print("navigate_to", "\n", NavigationManager._instances)
-        for instance in NavigationManager._instances:
-            print(instance.history,"\n", instance.current_page, instance.current_args,"\n","\n")
-        # print(self.history)
+        for index, instance in enumerate(NavigationManager._instances):
+            print(index, "instance.history", instance.history,"\n", "instance.current_page", instance.current_page, instance.current_args,"\n","\n")
 
     def go_back(self):
         if self.history:
@@ -480,27 +479,27 @@ class NavigationManager:
             self.current_args = args
             self.current_kwargs = kwargs
             previous_page(*args, **kwargs)
-            # print(self.history)
+            print(self.history)
 
         else:
             print("No previous page in history")
         print("go_back", "\n", NavigationManager._instances)
-        for instance in NavigationManager._instances:
-            print(instance.history,"\n", instance.current_page, instance.current_args,"\n","\n")
+        for index, instance in enumerate(NavigationManager._instances):
+            print(index, "instance.history", instance.history,"\n", "instance.current_page", instance.current_page, instance.current_args,"\n","\n")
 
     def refresh(self):
         if self.current_page:
             self.current_page(*self.current_args, **self.current_kwargs)
         print("refresh", "\n", NavigationManager._instances)
-        for instance in NavigationManager._instances:
-            print(instance.history,"\n", instance.current_page, instance.current_args,"\n","\n")
+        for index, instance in enumerate(NavigationManager._instances):
+            print(index, "instance.history", instance.history,"\n", "instance.current_page", instance.current_page, instance.current_args,"\n","\n")
 
     def clear_history(self):
         self.history.clear()
         self.current_page = None
         self.current_args = None
         self.current_kwargs = None
-        print("clear_history", "\n", NavigationManager._instances, "\n", self.history, "\n","\n")
+        # print("clear_history", "\n", NavigationManager._instances, "\n", self.history, "\n","\n")
 
 class ButtonManager:
     def __init__(self, main, db_manager, ui_manager):
@@ -607,7 +606,7 @@ class AddEditManager:
     def _show_add_edit_item(self):
         self.add_item_entries = {}
         self.L_delete_if_photography = []
-        self.L_if_no__convention = []
+        self.L_if_no_convention = []
         self.ui_manager.clear()
         self.ui_manager.classical_display(scrollable_frame=True)
         self.frame_main_content = self.ui_manager.frame_main_content
@@ -653,7 +652,7 @@ class AddEditManager:
             row = ctk.CTkFrame(form_frame, fg_color="transparent")
             row.pack(fill="x", pady=5, padx=0)
             
-            self.L_if_no__convention.append([table_name, field, row])
+            self.L_if_no_convention.append([table_name, field, row])
 
             label_frame = ctk.CTkFrame(row, fg_color=("gray81", "gray19"))
             label_frame.pack(side="left",  padx=5, pady=0)
@@ -723,7 +722,7 @@ class AddEditManager:
             query = self.button_manager.dropdown_convention_query().split('ORDER')
             query = query[0].replace(f'{table_name}.id_{table_name},', '') + f"WHERE {table_name}.id_{table_name} = ?" + 'ORDER' + query[1]
         else : query = f"SELECT {table_name} FROM {table_name} WHERE {field} = ?"
-        print(query, (id,), self.db_manager.cursor.execute(query, (id,)).fetchone())
+        # print(query, (id,), self.db_manager.cursor.execute(query, (id,)).fetchone())
         data = self.db_manager.cursor.execute(query, (id,)).fetchone()[0]
         return data
     
@@ -910,32 +909,40 @@ class AddEditManager:
             pass
 
     def navigate_to_id(self, table_name, current_id, direction="forward", update=True):
+        def continue_processing(error):
+            # Put the code that should run after the popup here
+            error = True
+            if direction == "forward":
+                id_range = range(current_id + 1, current_id + 101)
+            else:
+                id_range = range(current_id - 1, current_id - 101, -1)
+            
+            for new_id in id_range:
+                if self.check_id_exists(table_name, new_id):
+                    self.show_edit_item(table_name, new_id)
+                    error = False
+                    return new_id
+
+            if error:
+                self.ui_manager.show_popup_message(
+                    message="Error: No valid ID found",
+                    title="Error",
+                    icon="cancel",
+                    fg_color="brown",
+                    delay=1500  
+                )
+                return None
+
+        
         if update:
             update_success = self.add_or_edit_item(table_name, current_id)
             if not update_success:
                 return  # Stop if update failed
+            
+            # Wait for the popup message to disappear (1500ms + a small buffer)
+            self.master.after(1600, lambda: continue_processing(error=True))
+            return  # Stop here to prevent immediate execution
 
-        error = True
-        if direction == "forward":
-            id_range = range(current_id + 1, current_id + 101)
-        else:
-            id_range = range(current_id - 1, current_id - 101, -1)
-        
-        for new_id in id_range:
-            if self.check_id_exists(table_name, new_id):
-                self.show_edit_item(table_name, new_id)
-                error = False
-                return new_id
-
-        if error:
-            self.ui_manager.show_popup_message(
-                message="Error: No valid ID found",
-                title="Error",
-                icon="cancel",
-                fg_color="brown",
-                delay=1500  
-            )
-            return None
 
     def check_id_exists(self, table_name, id):
         try:
@@ -1168,9 +1175,8 @@ class AddEditManager:
         # Récupère les relations existantes
         existing_relations = set(self.db_manager.cursor.execute(f"SELECT * FROM {bitable_name} WHERE id_{main_table} = ?", (main_id,)).fetchall())
         existing_relations = {tuple(relation) for relation in existing_relations}
-        print("Existing relations:", existing_relations)
+        # print("Existing relations:", existing_relations)
 
-        # Prepare new relations
         new_relations = set()
         nb_rows = len(next(iter(data.values())))  # Get the number of rows
         for index in range(nb_rows):
@@ -1178,14 +1184,12 @@ class AddEditManager:
             new_relations.add(row)
         print("New relations:", new_relations)
 
-        # Delete relations that no longer exist
         print("Relations to delete:")
         relations_to_delete = existing_relations - new_relations
         for row in relations_to_delete:
             dict_to_delete = dict(zip(data.keys(), row))
             bitable.delete(dict_to_delete)
 
-        # Add new relations
         print("Relations to add:")
         relations_to_add = new_relations - existing_relations
         for row in relations_to_add:
@@ -1304,7 +1308,7 @@ class AddEditManager:
                 for argument_list in self.L_delete_if_photography:
                     foreign_table_name = argument_list[2]
                     row = argument_list[0]
-                    if foreign_table_name in ["aesthetic", "technique", "to_draw"]:
+                    if foreign_table_name in ["aesthetic", "technique"]:
                         parent_frame = row.master
                         grand_parent_frame = parent_frame.master
                         grand_grand_parent_frame = grand_parent_frame.master
@@ -1318,9 +1322,9 @@ class AddEditManager:
         data = self.gather_form_data(table_name, id)
         if "work" in data.keys():
             if 1 == data["work"]["id_convention"]:
-                for argument_list in self.L_if_no__convention:
+                for argument_list in self.L_if_no_convention:
                     table_name, field, row = argument_list
-                    if table_name == "work" and field=="id_size": row.destroy()
+                    if table_name == "work" and (field=="id_size" or field=="numerotation"): row.destroy()
 
     # Helper methods
     def get_related_items(self, table_name, foreign_table_name, id):
@@ -1684,8 +1688,9 @@ class DisplayManager:
         # print(len(true_params))
 
         for label, entry in all_entry.items():
-            if "GROUP BY" in query: query = query.replace("GROUP BY", f"AND {table_name}.{label.lower()}{entry.get()} GROUP BY")
-            elif "ORDER BY" in query: query = query.replace("ORDER BY", f"AND {table_name}.{label.lower()}{entry.get()} ORDER BY")
+            if not (entry.get()=="" or entry.get is None) :
+                if "GROUP BY" in query: query = query.replace("GROUP BY", f"AND {table_name}.{label.lower()}{entry.get()} GROUP BY")
+                elif "ORDER BY" in query: query = query.replace("ORDER BY", f"AND {table_name}.{label.lower()}{entry.get()} ORDER BY")
         # print(query, tuple_params)
         # print(len(true_params))
         
@@ -1852,7 +1857,7 @@ class DisplayManager:
             """
         query, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key, bitables)
         query += "ORDER BY work.id_work DESC"
-        all_entry_condition = {}
+        all_entry_condition = {"Rating >=": 1, "Rating <=": 6, "numerotation =": ""}
         
         self.show_display_item(table_name, query, all_cbbx_table_name, all_entry_condition, is_work=True, **kwargs)
         
@@ -1872,7 +1877,7 @@ class DisplayManager:
             #  AND work.work LIKE '%.mp4'
         query, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key, bitables)
         query += "ORDER BY work.rating DESC"
-        all_entry_condition = {"Rating >=": 1, "Rating <=": 6}
+        all_entry_condition = {"Rating >=": 1, "Rating <=": 6, "numerotation =": ""}
         
         self.show_display_item(table_name, query, all_cbbx_table_name, all_entry_condition, is_work=True, **kwargs)
 
@@ -2623,5 +2628,11 @@ class ComparisonMain(Main):
 if __name__ == "__main__":
     root = ctk.CTk()
     # app = Main(root, db_name="work")
-    app = ComparisonMain(root, db_name1="work", db_name2="work2")
+    app = ComparisonMain(root, db_name1="work", db_name2="work7")
     app.run()
+    
+    
+    
+    # db_path = f"work.db"
+    # path=db_path
+    # initialization = DB_initialization(path, import_values_from_jbdownloader=True)
