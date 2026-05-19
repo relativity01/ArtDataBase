@@ -248,101 +248,40 @@ class artist:
         self.helper = helper
         
     def create_tables(self):
-        tables = {  
-            'artist': '''
-                CREATE TABLE IF NOT EXISTS artist (
-                    id_artist INTEGER PRIMARY KEY,
-                    artist TEXT UNIQUE,
-                    see_in_convention BOOLEAN DEFAULT 0,
-                    linktree TEXT UNIQUE,
-                    rating INTEGER
+        tables = {  # deals with feelings/atmosphere n_n
+            'ambiance': '''
+                CREATE TABLE IF NOT EXISTS ambiance (
+                    id_ambiance INTEGER,
+                    ambiance TEXT UNIQUE, 
+                    PRIMARY KEY (id_ambiance)
                 )
-            ''',
-            'work': '''
-                CREATE TABLE IF NOT EXISTS work (
-                    id_work INTEGER PRIMARY KEY,
-                    id_artist INTEGER DEFAULT 1,
-                    id_PG INTEGER DEFAULT 1,
-                    id_work_type INTEGER DEFAULT 1,
-                    id_style INTEGER DEFAULT 1,
-                    id_genre INTEGER DEFAULT 1,
-                    id_convention INTEGER DEFAULT 1,
-                    rating INTEGER,
-                    work TEXT UNIQUE,
-                    website TEXT,
-                    FOREIGN KEY(id_artist) REFERENCES artist(id_artist)
-                    FOREIGN KEY(id_convention) REFERENCES convention(id_convention)
-                    FOREIGN KEY(id_work_type) REFERENCES work_type(id_work_type)
-                    FOREIGN KEY(id_PG) REFERENCES PG(id_PG)
-                    FOREIGN KEY(id_style) REFERENCES style(id_style)
-                    FOREIGN KEY(id_genre) REFERENCES genre(id_genre)
+            ''', # artistic movements or styles (pixel art, anime, vaporwave) 
+            'aesthetic': '''
+                CREATE TABLE IF NOT EXISTS aesthetic (
+                    id_aesthetic INTEGER,
+                    aesthetic TEXT UNIQUE, 
+                    PRIMARY KEY (id_aesthetic)
                 )
-            ''',
-            'convention': '''
-                CREATE TABLE IF NOT EXISTS convention (
-                    id_convention INTEGER PRIMARY KEY,
-                    id_convention_name INTEGER DEFAULT 1,
-                    date TEXT,
-                    website TEXT,
-                    FOREIGN KEY(id_convention_name) REFERENCES convention_name(id_convention_name)
+            ''', # Purely descriptive of what is seen
+            'subject': '''
+                CREATE TABLE IF NOT EXISTS subject (
+                    id_subject INTEGER,
+                    subject TEXT UNIQUE, 
+                    PRIMARY KEY (id_subject)
                 )
-            ''',
-            'convention_name': '''
-                CREATE TABLE IF NOT EXISTS convention_name (
-                    id_convention_name INTEGER PRIMARY KEY,
-                    convention_name TEXT UNIQUE
+            ''', # Purely descriptive what univers it is
+            'univers': '''
+                CREATE TABLE IF NOT EXISTS univers (
+                    id_univers INTEGER,
+                    univers TEXT UNIQUE, 
+                    PRIMARY KEY (id_univers)
                 )
-            ''',
-            'artist__convention': '''
-                CREATE TABLE IF NOT EXISTS artist__convention (
-                    id_artist INTEGER,
-                    id_convention INTEGER,
-                    PRIMARY KEY (id_artist, id_convention),
-                    FOREIGN KEY (id_artist) REFERENCES artist(id_artist),
-                    FOREIGN KEY (id_convention) REFERENCES convention(id_convention)
-                )
-            ''',
-            'artist__style': '''
-                CREATE TABLE IF NOT EXISTS artist__style (
-                    id_artist INTEGER,
-                    id_style INTEGER,
-                    PRIMARY KEY (id_artist, id_style),
-                    FOREIGN KEY (id_artist) REFERENCES artist(id_artist),
-                    FOREIGN KEY (id_style) REFERENCES style(id_style)
-                )
-            ''',
-            'artist__site': '''
-                CREATE TABLE IF NOT EXISTS artist__site (
-                    id_artist INTEGER,
-                    id_site INTEGER,
-                    website TEXT,
-                    importance INTEGER,
-                    PRIMARY KEY (id_artist, id_site),
-                    FOREIGN KEY (id_artist) REFERENCES artist(id_artist),
-                    FOREIGN KEY (id_site) REFERENCES site(id_site)
-                )
-            ''',
-            'work__to_draw': '''
-                CREATE TABLE IF NOT EXISTS work__to_draw (
-                    id_work INTEGER,
-                    id_to_draw INTEGER,
-                    PRIMARY KEY (id_work, id_to_draw),
-                    FOREIGN KEY (id_work) REFERENCES artist(id_work),
-                    FOREIGN KEY (id_to_draw) REFERENCES to_draw(id_to_draw)
-                )
-            ''',
-            'style': '''
-                CREATE TABLE IF NOT EXISTS style (
-                    id_style INTEGER,
-                    style TEXT UNIQUE, 
-                    PRIMARY KEY (id_style)
-                )
-            ''',
-            'genre': '''
-                CREATE TABLE IF NOT EXISTS genre (
-                    id_genre INTEGER,
-                    genre TEXT UNIQUE, 
-                    PRIMARY KEY (id_genre)
+            ''', # methods used to create the image (lineart, watercolor, digital)
+            'techniques': ''' 
+                CREATE TABLE IF NOT EXISTS techniques (
+                    id_techniques INTEGER,
+                    techniques TEXT UNIQUE, 
+                    PRIMARY KEY (id_techniques)
                 )
             ''',
             'PG': '''
@@ -373,6 +312,120 @@ class artist:
                     PRIMARY KEY (id_to_draw)
                 )
             ''',
+            'artist': '''
+                CREATE TABLE IF NOT EXISTS artist (
+                    id_artist INTEGER PRIMARY KEY,
+                    artist TEXT UNIQUE,
+                    see_in_convention BOOLEAN DEFAULT 0,
+                    linktree TEXT UNIQUE,
+                    rating INTEGER
+                )
+            ''',
+            'convention_name': '''
+                CREATE TABLE IF NOT EXISTS convention_name (
+                    id_convention_name INTEGER PRIMARY KEY,
+                    convention_name TEXT UNIQUE
+                )
+            ''',
+            'convention': '''
+                CREATE TABLE IF NOT EXISTS convention (
+                    id_convention INTEGER PRIMARY KEY,
+                    id_convention_name INTEGER DEFAULT 1,
+                    date TEXT,
+                    website TEXT,
+                    FOREIGN KEY(id_convention_name) REFERENCES convention_name(id_convention_name)
+                )
+            ''',
+            'work': '''
+                CREATE TABLE IF NOT EXISTS work (
+                    id_work INTEGER PRIMARY KEY,
+                    id_artist INTEGER DEFAULT 1,
+                    id_convention INTEGER DEFAULT 1,
+                    id_work_type INTEGER DEFAULT 1,
+                    id_PG INTEGER DEFAULT 1,
+                    rating INTEGER,
+                    work TEXT UNIQUE,
+                    website TEXT,
+                    FOREIGN KEY(id_artist) REFERENCES artist(id_artist),
+                    FOREIGN KEY(id_convention) REFERENCES convention(id_convention),
+                    FOREIGN KEY(id_work_type) REFERENCES work_type(id_work_type),
+                    FOREIGN KEY(id_PG) REFERENCES PG(id_PG)
+                )
+            ''',
+            'artist__convention': '''
+                CREATE TABLE IF NOT EXISTS artist__convention (
+                    id_artist INTEGER,
+                    id_convention INTEGER,
+                    PRIMARY KEY (id_artist, id_convention),
+                    FOREIGN KEY (id_artist) REFERENCES artist(id_artist),
+                    FOREIGN KEY (id_convention) REFERENCES convention(id_convention)
+                )
+            ''',
+            'work__ambiance': '''
+                CREATE TABLE IF NOT EXISTS work__ambiance (
+                    id_work INTEGER,
+                    id_ambiance INTEGER,
+                    PRIMARY KEY (id_work, id_ambiance),
+                    FOREIGN KEY (id_work) REFERENCES work(id_work),
+                    FOREIGN KEY (id_ambiance) REFERENCES ambiance(id_ambiance)
+                )
+            ''',
+            'work__aesthetic': '''
+                CREATE TABLE IF NOT EXISTS work__aesthetic (
+                    id_work INTEGER,
+                    id_aesthetic INTEGER,
+                    PRIMARY KEY (id_work, id_aesthetic),
+                    FOREIGN KEY (id_work) REFERENCES work(id_work),
+                    FOREIGN KEY (id_aesthetic) REFERENCES aesthetic(id_aesthetic)
+                )
+            ''',
+            'work__subject': '''
+                CREATE TABLE IF NOT EXISTS work__subject (
+                    id_work INTEGER,
+                    id_subject INTEGER,
+                    PRIMARY KEY (id_work, id_subject),
+                    FOREIGN KEY (id_work) REFERENCES work(id_work),
+                    FOREIGN KEY (id_subject) REFERENCES subject(id_subject)
+                )
+            ''',
+            'work__techniques': '''
+                CREATE TABLE IF NOT EXISTS work__techniques (
+                    id_work INTEGER,
+                    id_techniques INTEGER,
+                    PRIMARY KEY (id_work, id_techniques),
+                    FOREIGN KEY (id_work) REFERENCES work(id_work),
+                    FOREIGN KEY (id_techniques) REFERENCES techniques(id_techniques)
+                )
+            ''',
+            'work__univers': '''
+                CREATE TABLE IF NOT EXISTS work__univers (
+                    id_work INTEGER,
+                    id_univers INTEGER,
+                    PRIMARY KEY (id_work, id_univers),
+                    FOREIGN KEY (id_work) REFERENCES work(id_work),
+                    FOREIGN KEY (id_univers) REFERENCES univers(id_univers)
+                )
+            ''',
+            'artist__site': '''
+                CREATE TABLE IF NOT EXISTS artist__site (
+                    id_artist INTEGER,
+                    id_site INTEGER,
+                    website TEXT,
+                    importance INTEGER,
+                    PRIMARY KEY (id_artist, id_site),
+                    FOREIGN KEY (id_artist) REFERENCES artist(id_artist),
+                    FOREIGN KEY (id_site) REFERENCES site(id_site)
+                )
+            ''',
+            'work__to_draw': '''
+                CREATE TABLE IF NOT EXISTS work__to_draw (
+                    id_work INTEGER,
+                    id_to_draw INTEGER,
+                    PRIMARY KEY (id_work, id_to_draw),
+                    FOREIGN KEY (id_work) REFERENCES artist(id_work),
+                    FOREIGN KEY (id_to_draw) REFERENCES to_draw(id_to_draw)
+                )
+            ''',
             }
         for table_name, create_statement in tables.items():
             self.cursor.execute(create_statement)
@@ -397,8 +450,11 @@ class artist:
         conditions["artist"]["artist"] = "(!)"
         conditions["artist"]["linktree"] = "(!)"
         conditions["convention_name"]["convention_name"] = "(!)"
-        conditions["genre"]["genre"] = "(!)"
-        conditions["style"]["style"] = "(!)"
+        conditions["ambiance"]["ambiance"] = "(!)"
+        conditions["aesthetic"]["aesthetic"] = "(!)"
+        conditions["subject"]["subject"] = "(!)"
+        conditions["subject"]["subject"] = "(!)"
+        conditions["univers"]["univers"] = "(!)"
         conditions["PG"]["PG"] = "(!)"
         conditions["site"]["site"] = "(!)"
         conditions["to_draw"]["to_draw"] = "(!)"
@@ -408,48 +464,62 @@ class artist:
         conditions["artist__site"]["website"] = "(url)"
         conditions["artist"]["linktree"] = "(url)"
         conditions["convention"]["date"] = "(YYYY-MM-DD)"
-        
+        print(schema)
         return [schema, conditions, types]
 
     def import_values(self):         
-        L_to_draw = ['No', 'Chara Design', "Simple", "Exercise", "FOV", "Various"]
+        L_to_draw = ['No', 'Chara Design', "Simple", "Exercise", "FOV"]
         dictio = {'to_draw' : L_to_draw}
         self.helper.loop_insert (self.db_path, 'to_draw', dictio)
         
-        # genre
-        L_genre = ['Cyberpunk', 'Portrait', 'Fantasie', 'Paysage']
-        dictio = {'genre' : L_genre}
-        self.helper.loop_insert (self.db_path, 'genre', dictio)
+        # ambiance
+        L_ambiance = ['Surreal', 'Mysterious', 'Calm', 'Dark', 'Death', 'Strange', 'Fantasy', 'Creepy', 'Dystopian', 'Soothing', 'Dramatic', 'Ephemeral', 'Optimistic', 'Enigmatic', 'Chaotic', 'Dreamy', 'Cold', 'Energetic', 'Nostalgic']
+        dictio = {'ambiance' : L_ambiance}
+        self.helper.loop_insert(self.db_path, 'ambiance', dictio)
+
+        # aesthetic
+        L_aesthetic = ['Anime', 'Art Nouveau', 'Pop Art', 'Vaporwave', 'Baroque', 'Cubism', 'Retro 80s', 'Futuristic', 'Minimalist', 'Grunge', 'Art Deco', 'Pixel Art', 'Renaissance', 'Impressionism', 'Expressionism', 'Surrealism', 'Gothic']
+        dictio = {'aesthetic' : L_aesthetic}
+        self.helper.loop_insert(self.db_path, 'aesthetic', dictio)
+
+        # subject
+        L_subject = ['Portrait', 'Urban landscape', 'Natural landscape', 'Fantasy creature', 'Animals', 'Robotics', 'Architecture', 'Vehicles', 'Heroic character', 'Fantasy character', 'Action scene', 'Daily life scene', 'Still life', 'Flora', 'Fauna', 'Machines', 'Cosmic', 'Ritual/Ceremony', 'Combat', 'Technology']
+        dictio = {'subject' : L_subject}
+        self.helper.loop_insert(self.db_path, 'subject', dictio)
+
+        # techniques
+        L_techniques = ['Lineart', 'Digital Painting', 'Cell Shading', 'Watercolor', 'Sketch', 'Ink', 'Collage', 'Pixel Art', '3D Sculpture', 'Engraving', 'Pastel', 'Pencil', 'Acrylic', 'Gouache', 'Vector', 'Print/Screen printing']
+        dictio = {'techniques' : L_techniques}
+        self.helper.loop_insert(self.db_path, 'techniques', dictio)
+
+        # univers
+        L_univers = ['Cyberpunk', 'Steampunk', 'Fantasy', 'Science-fiction', 'Post-apocalyptic', 'Uchronia', 'Dystopia', 'Western futurist', 'Heroic Fantasy']
+        dictio = {'univers' : L_univers}
+        self.helper.loop_insert(self.db_path, 'univers', dictio)
         
         # work_type
-        L_work_type = ['Illustration', 'Artbook', 'BD']
+        L_work_type = ['Artbook', 'BD', 'Illustration', 'Photography']
         dictio = {'work_type' : L_work_type}
         self.helper.loop_insert (self.db_path, 'work_type', dictio)
-        
-        # style
-        L_style = ['Lineart', 'Photorealisme', 'Chibi', 'Cell Shading', 'Grunge', 'Sketch', 'Minimaliste', 'Retro 80s', 'Art Deco', 'Pixel Art', 'Psychedelique', 'Digital Painting', 'Anime']
-        dictio = {'style' : L_style}
-        self.helper.loop_insert (self.db_path, 'style', dictio)
         
         # PG
         L_PG = ['SFW', 'NSFW', 'VNSFW']
         dictio = {'PG' : L_PG}
+        self.helper.loop_insert (self.db_path, 'PG', dictio)
         
-        tables = {"Artiste": "artist", "Artiste - Convention": "artist__convention", "Artiste - Site": "artist__site", "Artiste - Style Artiste": "artist__style", 
-                  "Convention": "convention", "Nom Convention": "convention_name", "Oeuvre": "work", "PG": "PG", "Site": "site", "Style Oeuvre": "style"}
+        tables = {"Artiste": "artist", "Artiste - Convention": "artist__convention", "Artiste - Site": "artist__site", 
+                  "Convention": "convention", "Nom Convention": "convention_name", "Oeuvre": "work", "PG": "PG", "Site": "site"}
         fields = {"Artiste": {"Id Artiste": "id_artist", "Artiste": "artist"},
                   "Artiste - Convention": {"Id Artiste": "id_artist", "Id Convention": "id_convention"},
                   "Artiste - Site": {"Id Artiste": "id_artist", "Id Site": "id_site", "Lien": "website", "Importance": "importance"}, 
-                  "Artiste - Style Artiste": {"Id Artiste": "id_artist", "Id Style Artiste": "id_style"}, 
                   "Convention": {"Id Convention": "id_convention", "Date": "date", "Id Nom Convention": "id_convention_name"}, 
                   "Nom Convention": {"Id Nom Convention": "id_convention_name", "Nom": "convention_name"}, 
-                  "Oeuvre": {"Id Oeuvre": "id_work", "Image": "work", "Lien": "website", "Note": "rating", "Id Pg": "id_PG", "Id Style Oeuvre": "id_style", "Id Artiste": "id_artist", "Id Convention": "id_convention"}, 
+                  "Oeuvre": {"Id Oeuvre": "id_work", "Image": "work", "Lien": "website", "Note": "rating", "Id Pg": "id_PG", "Id Artiste": "id_artist", "Id Convention": "id_convention"}, 
                   "PG": {"Id Pg": "id_PG", "PG": "PG"}, 
-                  "Site": {"Id Site": "id_site", "Nom": "site"}, 
-                  "Style Oeuvre": {"Id Style Oeuvre": "id_style", "Style Oeuvre": "style"}}
-        blank_id = {"Artiste" : {"Id Artiste" : 76}, "PG" : {"Id Pg" : 4}, "Style Oeuvre" : {"Id Style Oeuvre" : 6},
+                  "Site": {"Id Site": "id_site", "Nom": "site"},}
+        blank_id = {"Artiste" : {"Id Artiste" : 76}, "PG" : {"Id Pg" : 4},
                     "Nom Convention" : {"Id Nom Convention" : 7}}
-        blank_value = {"Artiste" : "artist", "PG" : "PG", "Style Oeuvre" : "style",
+        blank_value = {"Artiste" : "artist", "PG" : "PG", 
                     "Nom Convention" : "convention_name"}
         export = export_from_access(database_path = os.path.join(current_directory, "Access", "Artistes.accdb"))
         
@@ -491,117 +561,6 @@ class artist:
                         self.conn.rollback()
                         print(f"Error inserting into {table_name_db}: {e}")
                         print(f"Problematic data: {d}")
-
-    def create_values(self):
-        path=self.db_path
-
-        # true_false
-        L_see_in_convention = ['True', 'False']
-        dictio = {'see_in_convention' : L_see_in_convention}
-        self.helper.loop_insert (path, 'see_in_convention', dictio)
-        
-        # to_draw
-        L_to_draw = ['No', 'Chara Design', "Simple", "Exercise", "FOV", "Various"]
-        dictio = {'to_draw' : L_to_draw}
-        self.helper.loop_insert (path, 'to_draw', dictio)
-
-        # artist
-        L_artist = ['Alan Smithee', 'Judas Booth', 'John Smith', 'Kenneth Brannah']
-        dictio = {'artist' : L_artist}
-        self.helper.loop_insert (path, 'artist', dictio)
-
-        # convention_name
-        L_convention_name = ['', 'Harajuku', 'Japan Expo', 'Salon Fantastique', 'Jonetsu', 'Y-con', 'Le Raincy']
-        dictio = {'convention_name' : L_convention_name}
-        self.helper.loop_insert (path, 'convention_name', dictio)
-        
-        # genre
-        L_genre = ['', 'Cyberpunk', 'Portrait', 'Fantasie', 'Paysage']
-        dictio = {'genre' : L_genre}
-        self.helper.loop_insert (path, 'genre', dictio)
-        
-        # work_type
-        L_work_type = ['', 'Illustrat', 'Artbook', 'BD']
-        dictio = {'work_type' : L_work_type}
-        self.helper.loop_insert (path, 'work_type', dictio)
-        
-        # style
-        L_style = ['', 'Lineart', 'Photorealisme', 'Chibi', 'Cell Shading', 'Grunge', 'Sketch', 'Minimaliste', 'Retro 80s', 'Art Deco', 'Pixel Art', 'Psychedelique', 'Digital Painting', 'Anime']
-        dictio = {'style' : L_style}
-        self.helper.loop_insert (path, 'style', dictio)
-        
-        # PG
-        L_PG = ['', 'SFW', 'NSFW', 'VNSFW']
-        dictio = {'PG' : L_PG}
-        self.helper.loop_insert (path, 'PG', dictio)
-        
-        # Site
-        L_site = ['', 'Perso', 'Insta', 'X', 'Etchy', 'Kofee']
-        dictio = {'Site' : L_site}
-        self.helper.loop_insert (path, 'site', dictio)
-        
-        # convention
-        len_convention = len(L_convention_name)
-        artist__convention = Table(self.db_path, 'convention')
-        for index in range(len_convention):
-            artist__convention.insert({
-                'id_convention_name': (index % len(L_convention_name)) + 1, 
-                'website': f'https://www.google.fr/search?q=sql+weblink+python&sca_esv=21b94de909c39182&sca_upv=1&sxsrf=ADLYWIL19Qg3xe5tmfubGt99Jn3MwmFSnQ%3A1727363839494&ei=_3r1ZtfvHYmQkdUPrZiXyQM&ved=0ahUKEwiX67Pg8-CIAxUJSKQEHS3MJTkQ4dUDCBA&uact=5&oq=sql+weblink+python&gs_lp=Egxnd3Mtd2l6LXNlcnAiEnNxbCB3ZWJsaW5rIHB5dGhvbjIIEAAYgAQYogQyCBAAGIAEGKIEMggQABiABBiiBDIIEAAYgAQYogRI-SRQwgJY7CJwAngBkAECmAGdCKAB0x-qAQswLjQuNS0xLjIuMbgBA8gBAPgBAZgCCKAC3BLCAgoQABiwAxjWBBhHwgIGEAAYFhgewgIIEAAYFhgeGA_CAgcQIxiwAhgnwgIHECEYoAEYCpgDAIgGAZAGCJIHCTIuNC41LTEuMaAH6hs&sclient=gws-wiz-serp',
-                'date': f'2024-08-{index}'
-            })
-            
-        # artist_convention
-        len_artist_convention = 9
-        artist__convention = Table(self.db_path, 'artist__convention')
-        for index in range(len_artist_convention):
-            artist__convention.insert({
-                'id_artist': (index % len(L_artist)) + 1,
-                'id_convention': (index % len_convention) + 1
-            })
-            
-        # artist_style
-        len_artist_style = 9
-        artist__style = Table(self.db_path, 'artist__style')
-        for index in range(len_artist_style):
-            artist__style.insert({
-                'id_artist': (index % len(L_artist)) + 1,
-                'id_style': (index % len(L_style)) + 1
-            })
-            
-        # artist_site
-        len_artist_site = 9
-        artist__site = Table(self.db_path, 'artist__site')
-        for index in range(len_artist_site):
-            artist__site.insert({
-                'id_artist': (index % len(L_artist)) + 1,
-                'id_site': (index % len(L_site)) + 1
-            })
-
-        # work__to_draw
-        work_table = Table(self.db_path, 'work')
-        work_directory = Path("work")
-        L_work = natsorted(work_directory.glob('*'))
-        len_work__to_draw = 12
-        work__to_draw = Table(self.db_path, 'work__to_draw')
-        for index in range(len_work__to_draw):
-            work__to_draw.insert({
-                'id_work': (index % len(L_work)) + 1,
-                'id_to_draw': (index % len(L_to_draw)) + 1
-            })
-
-        # work
-        for index, work in enumerate(L_work):
-            if str(work).lower().endswith(('.jpg', '.png', '.jpeg', '.gif', '.bmp', '.webp', ".mp4")):
-                work_table.insert({
-                    'id_artist': (index % len(L_artist)) + 1,
-                    'id_convention': (index % len_convention) + 1,
-                    'id_PG': (index % len(L_PG)) + 1,
-                    'id_style': (index % len(L_style)) + 1,
-                    'id_genre': (index % len(L_genre)) + 1,
-                    'rating': (index % 5) + 1,
-                    'work': str(work)
-                })
-                print(work)
 
 class helper:
     def __init__(self, db_path: str):

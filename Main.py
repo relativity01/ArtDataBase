@@ -23,6 +23,7 @@ sys.path.insert(1, current_directory)
 
 ### TODO long term : query pour verif si pas de pb genre (enc cours pour vrai faux)
 ### TODO optimiser
+### TODO click molette ouvre l'image choisit en grand (full screen avec le plus grand qui rentre) ou alors ouvre le fichier original avec photo en fullscreen
 
 from DB_utils import Table, DB, print_all_tables_and_columns
 from AutocompleteCombobox import StyledAutocompleteCombobox, ImageAutocompleteCombobox, idStyledAutocompleteCombobox
@@ -117,7 +118,7 @@ class Main:
         self.middle_button = ctk.CTkButton(home_frame, text="Table", font=("Arial", 100), command=lambda : self.show_artist_table(), corner_radius=0)
         self.middle_button.grid(row=0, column=1, sticky="nsew")
 
-        self.right_button = ctk.CTkButton(home_frame, text="Difference", font=("Arial", 100), command=lambda : self.show_artist_difference(), corner_radius=0)
+        self.right_button = ctk.CTkButton(home_frame, text="Diff", font=("Arial", 100), command=lambda : self.show_artist_difference(), corner_radius=0)
         self.right_button.grid(row=0, column=2, sticky="nsew")
 
     def show_artist_difference(self, second_page=None):
@@ -728,12 +729,10 @@ class AddEditManager:
             return False
 
     def gather_form_data(self, table_name, id) : #-> Dict[str, Any]
-        print("\n", "\n", self.add_item_entries, "\n")
         data = {table_name: {}}
         for field in self.field_positions[table_name].keys():
             if not self.utils.is_primary_key(table_name, field):
                 if self.utils.is_foreign_key(table_name, field):
-                    print(self.add_item_entries[table_name][field].get())
                     data[table_name][field] = self.add_item_entries[table_name][field].get_id()
                 elif self.utils.is_media_field(table_name, field):
                     data[table_name][field] = self.add_item_entries[table_name][field]
@@ -754,7 +753,6 @@ class AddEditManager:
                 else :
                     for entry in self.add_item_entries[bitable_name][field]:
                         data[bitable_name][field].append(entry.get())
-        print(data)
         return data
 
     def validate_data(self, data, id):
@@ -1019,9 +1017,7 @@ class AddEditManager:
         for row in self.db_manager.cursor.execute(query):
             image=row[1]
             if not (image is None or image=="")  :
-                print(row)
                 image = os.path.join(current_directory, row[1])
-                print(image)
                 img = Image.open(image)
                 img = resize_image(img, work_height, dimension="height")
                 L_work.append(img)
@@ -1200,6 +1196,7 @@ class DisplayManager:
 
         for label, entry in all_entry.items():
             query = query.replace("ORDER", f"AND {table_name}.{label.lower()}{entry.get()} ORDER")
+        print(query, tuple(true_params))
         items = self.db_manager.cursor.execute(query, tuple(true_params)).fetchall()
         main_grid, extra_items, max_width = self._update_helper(items, nb_cols, scroll_frame)
 
@@ -1371,12 +1368,14 @@ class DisplayManager:
     def show_best_works(self, **kwargs):
         table_name = "work"
         all_foreign_key = self.utils.get_all_foreign_key(table_name)
+        bitables = self.utils.get_related_bitables(table_name)
+        
         query = """
             SELECT work.id_work, work.id_artist, work.work, artist.artist
             FROM work
             WHERE work.work IS NOT NULL
             """
-        query, params, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key)
+        query, params, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key, bitables)
         query += "ORDER BY work.rating DESC"
         all_entry_condition = {"Rating >": 0, "Rating <": 7}
         
@@ -1436,7 +1435,7 @@ class DisplayManager:
         all_entry_condition = {}
         self.show_display_item(table_name, query, params, all_cbbx_table_name, all_entry_condition, is_work=False, **kwargs)
 
-    def show_display_helper_helper(self, table_name, query, all_foreign_key):
+    def show_display_helper_helper(self, table_name, query, all_foreign_key, bitables):
         params = []
         all_cbbx_table_name = []
         conditions = []
@@ -1453,8 +1452,19 @@ class DisplayManager:
             params += 3*[foreign_key]
             all_cbbx_table_name.append(foreign_table_name)
         
+        for bitable_name in bitables:
+            foreign_table_name = self.utils.get_foreign_table_name(bitable_name, table_name)
+            foreign_key = f"id_{foreign_table_name}"          
+            primary_key = f"id_{table_name}"          
+            query += f" LEFT JOIN {bitable_name} ON {table_name}.{primary_key} = {bitable_name}.{primary_key}"
+            query += f" LEFT JOIN {foreign_table_name} ON {bitable_name}.{foreign_key} = {foreign_table_name}.{foreign_key}"
+            conditions.append(f"( ? IS NULL OR ? = 'ALL' OR {foreign_table_name}.{foreign_key} = ? )")
+            params += 3*[foreign_key]
+            all_cbbx_table_name.append(foreign_table_name)
+        
         if conditions:
             query += " WHERE " + query_cond + " AND ".join(conditions)
+            
         return (query, tuple(params), all_cbbx_table_name)
             
 
@@ -1778,7 +1788,12 @@ class ComparisonMain(Main):
         self.db1.close()
         self.db2.close()
 
+# if __name__ == "__main__":
+#     root = ctk.CTk()
+#     app = ComparisonMain(root, db_name1="work", db_name2="work2")
+#     app.run()
+    
 if __name__ == "__main__":
     root = ctk.CTk()
-    app = ComparisonMain(root, db_name1="work", db_name2="work2")
+    app = Main(root, db_name="work")
     app.run()
