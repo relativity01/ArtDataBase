@@ -28,6 +28,212 @@ class DB_initialization:
         self.get_column_positions = class_.get_column_positions()
         
 
+class movie:
+    def __init__(self, db_path: str, helper):
+        self.db_path = db_path
+        self.conn = sqlite3.connect(db_path)
+        self.cursor = self.conn.cursor()
+        self.helper = helper
+        
+    def create_tables(self):# DEFAULT 'unknown_artist'
+        tables = {
+            'press': '''
+                CREATE TABLE IF NOT EXISTS press (
+                    id_press INTEGER PRIMARY KEY,
+                    press_name TEXT,
+                    public_rating INTEGER,
+                    rating_description TEXT,
+                    max_rating INTEGER
+                )
+            ''',
+            'film__press': '''
+                CREATE TABLE IF NOT EXISTS film_press (
+                    id_press INTEGER,
+                    id_film INTEGER DEFAULT 1,
+                    rating INTEGER,
+                    PRIMARY KEY (id_press, id_film),
+                    FOREIGN KEY (id_press) REFERENCES press(id_press),
+                    FOREIGN KEY (id_film) REFERENCES film(id_film)
+                )
+            ''',
+            'genre': '''
+                CREATE TABLE IF NOT EXISTS genre (
+                    id_genre INTEGER PRIMARY KEY,
+                    genre_name TEXT
+                )
+            ''',
+            'film__genre': '''
+                CREATE TABLE IF NOT EXISTS film_genre (
+                    id_genre INTEGER,
+                    id_film INTEGER,
+                    PRIMARY KEY (id_genre, id_film),
+                    FOREIGN KEY (id_genre) REFERENCES genre(id_genre),
+                    FOREIGN KEY (id_film) REFERENCES film(id_film)
+                )
+            ''',
+            'film': '''
+                CREATE TABLE IF NOT EXISTS film (
+                    id_film INTEGER PRIMARY KEY,
+                    film_name TEXT,
+                    poster_file_data BLOB,
+                    poster_file_name TEXT,
+                    poster_file_type TEXT,
+                    release_date TEXT,
+                    duration INTEGER,
+                    déjà_vu BOOLEAN,
+                    watched BOOLEAN,
+                    to_rewatch BOOLEAN,
+                    for_mom BOOLEAN,
+                    cinema BOOLEAN,
+                    description TEXT,
+                    best_scenes TEXT,
+                    best_scenes_links TEXT,
+                    anime BOOLEAN
+                )
+            ''',
+            'recommendation': '''
+                CREATE TABLE IF NOT EXISTS recommendation (
+                    id_recommendation INTEGER PRIMARY KEY,
+                    recommendation_name TEXT
+                )
+            ''',
+            'film__recommendation': '''
+                CREATE TABLE IF NOT EXISTS film_recommendation (
+                    id_film INTEGER,
+                    id_recommendation INTEGER,
+                    link TEXT,
+                    time TEXT,
+                    PRIMARY KEY (id_film, id_recommendation),
+                    FOREIGN KEY (id_film) REFERENCES film(id_film),
+                    FOREIGN KEY (id_recommendation) REFERENCES recommendation(id_recommendation)
+                )
+            ''',
+            'job': '''
+                CREATE TABLE IF NOT EXISTS job (
+                    id_job INTEGER PRIMARY KEY,
+                    job_name TEXT
+                )
+            ''',
+            'employee': '''
+                CREATE TABLE IF NOT EXISTS employee (
+                    id_employee INTEGER PRIMARY KEY,
+                    first_name TEXT,
+                    last_name TEXT
+                )
+            ''',
+            'film__employee__job': '''
+                CREATE TABLE IF NOT EXISTS film_employee_job (
+                    id_job INTEGER,
+                    id_film INTEGER,
+                    id_employee INTEGER,
+                    PRIMARY KEY (id_job, id_film, id_employee),
+                    FOREIGN KEY (id_job) REFERENCES job(id_job),
+                    FOREIGN KEY (id_film) REFERENCES film(id_film),
+                    FOREIGN KEY (id_employee) REFERENCES employee(id_employee)
+                )
+            '''
+        }
+        for table_name, create_statement in tables.items():
+            self.cursor.execute(create_statement)
+        
+        self.conn.commit()
+
+    def get_column_positions(self):
+        """Creates a dictionary that returns the position of columns for each table."""
+        schema = {}
+        types = {}
+        conditions = {}
+        tables = self.helper.get_table_names()
+
+        for table in tables:
+            self.cursor.execute(f"PRAGMA table_info({table})")
+            columns_info = self.cursor.fetchall()
+            schema[table] = {col[1]: col[0] for col in columns_info}
+            types[table] = {col[1]: col[2] for col in columns_info}
+            conditions[table] = {col[1]: "" for col in columns_info}
+
+        conditions["work"]["rating"] = "(1-6)"
+        conditions["artist"]["artist"] = "(!)"
+        conditions["artist"]["linktree"] = "(!)"
+        conditions["convention_name"]["convention_name"] = "(!)"
+        conditions["genre"]["genre"] = "(!)"
+        conditions["style"]["style"] = "(!)"
+        conditions["PG"]["PG"] = "(!)"
+        conditions["site"]["site"] = "(!)"
+        conditions["to_draw"]["to_draw"] = "(!)"
+        conditions["see_in_convention"]["see_in_convention"] = "(!)"
+        conditions["work"]["work"] = "(path)"
+        conditions["work"]["website"] = "(url)"
+        conditions["convention"]["website"] = "(url)"
+        conditions["convention"]["date"] = "(YYYY-MM-DD)"
+        
+        return [schema, conditions, types]
+
+    def import_values(self): 
+        L_see_in_convention = ['True', 'False']
+        dictio = {'see_in_convention' : L_see_in_convention}
+        self.helper.loop_insert(self.db_path, 'see_in_convention', dictio)
+        
+        L_to_draw = ['No', 'Chara Design', "Simple", "Exercise", "FOV", "Various"]
+        dictio = {'to_draw' : L_to_draw}
+        self.helper.loop_insert (self.db_path, 'to_draw', dictio)
+        
+        tables = {"Artiste": "artist", "Artiste - Convention": "artist__convention", "Artiste - Site": "artist__site", "Artiste - Style Artiste": "artist__style", 
+                  "Convention": "convention", "Nom Convention": "convention_name", "Oeuvre": "work", "PG": "PG", "Site": "site", "Style Oeuvre": "style"}
+        fields = {"Artiste": {"Id Artiste": "id_artist", "Artiste": "artist", "Convention": "id_see_in_convention"},
+                  "Artiste - Convention": {"Id Artiste": "id_artist", "Id Convention": "id_convention"},
+                  "Artiste - Site": {"Id Artiste": "id_artist", "Id Site": "id_site"}, 
+                  "Artiste - Style Artiste": {"Id Artiste": "id_artist", "Id Style Artiste": "id_style"}, 
+                  "Convention": {"Id Convention": "id_convention", "Date": "date", "Id Nom Convention": "id_convention_name"}, 
+                  "Nom Convention": {"Id Nom Convention": "id_convention_name", "Nom": "convention_name"}, 
+                  "Oeuvre": {"Id Oeuvre": "id_work", "Image": "work", "Lien": "website", "Note": "rating", "Id Pg": "id_PG", "Id Style Oeuvre": "id_style", "Id Artiste": "id_artist", "Id Convention": "id_convention"}, 
+                  "PG": {"Id Pg": "id_PG", "PG": "PG"}, 
+                  "Site": {"Id Site": "id_site", "Nom": "site"}, 
+                  "Style Oeuvre": {"Id Style Oeuvre": "id_style", "Style Oeuvre": "style"}}
+        blank_id = {"Artiste" : {"Id Artiste" : 76}, "PG" : {"Id Pg" : 4}, "Style Oeuvre" : {"Id Style Oeuvre" : 6},
+                    "Nom Convention" : {"Id Nom Convention" : 7}}
+        blank_value = {"Artiste" : "artist", "PG" : "PG", "Style Oeuvre" : "style",
+                    "Nom Convention" : "convention_name"}
+        export = export_from_access(database_path = os.path.join(current_directory, "Access", "Artistes.accdb"))
+        
+        self.helper.create_blank_values()
+        
+        value2 = "blaaaaaaaaaaaank to delete"
+        blank_id_bool = False
+        for table_name_access, table_name_db in tables.items():
+            fields_of_table_access_to_db = fields[table_name_access]
+            for row in export[table_name_access]:
+                d = {}
+                for field_access, value in row.items():
+                    if field_access in fields_of_table_access_to_db:
+                        db_field = fields_of_table_access_to_db[field_access]
+                        if field_access == "Convention":
+                            value = 1 if value else 2
+                        if "Id" in field_access : value += 1
+                        if blank_id_bool == True:
+                            if blank_value[table_name_access] == db_field : 
+                                value = value2
+                                blank_id_bool = False
+                        if field_access != "Image":
+                            d[db_field] = value 
+                        if table_name_access in blank_id.keys():
+                            if field_access in blank_id[table_name_access].keys():
+                                if blank_id[table_name_access][field_access] == value-1:
+                                    blank_id_bool = True
+                
+                if d:  # Only proceed if we have data to insert
+                    placeholders = ', '.join(['?' for _ in d])
+                    columns = ', '.join(d.keys())
+                    sql = f"INSERT OR REPLACE INTO {table_name_db} ({columns}) VALUES ({placeholders})"
+                    try:
+                        self.conn.execute(sql, tuple(d.values()))
+                        self.conn.commit()
+                        # print(sql, tuple(d.values()))
+                    except Exception as e:
+                        self.conn.rollback()
+                        print(f"Error inserting into {table_name_db}: {e}")
+                        print(f"Problematic data: {d}")
+
 
 class artist:
     def __init__(self, db_path: str, helper):
@@ -86,7 +292,7 @@ class artist:
             'artist__convention': '''
                 CREATE TABLE IF NOT EXISTS artist__convention (
                     id_artist INTEGER,
-                    id_convention INTEGER DEFAULT 1,
+                    id_convention INTEGER,
                     PRIMARY KEY (id_artist, id_convention),
                     FOREIGN KEY (id_artist) REFERENCES artist(id_artist),
                     FOREIGN KEY (id_convention) REFERENCES convention(id_convention)
@@ -95,7 +301,7 @@ class artist:
             'artist__style': '''
                 CREATE TABLE IF NOT EXISTS artist__style (
                     id_artist INTEGER,
-                    id_style INTEGER DEFAULT 1,
+                    id_style INTEGER,
                     PRIMARY KEY (id_artist, id_style),
                     FOREIGN KEY (id_artist) REFERENCES artist(id_artist),
                     FOREIGN KEY (id_style) REFERENCES style(id_style)
@@ -113,7 +319,7 @@ class artist:
             'work__to_draw': '''
                 CREATE TABLE IF NOT EXISTS work__to_draw (
                     id_work INTEGER,
-                    id_to_draw INTEGER DEFAULT 1,
+                    id_to_draw INTEGER,
                     PRIMARY KEY (id_work, id_to_draw),
                     FOREIGN KEY (id_work) REFERENCES artist(id_work),
                     FOREIGN KEY (id_to_draw) REFERENCES to_draw(id_to_draw)
@@ -245,6 +451,10 @@ class artist:
                         db_field = fields_of_table_access_to_db[field_access]
                         if field_access == "Convention":
                             value = 1 if value else 2
+                        if field_access == "Lien" and value is not None:
+                            print(value)
+                            value = value.replace("#", "")
+                            print(value)
                         if "Id" in field_access : value += 1
                         if blank_id_bool == True:
                             if blank_value[table_name_access] == db_field : 
