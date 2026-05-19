@@ -13,6 +13,7 @@ import cv2
 from CTkMessagebox import CTkMessagebox
 import time
 import numpy as np
+import re
 
 import sys
 import os
@@ -49,12 +50,15 @@ class Main:
     def initialisation(self, new_window=True):
         self.navigation_manager = NavigationManager(new_window=new_window)
         self.db_manager = DatabaseManager(self.db_name)
-        self.ui_manager = UIManager(self.master, self.navigation_manager, self.db_manager, self.show_choose_db, scaling=1.3)# scaling = int(self.scaling.replace("%", "")) / 100)
+        self.ui_manager = UIManager(self.master, self.navigation_manager, self.db_manager, self.show_choose_db, scaling=int(self.scaling.replace("%", "")) / 100)
         self.button_manager = ButtonManager(self.master, self.db_manager, self.ui_manager)
         self.utils = Utils(self.db_manager)
-        self.add_edit_manager = AddEditManager(self, self.navigation_manager, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.show_choose_db, self.show_artist_table)
+        self.query_joiner = SQLQueryJoiner(self.utils)
+        list_of_table_name_with_displayed_bitable = ["work", "artist", "convention"]
+        self.add_edit_manager = AddEditManager(self, self.navigation_manager, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.show_choose_db, self.show_artist_table,
+                                               list_of_table_name_with_displayed_bitable=list_of_table_name_with_displayed_bitable)
         self.tk_manager = ToolkitManager(self.master, self.navigation_manager, self.ui_manager, self.add_edit_manager)
-        self.display_manager = DisplayManager(self.master, self.navigation_manager, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.add_edit_manager, self.tk_manager, self.scaling)
+        self.display_manager = DisplayManager(self.master, self.navigation_manager, self.utils, self.query_joiner, self.db_manager, self.ui_manager, self.button_manager, self.add_edit_manager, self.tk_manager, self.scaling)
 
     def create_edit_work_button(self, frame):
         query = '''
@@ -495,7 +499,7 @@ class ButtonManager:
 
 
 class AddEditManager:
-    def __init__(self, main_instance, navigation_manager, utils, db_manager, ui_manager, button_manager, show_choose_db, show_artist_table):
+    def __init__(self, main_instance, navigation_manager, utils, db_manager, ui_manager, button_manager, show_choose_db, show_artist_table, list_of_table_name_with_displayed_bitable=[]):
         self.base_path = current_directory
         
         self.main = main_instance
@@ -507,6 +511,7 @@ class AddEditManager:
         self.button_manager = button_manager
         self.show_choose_db = show_choose_db
         self.show_artist_table = show_artist_table
+        self.list_of_table_name_with_displayed_bitable = list_of_table_name_with_displayed_bitable
         
         self.font_title = self.ui_manager.font_title
         self.font_button = self.ui_manager.font_button
@@ -554,7 +559,7 @@ class AddEditManager:
             if not (item_data is None and index == 0):  # Skip ID field when adding
                 self.create_field(form_frame, table_name, field, item_data)
 
-        self.handle_n_n_relations(form_frame, table_name, item_data)
+        if table_name in self.list_of_table_name_with_displayed_bitable : self.handle_n_n_relations(form_frame, table_name, item_data)
 
     def create_field(self, form_frame, table_name, field, item_data, bitable_name=False):
         if self.utils.is_media_field(table_name, field):
@@ -1261,10 +1266,11 @@ class AddEditManager:
         self.entry.set(f"Edit {self.utils.table_name_to_name(table_name_of_work)}")     
 
 class DisplayManager:
-    def __init__(self, master, navigation_manager, utils, db_manager, ui_manager, button_manager, add_edit_manager, tk_manager, scaling):
+    def __init__(self, master, navigation_manager, utils, query_joiner, db_manager, ui_manager, button_manager, add_edit_manager, tk_manager, scaling):
         self.master = master
         self.navigation_manager = navigation_manager
         self.utils = utils
+        self.query_joiner = query_joiner
         self.db_manager = db_manager
         self.ui_manager = ui_manager
         self.add_edit_manager = add_edit_manager
@@ -1291,39 +1297,27 @@ class DisplayManager:
         def update():
             return self.update_display(table_name, query, params, all_cbbx, all_entry, scroll_frame, cols_entry, is_work, **kwargs)
         
-        row_frame, cols_entry, scroll_frame = self._create_display_layout(update, is_work)
+        top_frame, first_row_frame, cols_entry, scroll_frame = self._create_display_layout(update, is_work)
         
         if not is_work:
-            # print(query)
             table_name_key = f"id_{table_name}"       
-            if "ORDER BY " in query: item_to_split = "ORDER BY "
-            if "GROUP BY " in query: item_to_split = "GROUP BY "
-            else : item_to_split = ""
-            query_order = query.split(item_to_split) if item_to_split!="" else [query, ""]
-            condition = f"( ? IS NULL OR ? = 'ALL' OR {table_name}.{table_name_key} = ? )"
             params = 3*[table_name_key] + list(params)
             params = tuple(params)
-            
-            query = query_order[0]
-            if "WHERE" in query:
-                query_add = " AND "
-            else : query_add = " WHERE "
-            query += query_add + condition + item_to_split + query_order[1]
+            query = self.query_joiner.add_interrogation_to_query(query, table_name)
             
             all_cbbx_table_name += [table_name]
-            # print(query)
         
-        all_cbbx, all_entry = self._create_dynamic_layout(row_frame, all_cbbx_table_name, all_entry_condition)
+        all_cbbx, all_entry = self._create_dynamic_layout(top_frame, first_row_frame, all_cbbx_table_name, all_entry_condition)
         update()
         self.master.bind("<Button-1>", lambda event: self.tk_manager.destroy_all_tooltips())
 
-    def _create_dynamic_layout(self, initial_frame, all_cbbx_table_name, all_entry_condition):
+    def _create_dynamic_layout(self, top_frame, first_row_frame, all_cbbx_table_name, all_entry_condition):
         all_cbbx = {}
         all_entry = {}
-        current_row_frame = initial_frame
+        current_row_frame = first_row_frame
 
         def create_new_row():
-            new_row_frame = ctk.CTkFrame(self.frame_main_content, fg_color="transparent")
+            new_row_frame = ctk.CTkFrame(top_frame, fg_color="transparent")
             new_row_frame.pack(side="top", fill="x", padx=5, pady=(0,5))
             return new_row_frame
 
@@ -1391,21 +1385,26 @@ class DisplayManager:
 
     def _create_display_layout(self, update, is_work):
         top_frame = ctk.CTkFrame(self.frame_main_content, fg_color="transparent")
-        top_frame.pack(side="top", fill="x", padx=10, pady=0)
+        top_frame.pack(side="top", fill="both", padx=0, pady=0)
 
-        update_button = ctk.CTkButton(top_frame, text="Update", command=update, font=self.font_button)
+        first_row_frame = ctk.CTkFrame(top_frame, fg_color="transparent")
+        first_row_frame.pack(side="top", fill="x", padx=10, pady=0)
+
+        update_button = ctk.CTkButton(first_row_frame, text="Update", command=update, font=self.font_button)
         update_button.pack(side="left", padx=(0, 5))
 
-        ctk.CTkLabel(top_frame, text="Nb column:", font=self.default_font).pack(side="left", padx=5)
-        cols_entry = ctk.CTkEntry(top_frame, width=50, font=self.default_font)
+        ctk.CTkLabel(first_row_frame, text="Nb column:", font=self.default_font).pack(side="left", padx=5)
+        cols_entry = ctk.CTkEntry(first_row_frame, width=50, font=self.default_font)
         nb_column = "4" if is_work else "5"
         cols_entry.pack(side="left", padx=5)
         cols_entry.insert(0, nb_column)
 
         scroll_frame = ctk.CTkScrollableFrame(self.frame_main_content)
         scroll_frame.pack(side="bottom", fill="both", expand=True)
+        
+        self.ui_manager.register_top_frame(top_frame)
 
-        return top_frame, cols_entry, scroll_frame
+        return top_frame, first_row_frame, cols_entry, scroll_frame
 
     def update_display(self, table_name, query, params, all_cbbx, all_entry, scroll_frame, cols_entry, is_work, **kwargs):
         self.ui_manager.clear_frame(scroll_frame)
@@ -1419,6 +1418,7 @@ class DisplayManager:
 
         for label, entry in all_entry.items():
             query = query.replace("ORDER", f"AND {table_name}.{label.lower()}{entry.get()} ORDER")
+        print("update_display \n",query, tuple(true_params), "\n")
         items = self.db_manager.cursor.execute(query, tuple(true_params)).fetchall()
         main_grid, extra_items, max_width = self._update_helper(items, nb_cols, scroll_frame)
 
@@ -1456,8 +1456,6 @@ class DisplayManager:
         def display_row(row_media, fixed_height=None):
             if fixed_height is None:
                 fixed_height = 1000
-                for img in row_media:
-                    print("\n", current_directory, "\n", img[2], "\n", "\n") 
                 total_width = sum(
                     get_media_dimensions(os.path.join(current_directory, img[2]))[0] * (fixed_height / get_media_dimensions(os.path.join(current_directory, img[2]))[1])
                     for img in row_media
@@ -1588,6 +1586,8 @@ class DisplayManager:
             SELECT work.id_work, work.id_artist, work.work, artist.artist
             FROM work
             WHERE work.work IS NOT NULL
+            AND work.id_work != 1
+            GROUP BY work.id_work
             """
         query, params, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key, bitables)
         query += "ORDER BY work.id_work DESC"
@@ -1604,6 +1604,8 @@ class DisplayManager:
             SELECT work.id_work, work.id_artist, work.work, artist.artist
             FROM work
             WHERE work.work IS NOT NULL
+            AND work.id_work != 1
+            GROUP BY work.id_work
             """
         query, params, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key, bitables)
         query += "ORDER BY work.rating DESC"
@@ -1668,36 +1670,32 @@ class DisplayManager:
     def show_display_helper_helper(self, table_name, query, all_foreign_key, bitables):
         params = []
         all_cbbx_table_name = []
-        conditions = []
-
-        if "WHERE" in query : 
-            query, query_cond = tuple(query.split("WHERE"))
-            query_cond += " AND "
-        else : query_cond = ""
 
         for foreign_key in all_foreign_key:
             foreign_table_name = foreign_key.replace("id_", "")
-            query += f" JOIN {foreign_table_name} ON {table_name}.{foreign_key} = {foreign_table_name}.{foreign_key}"
-            conditions.append(f"( ? IS NULL OR ? = 'ALL' OR {foreign_table_name}.{foreign_key} = ? )")
+            query = self.query_joiner.add_interrogation_to_query(query, foreign_table_name)
+            print("\n end add_interrogation_to_query ", query, "\n")
+            query = self.query_joiner.add_join_foreign_table_to_query(query, table_name, foreign_table_name)
             params += 3*[foreign_key]
             all_cbbx_table_name.append(foreign_table_name)
+            print("\n end add_join_foreign_table_to_query ", query, "\n")
+        
+        print("1/2 show_display_helper_helper \n",query, tuple(params), "\n")
         
         for bitable_name in bitables:
             foreign_table_name = self.utils.get_foreign_table_name(bitable_name, table_name)
             foreign_key = f"id_{foreign_table_name}"          
-            primary_key = f"id_{table_name}"          
-            query += f" LEFT JOIN {bitable_name} ON {table_name}.{primary_key} = {bitable_name}.{primary_key}"
-            query += f" LEFT JOIN {foreign_table_name} ON {bitable_name}.{foreign_key} = {foreign_table_name}.{foreign_key}"
-            conditions.append(f"( ? IS NULL OR ? = 'ALL' OR {foreign_table_name}.{foreign_key} = ? )")
+            query = self.query_joiner.add_interrogation_to_query(query, foreign_table_name)
+            query = self.query_joiner.add_join_bitable_to_query(query, table_name, bitable_name)
             params += 3*[foreign_key]
             all_cbbx_table_name.append(foreign_table_name)
         
-        if conditions:
-            query += " WHERE " + query_cond + " AND ".join(conditions)
+        print("show_display_helper_helper \n",query, tuple(params), "\n")
             
         return (query, tuple(params), all_cbbx_table_name)
             
 
+        
 class ToolkitManager:
     def __init__(self, master, navigation_manager, ui_manager, add_edit_manager):
         self.master = master
@@ -1796,14 +1794,24 @@ class UIManager:
         self.fg_color = ctk.ThemeManager.theme["CTk"]["fg_color"]
         self.default_font = ("Helvetica", 24)
 
+    def register_top_frame(self, top_frame):
+        self.current_top_frame = top_frame
+    
     def handle_enter(self, event):
         self.enter_increment = min(self.enter_increment + 1, 2)
         self.update_window_state()
-
+        
+        # Handle top frame visibility
+        if self.enter_increment == 2 and self.current_top_frame:
+            self.current_top_frame.pack_forget()
+    
     def handle_escape(self, event):
         self.enter_increment = max(self.enter_increment - 1, 0)
         self.update_window_state()
-
+        
+        # Handle top frame visibility
+        if self.current_top_frame:
+            self.current_top_frame.pack(side="top", fill="both", padx=0, pady=0)
 
     def update_window_state(self):
         # Always ensure fullscreen state is correct first
@@ -1970,7 +1978,100 @@ class Utils:
     def table_name_to_name(self, table_name):
         name = table_name.replace("_"," ")
         return name.title()
+
+
+class SQLQueryJoiner:
+    def __init__(self, utils):
+        self.utils = utils
         
+    def split_subqueries(self, query):
+        # Convert to uppercase for easier SELECT detection
+        i = 0
+        result = ""
+        while i < len(query):
+            if query[i] == "(":
+                # Look ahead to check if this is followed by SELECT
+                look_ahead = query[i+1:i+50].strip()  # Take enough characters to find SELECT
+                if look_ahead.startswith("SELECT"):
+                    # Found a subquery, count parentheses until we find the matching closing one
+                    count = 1  # Start with 1 for the opening parenthesis we just found
+                    start_pos = i
+                    
+                    # Look backwards to remove any JOIN clause associated with this subquery
+                    prev_text = query[:start_pos]
+                    join_keywords = ["INNER JOIN", "LEFT JOIN", "RIGHT JOIN", "LEFT OUTER JOIN", "RIGHT OUTER JOIN", "JOIN"]
+                    
+                    for join in join_keywords:
+                        if prev_text.strip().endswith(join):
+                            # Remove the JOIN clause
+                            start_pos = start_pos - len(join) - 2 # for blank space since i use strip
+                            break
+                    
+                    # Move forward until we find the matching closing parenthesis
+                    i += 1
+                    while i < len(query) and count > 0:
+                        if query[i] == "(":
+                            count += 1
+                        elif query[i] == ")":
+                            count -= 1
+                        i += 1
+                    
+                    count = 0
+                    while i < len(query) and count != 3:
+                        if query[i] == "=" and count==0:
+                            count += 1
+                        if query[i] == "." and count==1:
+                            count += 1
+                        if query[i] == " " and count==2:
+                            count += 1
+                        i += 1
+                    
+                    return query[:start_pos], query[start_pos:i], query[i:]
+            i += 1
+
+    def add_join_bitable_to_query(self, query, table_name, bitable_name):        
+        foreign_table_name = self.utils.get_foreign_table_name(bitable_name, table_name)
+        foreign_key = f"id_{foreign_table_name}"
+        primary_key = f"id_{table_name}"
+        
+        split_query = query.split(f"FROM {table_name}")
+        L = []
+        L.append(f" LEFT JOIN {bitable_name} ON {table_name}.{primary_key} = {bitable_name}.{primary_key}")
+        L.append(f" LEFT JOIN {foreign_table_name} ON {bitable_name}.{foreign_key} = {foreign_table_name}.{foreign_key}")
+        
+        return split_query[0] + f"FROM {table_name}" + "".join(L) + split_query[1]
+
+    def add_join_foreign_table_to_query(self, query, table_name, foreign_table_name):
+        L = []
+        split_query = query.split(f"FROM {table_name}")
+        foreign_key = f"id_{foreign_table_name}"
+        L.append(f" JOIN {foreign_table_name} ON {table_name}.{foreign_key} = {foreign_table_name}.{foreign_key}")
+        
+        return split_query[0] + f"FROM {table_name}" + "".join(L) + split_query[1]
+
+    def add_interrogation_to_query(self, query, table_name_condition):
+        # First remove any subqueries to simplify the query
+        before_sub_query, sub_query, after_sub_query = self.split_subqueries(query)
+        
+        table_name_key = f"id_{table_name_condition}"
+        
+        if "ORDER BY " in after_sub_query:
+            item_to_split = "ORDER BY "
+        elif "GROUP BY " in after_sub_query:
+            item_to_split = "GROUP BY "
+        else:
+            item_to_split = ""
+            
+        query_order = after_sub_query.split(item_to_split) if item_to_split != "" else [after_sub_query, ""]
+        condition = f"( ? IS NULL OR ? = 'ALL' OR {table_name_condition}.{table_name_key} = ? )"
+        
+        if "WHERE" in after_sub_query:
+            query_add = " AND "
+        else:
+            query_add = " WHERE "
+        
+        query = before_sub_query + sub_query + query_add + condition + item_to_split + query_order[1]
+        return query
 
 class DatabaseManager:
     def __init__(self, db_name : bool):
