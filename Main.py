@@ -39,7 +39,7 @@ class Main:
         self.db_name = db_name
         self.navigation_manager = NavigationManager()
         self.db_manager = DatabaseManager(self.db_name)
-        self.ui_manager = UIManager(self.master, self.navigation_manager, self.db_manager, self.show_choose_db)
+        self.ui_manager = UIManager(self, self.navigation_manager, self.db_manager)
 
         self.font_title = self.ui_manager.font_title
         self.font_button = self.ui_manager.font_button
@@ -49,17 +49,19 @@ class Main:
         self.show_test_scaling()
         
     def initialisation(self, new_window=True):
+        # print("initialisation", self.master)
         self.navigation_manager = NavigationManager(new_window=new_window)
         self.db_manager = DatabaseManager(self.db_name)
-        self.ui_manager = UIManager(self.master, self.navigation_manager, self.db_manager, self.show_choose_db, scaling=int(self.scaling.replace("%", "")) / 100)
-        self.button_manager = ButtonManager(self, self.master, self.db_manager, self.ui_manager)
+        self.ui_manager = UIManager(self, self.navigation_manager, self.db_manager, scaling=self.scaling)
+        self.button_manager = ButtonManager(self, self.db_manager, self.ui_manager)
         self.utils = Utils(self.db_manager)
         self.query_joiner = SQLQueryJoiner(self.utils)
-        list_of_table_name_with_displayed_bitable = ["work", "artist", "convention"]
-        self.add_edit_manager = AddEditManager(self, self.navigation_manager, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.show_choose_db, self.show_artist_table,
-                                               list_of_table_name_with_displayed_bitable=list_of_table_name_with_displayed_bitable)
-        self.tk_manager = ToolkitManager(self.master, self.navigation_manager, self.ui_manager, self.add_edit_manager)
-        self.display_manager = DisplayManager(self.master, self.navigation_manager, self.utils, self.query_joiner, self.db_manager, self.ui_manager, self.button_manager, self.add_edit_manager, self.tk_manager, self.scaling)
+        self.list_of_table_name_with_displayed_bitable = ["work", "artist", "convention"]
+        self.add_edit_manager = AddEditManager(self, self.navigation_manager, self.utils, self.db_manager, self.ui_manager, self.button_manager)
+        self.tk_manager = ToolkitManager(self, self.navigation_manager, self.ui_manager, self.button_manager, self.db_manager, self.add_edit_manager)
+        self.display_manager = DisplayManager(self, self.navigation_manager, self.utils, self.query_joiner, self.db_manager, self.ui_manager, self.button_manager, self.add_edit_manager, self.tk_manager, self.scaling)
+        ctk.set_appearance_mode(self.appearance_mode)
+        return self
 
     def create_edit_work_button(self, frame):
         query = '''
@@ -213,16 +215,14 @@ class Main:
             },
             "Convention ": {
                 "Convention": {
-                    "Convention": {
-                        "Add Convention": lambda: self.add_edit_manager.show_add_item("convention"),
-                        "Display Conv": lambda: self.display_manager.show_display_convention(mouse_over=False, click_callback=True),
-                        "Edit Conv": self.create_edit_convention_button,
-                    },
-                    "Convention Name": {
-                        "Add Conv Name": lambda: self.add_edit_manager.show_add_item("convention_name"),
-                        "Display Conv Name": lambda: self.display_manager.show_display_helper('convention_name', mouse_over=False, click_callback=True),
-                        "Edit Conv Name": lambda frame: self.create_edit_button_helper("convention_name", frame)    
-                    },
+                    "Add Convention": lambda: self.add_edit_manager.show_add_item("convention"),
+                    "Display Conv": lambda: self.display_manager.show_display_convention(mouse_over=False, click_callback=True),
+                    "Edit Conv": self.create_edit_convention_button,
+                },
+                "Convention Name": {
+                    "Add Conv Name": lambda: self.add_edit_manager.show_add_item("convention_name"),
+                    "Display Conv Name": lambda: self.display_manager.show_display_helper('convention_name', mouse_over=False, click_callback=True),
+                    "Edit Conv Name": lambda frame: self.create_edit_button_helper("convention_name", frame)    
                 },
             },
         }
@@ -363,7 +363,8 @@ class Main:
     def change_master(self, new_master):
         self.original_master = self.master
         self.master = new_master
-        self.initialisation(new_window=True)
+        main = self.initialisation(new_window=True)
+        return main
         
     def comeback_master(self):
         self.master = self.original_master
@@ -375,20 +376,22 @@ class Main:
         
         self.scaling_optionemenu = StyledAutocompleteCombobox (frame, font=("Arial", 35), values=[str(100+rate*10)+"%" for rate in range (-4, 5, 1)], command=self.change_scaling_event, dropdown_height=350, width=300, dropdown_in_frame=False)
         self.scaling_optionemenu.pack(side="left", padx=25)
-        self.scaling = "100%"
+        self.scaling = 1
         self.scaling_optionemenu.set("Scaling")
         
         self.appearance_mode_optionemenu = StyledAutocompleteCombobox (frame, values=["Light", "Dark"], font=("Arial", 35), command=self.change_appearance_mode_event, dropdown_height=120, width=300, dropdown_in_frame=False)
         self.appearance_mode_optionemenu.pack(side="left", padx=25)
+        self.appearance_mode = "Light"
         self.appearance_mode_optionemenu.set("Appearance") 
 
     def change_appearance_mode_event(self, new_appearance_mode: str):
         ctk.set_appearance_mode(new_appearance_mode)
+        self.appearance_mode = new_appearance_mode
 
     def change_scaling_event(self, new_scaling: str):
         new_scaling_float = int(new_scaling.replace("%", "")) / 100
         ctk.set_widget_scaling(new_scaling_float)
-        self.scaling = new_scaling
+        self.scaling = new_scaling_float
         
     def run(self):
         self.master.mainloop()
@@ -432,6 +435,7 @@ class NavigationManager:
         self.current_args = args
         self.current_kwargs = kwargs
         page_function(*args, **kwargs)
+        # print(self.history)
 
     def go_back(self):
         if self.history:
@@ -440,6 +444,8 @@ class NavigationManager:
             self.current_args = args
             self.current_kwargs = kwargs
             previous_page(*args, **kwargs)
+            # print(self.history)
+
         else:
             print("No previous page in history")
 
@@ -454,9 +460,11 @@ class NavigationManager:
         self.current_kwargs = None
 
 class ButtonManager:
-    def __init__(self, main, master, db_manager, ui_manager):
+    def __init__(self, main, db_manager, ui_manager):
+        self.base_path = current_directory
+        
         self.main = main
-        self.master = master
+        self.master = main.master
         self.db_manager = db_manager
         self.ui_manager = ui_manager
         self.path = db_manager.path
@@ -504,7 +512,7 @@ class ButtonManager:
         new_window_toplevel.grab_set()  
         new_window_toplevel.geometry("800x600")
         
-        self.main.change_master(new_window_toplevel)            
+        main = self.main.change_master(new_window_toplevel)            
         
         def on_closing():
             self.main.comeback_master()
@@ -512,22 +520,34 @@ class ButtonManager:
 
         # Bind the on_closing function to window close event
         new_window_toplevel.protocol("WM_DELETE_WINDOW", on_closing)
-        return new_window_toplevel
+        return new_window_toplevel, main
+
+    def open_image_full_via_windows_app(self, event, relative_path):
+        if event.num == 3:  # Right click
+            file_path = os.path.join(self.base_path, relative_path)
+            if os.path.exists(file_path):
+                try:
+                    work = Image.open(file_path)
+                    work.show()  # Opens in default viewer
+                    pyautogui.press('f11')
+                except Exception as e:
+                    print(f"Error opening image: {e}")
+            else:
+                print(f"File {file_path} does not exist.")
+
+
 
 class AddEditManager:
-    def __init__(self, main_instance, navigation_manager, utils, db_manager, ui_manager, button_manager, show_choose_db, show_artist_table, list_of_table_name_with_displayed_bitable=[]):
+    def __init__(self, main, navigation_manager, utils, db_manager, ui_manager, button_manager):
         self.base_path = current_directory
         
-        self.main = main_instance
+        self.main = main
         self.master = self.main.master
         self.navigation_manager = navigation_manager
         self.utils = utils
         self.db_manager = db_manager
         self.ui_manager = ui_manager
         self.button_manager = button_manager
-        self.show_choose_db = show_choose_db
-        self.show_artist_table = show_artist_table
-        self.list_of_table_name_with_displayed_bitable = list_of_table_name_with_displayed_bitable
         
         self.font_title = self.ui_manager.font_title
         self.font_button = self.ui_manager.font_button
@@ -554,7 +574,8 @@ class AddEditManager:
         self.create_form(table_name)
         self.create_action_buttons(table_name)
 
-    def show_edit_item(self, table_name, id):
+    def show_edit_item(self, table_name, id):   
+        # print("show_edit_item", self.ui_manager.master)
         self.add_item_entries = {}
         self._show_add_edit_item()
         self.ui_manager.title(f"Edit {self.utils.table_name_to_name(table_name)}")
@@ -575,7 +596,7 @@ class AddEditManager:
             if not (item_data is None and index == 0):  # Skip ID field when adding
                 self.create_field(form_frame, table_name, field, item_data)
 
-        if table_name in self.list_of_table_name_with_displayed_bitable : self.handle_n_n_relations(form_frame, table_name, item_data)
+        if table_name in self.main.list_of_table_name_with_displayed_bitable : self.handle_n_n_relations(form_frame, table_name, item_data)
 
     def create_field(self, form_frame, table_name, field, item_data, bitable_name=False):
         if self.utils.is_media_field(table_name, field):
@@ -638,18 +659,18 @@ class AddEditManager:
             row, 
             text="Edit", 
             command=lambda: self.navigation_manager.navigate_to(
-                self.show_artist_table,
+                self.main.show_artist_table,
                 second_page=self.utils.table_name_to_name(foreign_table),
-                new_window=self.button_manager.show_in_new_window()
+                new_window=self.button_manager.show_in_new_window()[0]
             ), 
             width=100, 
             font=self.default_font
         )
 
         edit_button.bind('<Button-2>', lambda event: self.navigation_manager.navigate_to(
-            self.show_artist_table,
+            self.main.show_artist_table,
             second_page=self.utils.table_name_to_name(foreign_table),
-            new_window=self.button_manager.show_in_new_window()
+            new_window=self.button_manager.show_in_new_window()[0]
         ))
         edit_button.pack(side="left", padx=5, pady=0)
         edit_button.pack(side="left", padx=5, pady=0)
@@ -764,18 +785,18 @@ class AddEditManager:
             row, 
             text="Edit", 
             command=lambda: self.navigation_manager.navigate_to(
-                self.show_artist_table,
+                self.main.show_artist_table,
                 second_page=self.utils.table_name_to_name(foreign_table_name),
-                new_window=self.button_manager.show_in_new_window()
+                new_window=self.button_manager.show_in_new_window()[0]
             ), 
             width=100, 
             font=self.default_font
         )
 
         edit_button.bind('<Button-2>', lambda event: self.navigation_manager.navigate_to(
-            self.show_artist_table,
+            self.main.show_artist_table,
             second_page=self.utils.table_name_to_name(foreign_table_name),
-            new_window=self.button_manager.show_in_new_window()
+            new_window=self.button_manager.show_in_new_window()[0]
         ))
         edit_button.pack(side="left", padx=5, pady=0)
         edit_button.pack(side="left", padx=5, pady=0)
@@ -929,17 +950,18 @@ class AddEditManager:
                 else:
                     data[table_name][field] = self.add_item_entries[table_name][field].get()
         
-        for bitable_name in self.utils.get_related_bitables(table_name):
-            data[bitable_name] = {}
-            for field in self.utils.field_positions[bitable_name].keys():
-                data[bitable_name][field] = []
-                if self.utils.is_bitable_key(bitable_name, field):
-                    for entry in self.add_item_entries[bitable_name][field]:
-                        data[bitable_name][f"id_{table_name}"].append(id)
-                        data[bitable_name][field].append(entry.get_id())
-                else :
-                    for entry in self.add_item_entries[bitable_name][field]:
-                        data[bitable_name][field].append(entry.get())
+        if table_name in self.main.list_of_table_name_with_displayed_bitable:
+            for bitable_name in self.utils.get_related_bitables(table_name):
+                data[bitable_name] = {}
+                for field in self.utils.field_positions[bitable_name].keys():
+                    data[bitable_name][field] = []
+                    if self.utils.is_bitable_key(bitable_name, field):
+                        for entry in self.add_item_entries[bitable_name][field]:
+                            data[bitable_name][f"id_{table_name}"].append(id)
+                            data[bitable_name][field].append(entry.get_id())
+                    else :
+                        for entry in self.add_item_entries[bitable_name][field]:
+                            data[bitable_name][field].append(entry.get())
         return data
 
     def validate_data(self, data, id):
@@ -1266,8 +1288,9 @@ class AddEditManager:
         self.entry.set(f"Edit {self.utils.table_name_to_name(table_name_of_work)}")     
 
 class DisplayManager:
-    def __init__(self, master, navigation_manager, utils, query_joiner, db_manager, ui_manager, button_manager, add_edit_manager, tk_manager, scaling):
-        self.master = master
+    def __init__(self, main, navigation_manager, utils, query_joiner, db_manager, ui_manager, button_manager, add_edit_manager, tk_manager, scaling):
+        self.main = main
+        self.master = main.master
         self.navigation_manager = navigation_manager
         self.utils = utils
         self.query_joiner = query_joiner
@@ -1287,7 +1310,6 @@ class DisplayManager:
         self.ui_manager.clear()
         self.ui_manager.classical_display()
         self.ui_manager.title(f"Display {self.utils.table_name_to_name(table_name)}")
-        print("show display params", params)
         
         self.frame_main_content = self.ui_manager.frame_main_content
 
@@ -1300,18 +1322,24 @@ class DisplayManager:
         self.current_all_entry = {}
         self.init_query = query
         self.current_query = query
+        self.plus_button = False
             
         def update():
-            return self.update_display(table_name, self.current_query, params, self.current_all_cbbx, self.current_all_entry, scroll_frame, cols_entry, is_work, **kwargs)
+            return self.update_display(table_name, self.current_query, params, self.current_all_cbbx, self.current_all_entry, scroll_frame, cols_entry, is_work, all_cbbx_table_name, **kwargs)
         
         top_frame, first_row_frame, cols_entry, scroll_frame = self._create_display_layout(update, is_work)
         
-        self._create_dynamic_layout(top_frame, first_row_frame, table_name, all_cbbx_table_name, all_entry_condition)
+        add_button = ctk.CTkButton(first_row_frame, text="+")
+        add_button.pack(side="left")
+        def on_click():
+            add_button.destroy()  # Fait disparaître le bouton
+            self._create_dynamic_layout(top_frame, first_row_frame, table_name, all_cbbx_table_name, all_entry_condition)
+        add_button.configure(command=on_click) 
         
-        update()
         self.master.bind("<Button-1>", lambda event: self.tk_manager.destroy_all_tooltips())
 
     def _create_dynamic_layout(self, top_frame, first_row_frame, table_name, all_cbbx_table_name, all_entry_condition):
+        self.plus_button = True
         self.minimal_cbbx_width = 200
         all_cbbx = {}
         all_entry = {}
@@ -1331,7 +1359,7 @@ class DisplayManager:
             button_frame.pack(side="left", padx=5)
             
             def add_new_cbbx():
-                print("\n", "press on +")
+                # print("\n", "press on +")
                 new_table_names = list(all_cbbx_table_name)
                 current_indices = [i for i, name in enumerate(new_table_names) if name == table_name_cbbx]
                 last_index = current_indices[-1] if current_indices else -1
@@ -1467,7 +1495,7 @@ class DisplayManager:
         self.current_all_cbbx = all_cbbx
         self.current_all_entry = all_entry
 
-        print("before", self.init_query)
+        # print("before", self.init_query)
         query = self.init_query
         for foreign_table_name in self.current_all_cbbx.keys():
             # Only add the JOIN once per foreign table, regardless of how many comboboxes
@@ -1477,12 +1505,10 @@ class DisplayManager:
                 query = self.query_joiner.add_join_bitable_to_query(query, table_name, self.utils.get_bitable_name(table_name, foreign_table_name))
             # Add interrogation marks for each instance of the combobox
             for i in range(len(self.current_all_cbbx[foreign_table_name])):
-                print(i)
                 query = self.query_joiner.add_interrogation_to_query(query, foreign_table_name)
         
-        print("after", query)
+        # print("after", query)
         self.current_query = query
-
                 
         
     def _create_display_layout(self, update, is_work):
@@ -1508,28 +1534,37 @@ class DisplayManager:
 
         return top_frame, first_row_frame, cols_entry, scroll_frame
 
-    def update_display(self, table_name, query, params, all_cbbx, all_entry, scroll_frame, cols_entry, is_work, **kwargs):
+    def update_display(self, table_name, query, params, all_cbbx, all_entry, scroll_frame, cols_entry, is_work, all_cbbx_table_name, **kwargs):
         self.ui_manager.clear_frame(scroll_frame)
         self.tk_manager.destroy_all_tooltips()
 
         nb_cols = int(cols_entry.get())
         cbbx_id = {f"id_{table_name_cbbx}": [cbbx.get_id() for cbbx in cbbx_list] for table_name_cbbx, cbbx_list in all_cbbx.items()}
-        print("cbbx_id", cbbx_id)
-        if "id_PG" in cbbx_id.keys():  # by default put id_PG as SFW (so that it is not cringe)
+        # print("cbbx_id", cbbx_id)
+        if "id_PG" in cbbx_id.keys():  # by default put id_PG as SFW (so that it is not cringe) all_cbbx_table_name
             if cbbx_id["id_PG"] == [None]: cbbx_id["id_PG"] = [2]
+        if cbbx_id == {}: 
+            params=[]
+            if "PG" in all_cbbx_table_name: 
+                cbbx_id["id_PG"] = [2]
+                params.append("id_PG")
+                query = self.query_joiner.add_join_foreign_table_to_query(query, table_name, "PG")
+                query = self.query_joiner.add_interrogation_to_query(query, "PG")
+                
         true_params = []
         for param in params:
             L_sublist_value = cbbx_id[param]
             value = L_sublist_value[0]
             true_params += 3*[value] + (len(L_sublist_value)-1)*[value]
-        print(true_params)
-        print(len(true_params))
         tuple_params = tuple(true_params)
+        # print(true_params)
+        # print(len(true_params))
 
         for label, entry in all_entry.items():
             query = query.replace("ORDER", f"AND {table_name}.{label.lower()}{entry.get()} ORDER")
-        print(query, tuple_params)
+        # print(query, tuple_params)
         # print(len(true_params))
+        
         items = self.db_manager.cursor.execute(query, tuple_params).fetchall()
         main_grid, extra_items, max_width = self._update_helper(items, nb_cols, scroll_frame)
 
@@ -1544,7 +1579,7 @@ class DisplayManager:
         extra_items = result_from_query[nb_cols*nb_rows:]
 
         self.frame_main_content.update_idletasks()
-        zoom = int(self.scaling[:-1])/100
+        zoom = self.scaling
         max_width = scroll_frame.winfo_width()/zoom
         return main_grid, extra_items, max_width
 
@@ -1696,6 +1731,7 @@ class DisplayManager:
         query = """
             SELECT work.id_work, work.id_artist, work.work, artist.artist
             FROM work
+            JOIN artist ON artist.id_artist = work.id_artist
             WHERE work.work IS NOT NULL
             AND work.id_work != 1
             GROUP BY work.id_work
@@ -1714,6 +1750,7 @@ class DisplayManager:
         query = """
             SELECT work.id_work, work.id_artist, work.work, artist.artist
             FROM work
+            JOIN artist ON artist.id_artist = work.id_artist
             WHERE work.work IS NOT NULL
             AND work.id_work != 1
             GROUP BY work.id_work
@@ -1797,10 +1834,13 @@ class DisplayManager:
             
         
 class ToolkitManager:
-    def __init__(self, master, navigation_manager, ui_manager, add_edit_manager):
-        self.master = master
+    def __init__(self, main, navigation_manager, ui_manager, button_manager, db_manager, add_edit_manager):
+        self.main = main
+        self.master = main.master
         self.navigation_manager = navigation_manager
         self.ui_manager = ui_manager
+        self.button_manager = button_manager
+        self.db_manager = db_manager
         self.add_edit_manager = add_edit_manager
         self.active_tooltips = []
         self.base_path = current_directory
@@ -1850,35 +1890,24 @@ class ToolkitManager:
             self.click_callback(item_to_mouse_over, label_to_bind, table_name, relative_path=relative_path)
 
     def click_callback(self, item_to_mouse_over, label_to_bind, table_name, relative_path=None):
+        def custom_show_in_new_window ():
+            main = self.button_manager.show_in_new_window()[1]
+            # print("custom_show_in_new_window", self.ui_manager.master)
+            self.navigation_manager.navigate_to(main.add_edit_manager.show_edit_item, table_name, item_to_mouse_over)
+            
         label_to_bind.bind("<Button-1>", lambda event: self.navigation_manager.navigate_to(self.add_edit_manager.show_edit_item, table_name, item_to_mouse_over))
-        label_to_bind.bind('<Button-2>', lambda event: self.button_manager.show_in_new_window())
-        
+        label_to_bind.bind('<Button-2>', lambda event: custom_show_in_new_window())
         if relative_path:
-            def open_image(event):
-                if event.num == 3:  # Right click
-                    file_path = os.path.join(self.base_path, relative_path)
-                    if os.path.exists(file_path):
-                        try:
-                            work = Image.open(file_path)
-                            work.show()  # Opens in default viewer
-                            pyautogui.press('f11')
-                        except Exception as e:
-                            print(f"Error opening image: {e}")
-                    else:
-                        print(f"File {file_path} does not exist.")
-
-            # Bind to label
-            label_to_bind.bind("<Button-3>", open_image)  # Right click
+            label_to_bind.bind("<Button-3>", lambda event: self.button_manager.open_image_full_via_windows_app(event, relative_path))  # Right click
 
 class UIManager:
-    def __init__(self, master, navigation_manager, db_manager, show_choose_db, scaling=1):
-        self.master = master
+    def __init__(self, main, navigation_manager, db_manager, scaling=1):
+        self.main = main
+        self.master = main.master
+        # print("__init__", self.master)
         self.navigation_manager = navigation_manager
         self.db_manager = db_manager
         self.valid_extensions = ['.jpg', '.png', '.jpeg', '.gif', '.bmp', '.webp', '.mp4']
-        self.show_choose_db = show_choose_db
-
-        self.master = master
 
         self.enter_increment = 1  # Start in fullscreen mode (state 1)
         initial_geometry = "1000x600"
@@ -1919,9 +1948,11 @@ class UIManager:
     def update_window_state(self):
         # Always ensure fullscreen state is correct first
         if self.enter_increment >= 1:
-            self.master.attributes('-fullscreen', True)
+            if bool(self.master.attributes('-fullscreen')): pass
+            else: self.master.attributes('-fullscreen', True)
         else:
-            self.master.attributes('-fullscreen', False)
+            if not bool(self.master.attributes('-fullscreen')): pass
+            else: self.master.attributes('-fullscreen', False)
             self.master.geometry("1000x600")
 
         try:
@@ -1993,8 +2024,10 @@ class UIManager:
         self.is_fullscreen = False
         
     def clear(self):
+        # print("clear", self.master)
         for widget in self.master.winfo_children():
-            widget.destroy()
+            if not isinstance(widget, CustomPopupMessagebox) : # /!\ do net get rid of this line, otherwise it could de self.master (since custompopumessagebox disappear by itself)
+                widget.destroy()
 
     def clear_frame(self, frame):
         for widget in frame.winfo_children():
@@ -2013,7 +2046,7 @@ class UIManager:
   
     def title(self, text):
         ctk.CTkLabel(self.frame_title, text=text, font=self.font_title).pack(pady=10)
-        ctk.CTkButton(self.frame_home, text="DB", command=lambda : self.show_choose_db(), font=self.font_button, corner_radius=20, width = self.frame_home_width/3-2).pack(side="left", fill="both", expand=True, padx=(0,2), pady=5)
+        ctk.CTkButton(self.frame_home, text="DB", command=lambda : self.main.show_choose_db(), font=self.font_button, corner_radius=20, width = self.frame_home_width/3-2).pack(side="left", fill="both", expand=True, padx=(0,2), pady=5)
         ctk.CTkButton(self.frame_home, text="Back", command=lambda : self.navigation_manager.go_back(), font=self.font_button, corner_radius=20, width = self.frame_home_width/3-4).pack(side="left", fill="both", expand=True, padx=(2,2), pady=5)
         ctk.CTkButton(self.frame_home, text="🔄", command=lambda : self.navigation_manager.refresh(), font=self.font_button, corner_radius=20, width = self.frame_home_width/3-2).pack(side="left", fill="both", expand=True, padx=(2,0), pady=5)
 
@@ -2182,6 +2215,44 @@ class SQLQueryJoiner:
                 return query[:start_pos], query[start_pos:i], query[i:]
             i += 1
 
+    def verify_join_already_in_query(self, query, join_sentence):
+        query = query.upper()
+        join_sentence = join_sentence.upper()
+        
+        # Extract the table names and conditions from the join sentence
+        join_parts = join_sentence.split()
+        if len(join_parts) < 4:  # Basic validation
+            return False
+            
+        # Extract the table name after JOIN
+        join_table = join_parts[1]
+        
+        # Find the ON condition parts
+        try:
+            on_index = join_parts.index("ON")
+            condition = " ".join(join_parts[on_index + 1:])
+        except ValueError:
+            return False
+            
+        # Split the condition into its parts
+        try:
+            left_side, right_side = condition.split("=")
+            left_side = left_side.strip()
+            right_side = right_side.strip()
+        except ValueError:
+            return False
+            
+        # Create the alternative condition by swapping sides
+        alt_condition = f"{right_side} = {left_side}"
+        
+        # Create patterns to match both original and swapped conditions
+        original_join = f"JOIN {join_table} ON {condition}"
+        alternative_join = f"JOIN {join_table} ON {alt_condition}"
+        
+        # Check if either form exists in the query
+        return original_join in query or alternative_join in query
+        
+
     def add_join_bitable_to_query(self, query, table_name, bitable_name):        
         foreign_table_name = self.utils.get_foreign_table_name(bitable_name, table_name)
         foreign_key = f"id_{foreign_table_name}"
@@ -2191,6 +2262,8 @@ class SQLQueryJoiner:
         L = []
         L.append(f" LEFT JOIN {bitable_name} ON {table_name}.{primary_key} = {bitable_name}.{primary_key}")
         L.append(f" LEFT JOIN {foreign_table_name} ON {bitable_name}.{foreign_key} = {foreign_table_name}.{foreign_key}")
+        for join_sentence in L:
+            if self.verify_join_already_in_query(split_query[1], join_sentence): L.remove(join_sentence)
         
         return split_query[0] + f"FROM {table_name}" + "".join(L) + split_query[1]
 
@@ -2199,7 +2272,9 @@ class SQLQueryJoiner:
         split_query = query.split(f"FROM {table_name}")
         foreign_key = f"id_{foreign_table_name}"
         L.append(f" JOIN {foreign_table_name} ON {table_name}.{foreign_key} = {foreign_table_name}.{foreign_key}")
-        
+        for join_sentence in L:
+            if self.verify_join_already_in_query(split_query[1], join_sentence): L.remove(join_sentence)
+    
         return split_query[0] + f"FROM {table_name}" + "".join(L) + split_query[1]
 
     def add_interrogation_to_query(self, query, table_name_condition):
@@ -2217,7 +2292,6 @@ class SQLQueryJoiner:
         #         WHERE wa2.id_work = work.id_work AND a2.id_ambiance = ?)
         
         if condition in query:
-            print("ok")
             query = query.replace(condition, condition.replace(")", f"OR {table_name_condition}.{table_name_key} = ? )"))
         
         else :
