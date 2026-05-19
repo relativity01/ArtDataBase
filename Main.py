@@ -13,6 +13,9 @@ import time
 import numpy as np
 import pyautogui
 from moviepy.editor import VideoFileClip
+import shutil
+import os
+from datetime import datetime
 
 import sys
 import os
@@ -156,7 +159,7 @@ class Main:
                     "Add Work": lambda: self.add_edit_manager.show_add_item("work"),
                     "Display Work Int": lambda: self.display_manager.show_display_work(mouse_over=True, click_callback=True),
                     "Display Work": lambda: self.display_manager.show_display_work(mouse_over=False, click_callback=False),
-                    "other_use": self.create_edit_work_button
+                    # "Edit Work": self.create_edit_work_button
                 },
                 "Work Type": {
                     "Add Work Type": lambda: self.add_edit_manager.show_add_item("work_type"),
@@ -252,11 +255,12 @@ class Main:
     def show_artist_query(self, second_page=None):
         button_groups = {
             "Work": lambda: self.display_manager.show_best_works(mouse_over=True, click_callback=True),
+            "Work rating interface": lambda: self.display_manager.show_best_works(change_rating=True, click_callback=True),
             "Work without Path": lambda: self.display_manager.show_work_without_path(mouse_over=False, click_callback=True),
-            "Work without Path but URL": lambda: self.display_manager.show_work_without_path_but_url(mouse_over=False, click_callback=True),
-            "Work without Path but insta URL": lambda: self.display_manager.show_work_without_path_but_insta_url(mouse_over=False, click_callback=True),
-            "Artist without Rating": lambda: self.display_manager.show_artist_without_rating(mouse_over=False, click_callback=True),
             "Work without Rating": lambda: self.display_manager.show_work_without_rating(mouse_over=False, click_callback=True),
+            "Work without Rating to draw but to draw": lambda: self.display_manager.show_work_without_rating_to_draw(mouse_over=False, click_callback=True),
+            "Artist without Rating": lambda: self.display_manager.show_artist_without_rating(mouse_over=False, click_callback=True),
+            "Opening 10 artists at a time" : lambda: self.display_manager.opening10artist(),
         }
         
         self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, second_page=second_page)
@@ -402,7 +406,7 @@ class Main:
         
         self.scaling_optionemenu = StyledAutocompleteCombobox (frame, font=("Arial", 35), values=[str(100+rate*10)+"%" for rate in range (-4, 5, 1)], command=self.change_scaling_event, dropdown_height=350, width=300, dropdown_in_frame=False)
         self.scaling_optionemenu.pack(side="left", padx=25)
-        self.scaling = 1.0
+        self.scaling = 1.3
         self.scaling_optionemenu.set("Scaling")
         
         self.appearance_mode_optionemenu = StyledAutocompleteCombobox (frame, values=["Light", "Dark"], font=("Arial", 35), command=self.change_appearance_mode_event, dropdown_height=120, width=300, dropdown_in_frame=False)
@@ -634,7 +638,6 @@ class AddEditManager:
         self.create_action_buttons(table_name, id)
         self.delete_if_photography(table_name, id)
         self.delete_if_no_convention(table_name, id)
-        self.delete_if_in_convention(table_name, id)
 
 
     def create_form(self, table_name, item_data=None):
@@ -1397,16 +1400,6 @@ class AddEditManager:
                     if table_name == "work" and (field=="id_size" or field=="numerotation"): 
                         self.add_item_entries[table_name][field]=None
                         row.destroy() 
-                                               
-    def delete_if_in_convention(self, table_name, id):
-        data = self.gather_form_data(table_name, id)
-        if "work" in data.keys():
-            if 1 != data["work"]["id_convention"]:
-                for argument_list in self.L_delete_if:
-                    table_name, field, row = argument_list
-                    if table_name == "work" and (field=="id_other_use"): 
-                        self.add_item_entries[table_name][field]=None
-                        row.destroy()
 
     # Helper methods
     def get_related_items(self, table_name, foreign_table_name, id):
@@ -1515,7 +1508,14 @@ class DisplayManager:
         self.scaling = scaling
 
     def show_display_item(self, table_name, query, all_cbbx_table_name, all_entry_condition, is_work=False, **kwargs):
+        self.rating_dict = {}
+        self.deletion_dict = {}
         if not is_work and table_name not in all_cbbx_table_name: all_cbbx_table_name = [table_name] + all_cbbx_table_name
+        if f"if_{table_name}" not in all_entry_condition: 
+            new_entry = {f"id_{table_name} =": ""}
+            print(type(new_entry))  # Should be <class 'dict'>
+            print(type(all_entry_condition))  # Should also be <class 'dict'>
+            all_entry_condition = {**new_entry, **all_entry_condition} #put it at the first position
         self.ui_manager.clear()
         self.ui_manager.classical_display()
         self.ui_manager.title(f"Display {self.utils.table_name_to_name(table_name)}")
@@ -1538,7 +1538,7 @@ class DisplayManager:
         
         top_frame, first_row_frame, cols_entry, scroll_frame = self._create_display_layout(update, is_work)
         
-        add_button = ctk.CTkButton(first_row_frame, text="+")
+        add_button = ctk.CTkButton(first_row_frame, text="+", width=35, font=self.default_font)
         add_button.pack(side="left")
         def on_click():
             add_button.destroy()  # Fait disparaître le bouton
@@ -1746,6 +1746,18 @@ class DisplayManager:
         return top_frame, first_row_frame, cols_entry, scroll_frame
 
     def update_display(self, table_name, query, all_cbbx, all_entry, scroll_frame, cols_entry, is_work, all_cbbx_table_name, **kwargs):
+        table = self.db_manager.get_table(table_name)
+        
+        for id, entry in self.rating_dict.items():
+            rating = entry.get()
+            table.update({"rating": rating}, {f"id_{table_name}": int(id)})
+        
+        for id, button in self.deletion_dict.items():
+            table.delete({f"id_{table_name}": int(id)})
+            
+        self.rating_dict.clear()
+        self.deletion_dict.clear()
+
         self.ui_manager.clear_frame(scroll_frame)
         self.tk_manager.destroy_all_tooltips()
 
@@ -1782,7 +1794,7 @@ class DisplayManager:
         if is_work :
             self._display_work_grid(main_grid, extra_items, max_width, nb_cols, scroll_frame, table_name, **kwargs)
         else:
-            self._display_text_grid(main_grid, extra_items, max_width, nb_cols, scroll_frame, table_name, **kwargs)
+            self._display_text_grid(main_grid, extra_items, nb_cols, scroll_frame, table_name, **kwargs)
 
     def _update_helper(self, result_from_query, nb_cols, scroll_frame):
         nb_rows, remainder = divmod(len(result_from_query), nb_cols)
@@ -1860,7 +1872,7 @@ class DisplayManager:
                         continue
 
                     # Create a frame to hold the video with correct dimensions
-                    video_frame = ctk.CTkFrame(row, width=new_width, height=int(fixed_height), fg_color="orange")
+                    video_frame = ctk.CTkFrame(row, width=new_width, height=int(fixed_height))
                     video_frame.pack(side="left", padx=3)
                     video_frame.pack_propagate(False)  # Maintain the frame size
 
@@ -1887,7 +1899,7 @@ class DisplayManager:
         if extra_media:
             display_row(extra_media, fixed_height=row_height)
 
-    def _display_text_grid(self, main_grid, extra_items, max_width, nb_cols, scroll_frame, table_name, **kwargs):
+    def _display_text_grid(self, main_grid, extra_items, nb_cols, scroll_frame, table_name, **kwargs):
         container = ctk.CTkFrame(scroll_frame, fg_color="transparent")
         container.grid(row=0, column=0, sticky="nsew")
         scroll_frame.grid_rowconfigure(0, weight=1)
@@ -1913,15 +1925,17 @@ class DisplayManager:
             display_row(extra_items, len(main_grid))
                    
     def _apply_work_interaction(self, img_data, label, table_name, **kwargs):
-        if kwargs.get("mouse_over", True):
-            self.tk_manager.m_mouse_over(img_data[3], img_data[0], label, table_name, self.tk_manager.show_toolkit, self.tk_manager.hide_toolkit, relative_path=img_data[2])
-        elif kwargs.get("click_callback", True):
+        if kwargs.get("change_rating", False):
+            self.tk_manager.change_rating(img_data[4], img_data[0], label, self.rating_dict, self.deletion_dict)
+        if kwargs.get("click_callback", False):
             self.tk_manager.click_callback(img_data[0], label, table_name, relative_path=img_data[2])
+        if kwargs.get("m_mouse_over", False):
+            self.tk_manager.m_mouse_over(img_data[3], img_data[0], label, table_name, relative_path=img_data[2])
 
     def _apply_text_interaction(self, item_data, label, table_name, **kwargs):
-        if kwargs.get("mouse_over", True):
-            self.tk_manager.m_mouse_over(item_data[2], item_data[0], label, table_name, self.tk_manager.show_toolkit, self.tk_manager.hide_toolkit)
-        elif kwargs.get("click_callback", True):
+        if kwargs.get("mouse_over", False):
+            self.tk_manager.m_mouse_over(item_data[2], item_data[0], label, table_name)
+        elif kwargs.get("click_callback", False):
             self.tk_manager.click_callback(item_data[0], label, table_name)
 
     # Simplified display methods using the generic show_display_item method
@@ -1930,7 +1944,7 @@ class DisplayManager:
         all_foreign_key = self.utils.get_all_foreign_key(table_name)
         bitables = self.utils.get_related_bitables(table_name)
         query = """
-            SELECT work.id_work, work.id_artist, work.work, artist.artist
+            SELECT work.id_work, work.id_artist, work.work, artist.artist, work.rating
             FROM work
             JOIN artist ON artist.id_artist = work.id_artist
             WHERE work.work IS NOT NULL
@@ -1939,7 +1953,7 @@ class DisplayManager:
             """
         query, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key, bitables)
         query += "ORDER BY work.id_work DESC"
-        all_entry_condition = {"Rating >=": 1, "Rating <=": 6, "numerotation =": ""}
+        all_entry_condition = {"Numerotation =": "", "Rating >=": 1, "Rating <=": 6}
         
         self.show_display_item(table_name, query, all_cbbx_table_name, all_entry_condition, is_work=True, **kwargs)
         
@@ -1949,57 +1963,31 @@ class DisplayManager:
         bitables = self.utils.get_related_bitables(table_name)
         
         query = """
-            SELECT work.id_work, work.id_artist, work.work, artist.artist
+            SELECT work.id_work, work.id_artist, work.work, artist.artist, work.rating
             FROM work
             JOIN artist ON artist.id_artist = work.id_artist
             WHERE work.work IS NOT NULL
             AND work.id_work != 1
             GROUP BY work.id_work, work.id_artist, work.work, artist.artist
+            ORDER BY work.rating DESC, artist.id_artist DESC
             """
             #  AND work.work LIKE '%.mp4'
         query, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key, bitables)
-        query += "ORDER BY work.rating DESC"
-        all_entry_condition = {"Rating >=": 1, "Rating <=": 6, "numerotation =": ""}
+        all_entry_condition = {"Numerotation =": "", "Rating >=": 1, "Rating <=": 6}
         
         self.show_display_item(table_name, query, all_cbbx_table_name, all_entry_condition, is_work=True, **kwargs)
 
     def show_work_without_path(self, **kwargs):
         table_name = "work"
         query = """
-            SELECT work.id_work, artist.artist
+            SELECT work.id_work, work.id_work
             FROM work
             JOIN artist ON work.id_artist = artist.id_artist
             WHERE work.work IS NULL
             GROUP BY work.id_work
             ORDER BY work.id_work
             """ 
-        self.show_display_item(table_name, query, [], [], {}, **kwargs)
-
-    def show_work_without_path_but_no_insta_url(self, **kwargs):
-        table_name = "work"
-        query = """
-            SELECT work.id_work, artist.artist
-            FROM work
-            JOIN artist ON work.id_artist = artist.id_artist
-            WHERE work.work IS NULL
-            AND work.website IS NOT NULL
-            AND work.website NOT LIKE '%instagram%'
-            ORDER BY work.id_work
-            """ 
-        self.show_display_item(table_name, query, [], [], {}, **kwargs)
-        
-    def show_work_without_path_but_insta_url(self, **kwargs):
-        table_name = "work"
-        query = """
-            SELECT work.id_work, artist.artist
-            FROM work
-            JOIN artist ON work.id_artist = artist.id_artist
-            WHERE work.work IS NULL
-            AND work.website IS NOT NULL
-            AND work.website LIKE '%instagram%'
-            ORDER BY work.id_work
-            """ 
-        self.show_display_item(table_name, query, [], [], {}, **kwargs)
+        self.show_display_item(table_name, query, [], {}, {}, **kwargs)
 
     def show_artist_without_rating(self, **kwargs):
         table_name = "artist"
@@ -2009,7 +1997,7 @@ class DisplayManager:
             WHERE rating IS NULL
             ORDER BY id_artist
             """ 
-        self.show_display_item(table_name, query, [], [], {}, **kwargs)
+        self.show_display_item(table_name, query, [], {}, {}, **kwargs)
 
     def show_work_without_rating(self, **kwargs):
         table_name = "work"
@@ -2020,7 +2008,51 @@ class DisplayManager:
             WHERE work.rating IS NULL
             ORDER BY work.id_work
             """ 
-        self.show_display_item(table_name, query, [], [], {}, **kwargs)
+        self.show_display_item(table_name, query, [], {}, {}, **kwargs)
+
+    def show_work_without_rating_to_draw(self, **kwargs):
+        table_name = "work"
+        query = """
+            SELECT work.id_work, artist.artist
+            FROM work
+            JOIN artist ON work.id_artist = artist.id_artist
+            JOIN work__to_draw ON work__to_draw.id_work = work.id_work
+            JOIN to_draw ON work__to_draw.id_to_draw = to_draw.id_to_draw
+            WHERE (work.rating_to_draw IS NULL
+                OR work.rating_to_draw = '')
+                AND to_draw.to_draw != 'No'
+            ORDER BY work.id_work
+            """ 
+        self.show_display_item(table_name, query, [], {}, {}, **kwargs)
+
+    def opening10artist(self):
+        query = """
+        SELECT artist__site.website
+        FROM artist__site
+        JOIN artist ON artist__site.id_artist = artist.id_artist
+        JOIN site ON artist__site.id_site = site.id_site
+        WHERE site.site = 'Instagram'
+        ORDER BY artist.id_artist
+        """ 
+        url_list = self.db_manager.cursor.execute(query).fetchall()
+        
+        for index, url in enumerate(url_list):
+            if index%5==0:
+                dialog = self.ui_manager.show_popup_message(
+                message=f"Are you ready for the next artist?",
+                title="Ready!",  # This could also be 'warning' or custom icon
+                option_1="Yes",
+                option_2="No",
+                fg_color="green",
+                button_width=150,  
+                button_height=70,  
+                )
+            
+                user_response = dialog.get()
+
+                if user_response == "No": break
+            webbrowser.open(url[0])
+        
 
     def show_display_artist(self, **kwargs):
         table_name = "artist"
@@ -2087,6 +2119,7 @@ class ToolkitManager:
         self.add_edit_manager = add_edit_manager
         self.active_tooltips = []
         self.base_path = current_directory
+        self.default_font = self.button_manager.default_font
         
     def fade_in_tooltip(self, tooltip, alpha=0.0):
         if tooltip in self.active_tooltips:
@@ -2126,9 +2159,9 @@ class ToolkitManager:
     def hide_toolkit(self, event):
         self.destroy_all_tooltips()
 
-    def m_mouse_over(self, item_to_show, item_to_mouse_over, label_to_bind, table_name, m_show, m_hide, relative_path=None, **kwargs):
-        label_to_bind.bind("<Enter>", lambda event : m_show(event, item_to_show))
-        label_to_bind.bind("<Leave>", m_hide)
+    def m_mouse_over(self, item_to_show, item_to_mouse_over, label_to_bind, table_name, relative_path=None, **kwargs):
+        label_to_bind.bind("<Enter>", lambda event : self.show_toolkit(event, item_to_show))
+        label_to_bind.bind("<Leave>", self.hide_toolkit)
         if kwargs.get("click_callback", True):
             self.click_callback(item_to_mouse_over, label_to_bind, table_name, relative_path=relative_path)
 
@@ -2143,6 +2176,31 @@ class ToolkitManager:
         if relative_path:
             label_to_bind.bind("<Button-3>", lambda event: self.button_manager.open_image_full_via_windows_app(event, relative_path))  # Right click
 
+    def change_rating(self, rating, item_to_mouse_over, label_to_bind, rating_dict, deletion_dict):
+        entry = ctk.CTkEntry(label_to_bind, width=20, font=self.default_font)
+        entry.place(relx=1.0, rely=0, anchor="ne")
+        entry.insert(0, str(rating))
+        rating_dict[str(item_to_mouse_over)] = entry
+        
+        button = ctk.CTkButton(
+            label_to_bind, 
+            width=20, 
+            font=self.default_font, 
+            text='del',
+            command=lambda item_id=str(item_to_mouse_over): self.mark_for_deletion(item_id, deletion_dict, button)
+            )
+        button.place(relx=0, rely=0, anchor="nw")
+
+    def mark_for_deletion(self, item_id, deletion_dict, button):
+        print("ok")
+        if item_id in deletion_dict.keys():
+            del deletion_dict[item_id]
+            button.configure(fg_color=self.ui_manager.default_button_color)
+        else :  
+            deletion_dict[item_id] = button
+            button.configure(fg_color="red")  # Highlight the item for deletion
+            
+        
 class UIManager:
     def __init__(self, main, navigation_manager, db_manager, scaling=1):
         self.main = main
@@ -2291,7 +2349,10 @@ class UIManager:
         ctk.CTkLabel(self.frame_title, text=text, font=self.font_title).pack(pady=10)
         ctk.CTkButton(self.frame_home, text="DB", command=lambda : self.main.show_choose_db(), font=self.font_button, corner_radius=20, width = self.frame_home_width/3-2).pack(side="left", fill="both", expand=True, padx=(0,2), pady=5)
         ctk.CTkButton(self.frame_home, text="Back", command=lambda : self.main.navigation_manager.go_back(), font=self.font_button, corner_radius=20, width = self.frame_home_width/3-4).pack(side="left", fill="both", expand=True, padx=(2,2), pady=5)
-        ctk.CTkButton(self.frame_home, text="🔄", command=lambda : self.main.navigation_manager.refresh(), font=self.font_button, corner_radius=20, width = self.frame_home_width/3-2).pack(side="left", fill="both", expand=True, padx=(2,0), pady=5)
+        button = ctk.CTkButton(self.frame_home, text="🔄", command=lambda : self.main.navigation_manager.refresh(), font=self.font_button, corner_radius=20, width = self.frame_home_width/3-2)
+        button.pack(side="left", fill="both", expand=True, padx=(2,0), pady=5)
+        
+        self.default_button_color = button.cget("fg_color") 
 
     def show_popup_message(self, delay=None, return_to=None, **kwargs):
         dialog = CustomPopupMessagebox(self.default_font, delay=delay, **kwargs)
@@ -2595,15 +2656,59 @@ class ValidationCancelled(Exception):
 
 
 class ComparisonMain(Main):
-    def __init__(self, master, db_name1, db_name2):
+    def __init__(self, master, db_name1, db_name2=None):
         self.master = master
         self.db_name1 = db_name1
-        self.db_name2 = db_name2
         
-        self.db1 = sqlite3.connect(f"{db_name1}.db")
-        self.db2 = sqlite3.connect(f"{db_name2}.db")
+        # Create backup directory if it doesn't exist
+        backup_dir = os.path.join(current_directory, "db_backups")
+        os.makedirs(backup_dir, exist_ok=True)
         
+        # Generate a timestamp for the backup
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        
+        # Create backup filename
+        backup_filename = f"{db_name1}_{timestamp}.db"
+        backup_path = os.path.join(backup_dir, backup_filename)
+        
+        # Create a backup of the original database
+        try:
+            # If the original database exists, create a copy
+            if os.path.exists(f"{db_name1}.db"):
+                shutil.copy2(f"{db_name1}.db", backup_path)
+                print(f"Created backup: {backup_path}")
+            
+            # Connect to the original database
+            self.db1 = sqlite3.connect(f"{db_name1}.db")
+            
+            # If a second database name is provided, use it
+            if db_name2:
+                self.db2 = sqlite3.connect(f"{db_name2}.db")
+            else:
+                # Otherwise, use the most recent backup as the comparison database
+                backup_files = sorted([f for f in os.listdir(backup_dir) if f.startswith(db_name1) and f.endswith('.db')])
+                
+                # If there are previous backups, use the second most recent as db2
+                if len(backup_files) > 1:
+                    comparison_db = os.path.join(backup_dir, backup_files[-2])
+                    self.db2 = sqlite3.connect(comparison_db)
+                    print(f"Using previous backup for comparison: {comparison_db}")
+                else:
+                    self.db2 = None
+        
+        except Exception as e:
+            print(f"Error during database backup: {e}")
+            raise
+        
+        # If this is a subclass of another class, call the parent's __init__
         super().__init__(master, db_name1)
+
+    def __del__(self):
+        # Close database connections
+        if hasattr(self, 'db1'):
+            self.db1.close()
+        if hasattr(self, 'db2'):
+            self.db2.close()
 
     def show_artist(self):
         # Override only the show_artist method to add the difference button
@@ -2718,11 +2823,11 @@ class ComparisonMain(Main):
 if __name__ == "__main__":
     # db_path = f"work.db"
     # path=db_path
-    # initialization = DB_initialization(path, import_values_from_jbdownloader=True)
+    # initialization = DB_initialization(path, import_values_from_jbdownloader_instagram=True)
     
     root = ctk.CTk()
     # app = Main(root, db_name="work")
-    app = ComparisonMain(root, db_name1="work", db_name2="work2")
+    app = ComparisonMain(root, db_name1="work")
     app.run()
     
     

@@ -8,6 +8,9 @@ import time
 import matplotlib
 current_directory = Path(__file__).parent.resolve()
 utils_directory = current_directory / "Utils"
+current_file_path = os.path.abspath(__file__)
+current_directory = os.path.dirname(current_file_path)
+parent_directory = os.path.dirname(current_directory)
 sys.path.extend([str(utils_directory), str(current_directory)])
 
 from DB_utils import Table
@@ -16,7 +19,7 @@ from Access import export_from_access
 from contextlib import contextmanager
 
 class DB_initialization:
-    def __init__(self, db_path: str, import_values_from_jbdownloader=False):
+    def __init__(self, db_path: str, import_values_from_jbdownloader_instagram=False):
         self.db_path = db_path
         self.conn = sqlite3.connect(db_path)
         self.cursor = self.conn.cursor()
@@ -33,7 +36,7 @@ class DB_initialization:
         self.helper = helper(db_path)
         class_ = artist(db_path, self.helper)
         initialize_the_class(class_)
-        if import_values_from_jbdownloader : self.import_values_from_jbdownloader = class_.import_values_from_jbdownloader()
+        if import_values_from_jbdownloader_instagram : self.import_values_from_jbdownloader_instagram = class_.import_values_from_jbdownloader_instagram()
         # class_ = film(db_path, self.helper)
         # initialize(class_)
         
@@ -488,6 +491,7 @@ class artist:
             conditions[table] = {col[1]: "" for col in columns_info}
 
         conditions["work"]["rating"] = "(1-6)"
+        conditions["work"]["rating_to_draw"] = "(1-3)"
         conditions["artist"]["artist"] = "(!)"
         conditions["convention_name"]["convention_name"] = "(!)"
         conditions["ambiance"]["ambiance"] = "(!)"
@@ -613,7 +617,7 @@ class artist:
                         print(f"Problematic data: {d}")
 
 
-    def import_values_from_jbdownloader(self):
+    def import_values_from_jbdownloader_instagram(self):
         matplotlib.use('Agg')  # Set non-interactive backend
         
         # Path to artwork folder
@@ -624,7 +628,7 @@ class artist:
         
         # Process files
         for index, filename in enumerate(os.listdir(artwork_path)):
-            if index < 10:
+            if index < 100000:
                 print(f"Processing file {index}: {filename}")
                 
                 if filename.endswith('.txt'):
@@ -636,8 +640,8 @@ class artist:
                     
                     try:
                         # Split filename
-                        artist_name, shortcode, date, number = filename.split('---')
-                        
+                        artist_name, shortcode, date, number, site = filename.split('---')
+                        artist_name = artist_name.replace("_"," ").title()
                         # Check if artist exists
                         cursor.execute("SELECT id_artist FROM artist WHERE artist = ?", (artist_name,))
                         artist_result = cursor.fetchone()
@@ -649,6 +653,10 @@ class artist:
                                 VALUES (?, NULL, NULL, NULL)
                             """, (artist_name,))
                             artist_id = cursor.lastrowid
+                            cursor.execute("""
+                                INSERT OR IGNORE INTO artist__site (id_artist, id_site, website, importance)
+                                VALUES (?, 2, ?, NULL)
+                            """, (artist_id,f"https://www.instagram.com/{artist_name}"))
                         else:
                             artist_id = artist_result[0]
                         
@@ -657,12 +665,26 @@ class artist:
                         relative_path = os.path.relpath(full_file_path, current_directory)
                         instagram_url = f"https://www.instagram.com/p/{shortcode}"
                         
-                        # Insert work
-                        cursor.execute("""
-                            INSERT INTO work 
-                            (id_artist, id_convention, id_work_type, id_PG, id_size, rating, work, website)
-                            VALUES (?, 1, 4, 1, 1, NULL, ?, ?)
-                        """, (artist_id, relative_path, instagram_url))
+                        cursor.execute("SELECT id_work FROM work WHERE website = ?", (instagram_url,))
+                        id_work = cursor.fetchone()
+                        if id_work: 
+                            id_work = id_work[0]
+                            for i in range (2,14):
+                                cursor.execute(f"SELECT work{i} FROM work WHERE website = ?", (instagram_url,))
+                                work_i = cursor.fetchone()
+                                work_i = work_i[0]
+                                if work_i is None or work_i=="" : 
+                                    work_table = Table(os.path.join(current_directory, "work.db"), "work")
+                                    work_table.update({f"work{i}": relative_path}, {f"id_work": id_work})
+                                    break
+                            
+                        else : 
+                            # Insert work
+                            cursor.execute(f"""
+                                INSERT INTO work 
+                                (id_artist, id_convention, id_work_type, id_PG, id_size, id_other_use, rating, work, website)
+                                VALUES (?, 1, 4, 1, 1, 1, NULL, ?, ?)
+                            """, (artist_id, relative_path, instagram_url))
                         
                         # Commit each file individually
                         conn.commit()
@@ -758,7 +780,7 @@ class helper:
 
 if __name__ == "__main__":# Utilisation
     db = DB_initialization("artist.db")
-    db.import_values_from_jbdownloader()
+    db.import_values_from_jbdownloader_instagram()
 
 # if __name__ == "__main__":# Utilisation
 #     db = DB_initialization("artist.db")

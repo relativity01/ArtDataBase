@@ -148,7 +148,7 @@ class Table(DB):
         else:
             query = f"UPDATE {self.table_name} SET {set_clause}"
             params = tuple(data.values())
-        
+        print(query, params)
         self.execute_query(query, params)
 
     def delete(self, conditions: Dict):
@@ -237,13 +237,6 @@ class Table(DB):
                 else:
                     print(f"Column '{col_name}' does not exist in table '{self.table_name}'.")
 
-        # Ensure only one primary key
-        pk_columns = [col for col, info in new_columns.items() if info['pk']]
-        if len(pk_columns) > 1:
-            print(f"Warning: Multiple primary keys detected. Only the first one will be set as primary key.")
-            for col in pk_columns[1:]:
-                new_columns[col]['pk'] = 0
-
         self.__create_new_table(new_columns, foreign_keys, column_order)
         self._copy_data(old_columns.keys(), column_order)
         self._replace_old_table()
@@ -271,13 +264,28 @@ class Table(DB):
             return []
         
     def __create_new_table(self, new_columns: Dict, foreign_keys: List[Tuple], column_order: List[str]):
-        columns_str = ", ".join([f'"{col_name}" {new_columns[col_name]["type"]} {"PRIMARY KEY" if new_columns[col_name]["pk"] else ""}'
-                                 for col_name in column_order])
-        fk_constraints = ", ".join([f"FOREIGN KEY({fk_col}) REFERENCES {ref_table}({ref_col})"
-                                    for fk_col, ref_table, ref_col in foreign_keys])
-        if fk_constraints:
-            columns_str += ", " + fk_constraints
-        create_table_sql = f"CREATE TABLE new_{self.table_name} ({columns_str})"
+        # Collect primary key columns
+        pk_columns = [col_name for col_name, info in new_columns.items() if info['pk']]
+        
+        # Define columns with types and constraints
+        columns_definitions = []
+        for col_name in column_order:
+            col_def = f'"{col_name}" {new_columns[col_name]["type"]}'
+            columns_definitions.append(col_def)
+
+        # Add the composite PRIMARY KEY if there are multiple PK columns
+        if pk_columns:
+            pk_constraint = f'PRIMARY KEY ({", ".join(pk_columns)})'
+            columns_definitions.append(pk_constraint)
+
+        # Add foreign key constraints
+        fk_constraints = [f'FOREIGN KEY({fk_col}) REFERENCES {ref_table}({ref_col})'
+                        for fk_col, ref_table, ref_col in foreign_keys]
+
+        # Combine all SQL parts
+        columns_str = ", ".join(columns_definitions + fk_constraints)
+        create_table_sql = f'CREATE TABLE new_{self.table_name} ({columns_str})'
+        
         self.execute_query(create_table_sql)
 
     def create_new_table(self, text: str):
@@ -377,15 +385,14 @@ def print_all_tables_and_columns(db_path, conn=None):
         return(result)
     
 
-# if __name__ == "__main__":
-#     # Update the "work" table
-#     to_buy = Table(os.path.join(parent_directory, "work.db"), "work")
-#     for i in range (2,14):
-#         operations = [
-#             ('add', None, f'work{i}', 'TEXT')
-#         ]
-#         to_buy.modify_columns(operations)
-    # to_buy.update({'id_other_use': 1})
+if __name__ == "__main__":
+    # Update the "work" table
+    to_buy = Table(os.path.join(parent_directory, "work.db"), "artist__site")
+    operations = [
+        ('add', None, 'subbed', 'BOOLEAN')
+    ]
+    to_buy.modify_columns(operations)
+    # to_buy.update({'rating_to_draw': ""})
     
 # if __name__ == "__main__":
 #     other_use_table = Table(os.path.join(parent_directory, "work.db"), "other_use")
