@@ -181,7 +181,7 @@ class Table(DB):
 
 
 
-def print_all_tables_and_columns(db_path):
+def print_all_tables_and_columns(db_path, conn=None):
     """
     Affiche toutes les tables d'une base de données SQLite, 
     ainsi que leurs colonnes et les données associées.
@@ -190,25 +190,72 @@ def print_all_tables_and_columns(db_path):
     db_path (str): Le chemin vers le fichier de la base de données SQLite.
     """
     # Se connecter à la base de données SQLite
-    conn = sqlite3.connect(db_path)
-    cursor = conn.cursor()
+    if not conn : 
+        conn = sqlite3.connect(db_path)
+        cursor = conn.cursor()
+        # Récupérer la liste de toutes les tables dans la base de données
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
+        tables = cursor.fetchall()
+        
 
-    # Récupérer la liste de toutes les tables dans la base de données
-    cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
-    tables = cursor.fetchall()
+        # Parcourir toutes les tables
+        for table in tables:
+            table_name = table[0]
+            print(f"\nTable: {table_name}")
+            
+            # Récupérer la liste des colonnes de la table actuelle
+            cursor.execute(f"PRAGMA table_info({table_name});")
+            columns = cursor.fetchall()
+            
+            column_names = [column[1] for column in columns]
+            print(f"Colonnes: {', '.join(column_names)}")
+            
+            for row in cursor.execute(f"SELECT * FROM {table_name}"):
+                print(row)
+            
 
-    # Parcourir toutes les tables
-    for table in tables:
-        table_name = table[0]
-        print(f"\nTable: {table_name}")
-        
-        # Récupérer la liste des colonnes de la table actuelle
-        cursor.execute(f"PRAGMA table_info({table_name});")
-        columns = cursor.fetchall()
-        
-        column_names = [column[1] for column in columns]
-        print(f"Colonnes: {', '.join(column_names)}")
-        
-        for row in cursor.execute(f"SELECT * FROM {table_name}"):
-            print(row)
-        
+    else : 
+        cursor = conn.cursor()
+
+        # Fetch all table names
+        tables_and_more = cursor.tables()
+        tables = []
+
+        # Filter tables (only keep real tables, not system tables)
+        for table in tables_and_more:
+            if table.table_type == 'TABLE':
+                tables.append(table)
+
+        result = {}              
+        for table in tables:
+            table_name = table.table_name
+            result[table_name] = []
+            
+            # Entourer les noms de tables avec des crochets s'ils contiennent des espaces ou des caractères spéciaux
+            table_name_safe = f"[{table_name}]" if ' ' in table_name or '-' in table_name else table_name
+            
+            print(f"\nTable: {table_name}")
+            
+            # Retrieve the list of columns for the current table
+            columns = cursor.columns(table=table_name)
+            
+            column_names = [column.column_name for column in columns]
+            print(f"Colonnes: {', '.join(column_names)}")
+            
+            # Fetch all rows from the table
+            for row in cursor.execute(f"SELECT * FROM {table_name_safe}"):
+                # Initialize an empty dictionary for each row
+                d = {}
+                
+                # Fill the dictionary with column names as keys and row values as values
+                for index, column_name in enumerate(column_names):
+                    d[column_name] = row[index]
+                
+                # Append the dictionary (representing a row) to the result list for the current table
+                result[table_name].append(d)
+                
+        # Print the result dictionary
+        return(result)
+    
+
+            

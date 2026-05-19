@@ -19,20 +19,20 @@ sys.path.insert(1, utils_directory)
 sys.path.insert(1, current_directory)
 
 ### TODO long term : query pour verif si pas de pb genre (enc cours pour vrai faux)
-### TODO scaling dans display manager
+### TODO optimiser
 
-from DB_utils import Table, DB
+from DB_utils import Table, DB, print_all_tables_and_columns
 from AutocompleteCombobox import StyledAutocompleteCombobox, ImageAutocompleteCombobox, idStyledAutocompleteCombobox
 from DB_initialization import DB_initialization
 from Utils import is_path, table_name_to_name, resize_image
 
 class Main:
-    def __init__(self, master, test):
+    def __init__(self, master, db_name):
         self.master = master
         self.master.title("Image Manager")
 
         # Initialisation des managers
-        self.db_manager = DatabaseManager(test)
+        self.db_manager = DatabaseManager(db_name)
         self.ui_manager = UIManager(self.master, self.db_manager, self.show_home)
         self.button_manager = ButtonManager(self.master, self.db_manager, self.ui_manager)
         self.utils = Utils(self.db_manager, self.button_manager)
@@ -45,18 +45,18 @@ class Main:
         self.show_test_scaling()
         
     def initialisation(self):
-        self.add_edit_manager = AddEditManager(self.master, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.show_home, self.show_table)
+        self.add_edit_manager = AddEditManager(self.master, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.show_home, self.show_artist_table)
         self.tk_manager = ToolkitManager(self.master, self.ui_manager, self.add_edit_manager)
         self.display_manager = DisplayManager(self.master, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.tk_manager, self.scaling)
 
-    def create_edit_image_button(self, frame):
+    def create_edit_work_button(self, frame):
         query = '''
-            SELECT i.id_image, i.image, a.artist 
-            FROM image i
+            SELECT i.id_work, i.work, a.artist 
+            FROM work i
             JOIN artist a ON i.id_artist = a.id_artist
-            ORDER BY i.id_image DESC
+            ORDER BY i.id_work DESC
         '''
-        self.add_edit_manager.edit_image_from_cbbx(frame, query, 100, "image")
+        self.add_edit_manager.edit_work_from_cbbx(frame, query, 100, "work")
 
     def create_edit_artist_button(self, frame):
         query = '''
@@ -90,6 +90,16 @@ class Main:
     def show_home(self):
         self.ui_manager.clear()
         self.initialisation()
+
+        button_groups = {
+            "Artist": lambda: self.show_artist(),
+        }
+        
+        self.show_menu_helper(button_groups)     
+
+
+    def show_artist(self):
+        self.ui_manager.clear()
         
         home_frame = ctk.CTkFrame(self.master)
         home_frame.pack(fill=ctk.BOTH, expand=True)
@@ -98,61 +108,63 @@ class Main:
         home_frame.grid_columnconfigure(1, weight=1)
         home_frame.grid_rowconfigure(0, weight=1)
 
-        self.left_button = ctk.CTkButton(home_frame, text="Query", font=("Arial", 100), command=lambda : self.show_query(), corner_radius=0)
+        self.left_button = ctk.CTkButton(home_frame, text="Query", font=("Arial", 100), command=lambda : self.show_artist_query(), corner_radius=0)
         self.left_button.grid(row=0, column=0, sticky="nsew")
 
-        self.right_button = ctk.CTkButton(home_frame, text="Table", font=("Arial", 100), command=lambda : self.show_table(), corner_radius=0)
+        self.right_button = ctk.CTkButton(home_frame, text="Table", font=("Arial", 100), command=lambda : self.show_artist_table(), corner_radius=0)
         self.right_button.grid(row=0, column=1, sticky="nsew")
         
-    def show_table(self, second_page=None):
+    def show_artist_table(self, second_page=None):
         button_groups = {
-            "Image": {
-                "Add Image": lambda: self.add_edit_manager.show_add_item("image"),
-                "Display Image Int": lambda: self.display_manager.show_display_image(mouse_over=True, click_callback=True),
-                "Display Image": lambda: self.display_manager.show_display_image(mouse_over=False, click_callback=False),
-                # "Edit Image": self.create_edit_image_button
+            "Work": {
+                "Add Work": lambda: self.add_edit_manager.show_add_item("work"),
+                "Display Work Int": lambda: self.display_manager.show_display_work(mouse_over=True, click_callback=True),
+                "Display Work": lambda: self.display_manager.show_display_work(mouse_over=False, click_callback=False),
+                "Edit Work": self.create_edit_work_button,
+                "Edit Work sans Work": lambda frame: self.create_edit_button_helper("work", frame)   
             },
             "Artist": {
                 "Add Artist": lambda: self.add_edit_manager.show_add_item("artist"),
                 "Display Artist Int": lambda: self.display_manager.show_display_artist(mouse_over=True, click_callback=True),
-                # "Edit Artist": lambda frame: self.create_edit_button_helper("artist", frame)   
+                "Edit Artist": lambda frame: self.create_edit_button_helper("artist", frame)   
             },
             "Convention": {
                 "Add Convention": lambda: self.add_edit_manager.show_add_item("convention"),
                 "Display Conv": lambda: self.display_manager.show_display_convention(mouse_over=False, click_callback=True),
                 "Add Conv Name": lambda: self.add_edit_manager.show_add_item("convention_name"),
                 "Display Conv Name": lambda: self.display_manager.show_display_helper('convention_name', mouse_over=False, click_callback=True),
-                # "Edit Conv": self.create_edit_convention_button,
-                # "Edit Conv Name": lambda frame: self.create_edit_button_helper("convention_name", frame)    
+                "Edit Conv": self.create_edit_convention_button,
+                "Edit Conv Name": lambda frame: self.create_edit_button_helper("convention_name", frame)    
             },
             "Style / Genre": {
                 "Add Style": lambda: self.add_edit_manager.show_add_item("style"),
                 "Display Style": lambda: self.display_manager.show_display_helper('style', mouse_over=False, click_callback=True),
                 "Add Genre": lambda: self.add_edit_manager.show_add_item("genre"),
                 "Display Genre": lambda: self.display_manager.show_display_helper('genre', mouse_over=False, click_callback=True),
-                # "Edit Style": lambda frame: self.create_edit_button_helper("style", frame),
-                # "Edit Genre": lambda frame: self.create_edit_button_helper("genre", frame) 
+                "Edit Style": lambda frame: self.create_edit_button_helper("style", frame),
+                "Edit Genre": lambda frame: self.create_edit_button_helper("genre", frame) 
             },
             "Site": {
                 "Add Site": lambda: self.add_edit_manager.show_add_item("site"),
                 "Display Site": lambda: self.display_manager.show_display_helper('site', mouse_over=False, click_callback=True),
-                # "Edit Site": lambda frame: self.create_edit_button_helper("site", frame)
+                "Edit Site": lambda frame: self.create_edit_button_helper("site", frame)
             },
             "PG": {
                 "Add PG": lambda: self.add_edit_manager.show_add_item("PG"),
                 "Display PG": lambda: self.display_manager.show_display_helper('PG', mouse_over=False, click_callback=True),
-                # "Edit PG": lambda frame: self.create_edit_button_helper("PG", frame) 
+                "Edit PG": lambda frame: self.create_edit_button_helper("PG", frame) 
             },
         }
         
         self.show_menu_helper(button_groups, second_page=second_page)        
         
-    def show_query(self, second_page=None):
+    def show_artist_query(self, second_page=None):
         button_groups = {
-            "Image": lambda: self.display_manager.show_best_images(mouse_over=True, click_callback=True),
+            "Work": lambda: self.display_manager.show_best_works(mouse_over=True, click_callback=True),
         }
         
         self.show_menu_helper(button_groups, second_page=second_page)
+
 
     def show_menu_helper(self, button_groups, second_page=None):        
         self.ui_manager.clear()
@@ -279,19 +291,19 @@ class ButtonManager:
         return (query)
     
     def clickable_url(self,frame, url):
-        button = ctk.CTkButton(frame, text=f"Internet", command=lambda : webbrowser.open(url))
+        button = ctk.CTkButton(frame, text=f"Internet", command=lambda : webbrowser.open(url), font=self.default_font)
         return(button)
 
 
 class AddEditManager:
-    def __init__(self, master, utils, db_manager, ui_manager, button_manager, show_home, show_table):
+    def __init__(self, master, utils, db_manager, ui_manager, button_manager, show_home, show_artist_table):
         self.master = master
         self.utils = utils
         self.db_manager = db_manager
         self.ui_manager = ui_manager
         self.button_manager = button_manager
         self.show_home = show_home
-        self.show_table = show_table
+        self.show_artist_table = show_artist_table
         
         self.font_title = self.ui_manager.font_title
         self.font_button = self.ui_manager.font_button
@@ -303,14 +315,15 @@ class AddEditManager:
         self.field_types = self.db_manager.field_types
 
         self.add_item_entries = {}
-        self.ctklable_width = 160    
+        self.ctklable_width = 250    
         self.path = self.db_manager.path
         
     def show_add_edit_item(self):
         self.ui_manager.clear()
-        self.ui_manager.classical_display()
-        self.frame_home = self.ui_manager.frame_home
+        self.ui_manager.classical_display(scrollable_frame=True)
         self.frame_main_content = self.ui_manager.frame_main_content
+        self.frame_title = self.ui_manager.frame_title
+        self.frame_button = self.ui_manager.frame_button
 
     def show_add_item(self, table_name):
         self.show_add_edit_item()
@@ -329,7 +342,7 @@ class AddEditManager:
         self.create_action_buttons(table_name, id)
 
     def create_form(self, table_name, item_data=None):
-        form_frame = ctk.CTkFrame(self.frame_main_content)
+        form_frame = ctk.CTkFrame(self.frame_main_content, fg_color="green")
         form_frame.pack(pady=20, padx=20, fill="x")
         
         fields = list(self.field_positions[table_name].keys())
@@ -365,6 +378,7 @@ class AddEditManager:
     def create_url_field(self, row, table_name, field, item_data):
         button = self.button_manager.clickable_url(row, item_data[self.field_positions[table_name][field]])
         button.pack(side="left", fill="x", padx=0)
+        self.create_regular_field(row, table_name, field, item_data[self.field_positions[table_name][field]])
 
     def create_foreign_key_field(self, row, table_name, field, item_data):
         foreign_table = field.split("id_")[1]
@@ -374,24 +388,27 @@ class AddEditManager:
             entry.set_with_id(str(foreign_value))
         entry.pack(side="left", expand=True, fill="x", padx=0)    
         self.add_item_entries[field] = entry
-        ctk.CTkButton(row, text="Edit", command= lambda : self.show_table(second_page=table_name_to_name(foreign_table)), width=100, font=self.default_font).pack(side="left", padx=0, pady=0)
+        ctk.CTkButton(row, text="Edit", command= lambda : self.show_artist_table(second_page=table_name_to_name(foreign_table)), width=100, font=self.default_font).pack(side="left", padx=0, pady=0)
 
     def create_media_field(self, field, item_data):
-        self.image_preview = ctk.CTkLabel(self.frame_main_content, text="No image selected", width=200, height=200, font=self.font_button)
-        self.image_preview.pack(pady=10)
+        self.work_preview = ctk.CTkLabel(self.frame_main_content, text="No work selected", width=200, height=200, font=self.font_button)
+        self.work_preview.pack(pady=10)
         
         if item_data:
-            self.selected_image_path = item_data[self.field_positions[field][field]]
-            self.update_media_preview(self.selected_image_path)
+            self.selected_work_path = item_data[self.field_positions[field][field]]
+            if self.selected_work_path:
+                self.update_work_preview(self.selected_work_path)
         
         button_frame = ctk.CTkFrame(self.frame_main_content)
         button_frame.pack(pady=10)
-        ctk.CTkButton(button_frame, text="Select Image", command=lambda: self.select_image(field), font=self.font_button).pack(side="left")
+        ctk.CTkButton(button_frame, text="Select Work", command=lambda: self.select_work(field), font=self.font_button).pack(side="left")
 
     def create_regular_field(self, row, table_name, field, item_data):
         entry = ctk.CTkEntry(row, font=self.default_font)
         if item_data:
-            entry.insert(0, item_data[self.field_positions[table_name][field]])
+            placeholder = item_data[self.field_positions[table_name][field]]
+            if placeholder is None : placeholder = ""
+            entry.insert(0, placeholder)
         entry.pack(side="left", expand=True, fill="x", padx=0)
         self.add_item_entries[field] = entry
     
@@ -401,23 +418,27 @@ class AddEditManager:
             self.create_n_n_relation_field(form_frame, table_name, other_table_name, item_data)
 
     def create_n_n_relation_field(self, form_frame, table_name, other_table_name, item_data):
-        row = ctk.CTkFrame(form_frame)
+        row = ctk.CTkFrame(form_frame, fg_color="purple")
         row.pack(fill="x", pady=5, padx=5)
         ctk.CTkLabel(row, text=table_name_to_name(other_table_name), width=self.ctklable_width, font=self.default_font).pack(side="left", padx=5)
         
         self.add_item_entries[other_table_name] = []
         
+        # Create a container for the entries
+        entries_container = ctk.CTkFrame(form_frame, fg_color="yellow", height=0)
+        entries_container.pack(fill="x", pady=2, padx=(self.ctklable_width+15, 5))
+        
         if item_data:
             related_items = self.get_related_items(table_name, other_table_name, item_data[0])
             for item in related_items:
-                self.create_n_n_entry(row, other_table_name, item[1], item[0])
+                self.create_n_n_entry(entries_container, other_table_name, item[1], item[0])
         
         # Ajout d'un bouton pour créer une nouvelle entrée
-        ctk.CTkButton(row, text="+", width=30, command=lambda: self.create_n_n_entry(row, other_table_name)).pack(side="left", padx=0)
+        ctk.CTkButton(row, text="+", width=30, command=lambda: self.create_n_n_entry(entries_container, other_table_name)).pack(side="left", padx=0)
 
-    def create_n_n_entry(self, row, other_table_name, value=None, id_value=None):
-        new_row = ctk.CTkFrame(row.master)
-        new_row.pack(fill="x", pady=2, padx=(self.ctklable_width+15, 0))
+    def create_n_n_entry(self, container, other_table_name, value=None, id_value=None):
+        new_row = ctk.CTkFrame(container)
+        new_row.pack(fill="x", pady=2)
         
         entry = self.button_manager.create_cbbx_from_table_name(new_row, other_table_name, all_item=False)
         entry.pack(side="left", expand=True, fill="x", padx=0)
@@ -428,10 +449,13 @@ class AddEditManager:
         
         self.add_item_entries[other_table_name].append(entry)
         
-        # Ajout d'un bouton pour supprimer cette entrée
         ctk.CTkButton(new_row, text="-", width=30, command=lambda: self.remove_n_n_entry(new_row, other_table_name, entry)).pack(side="left", padx=5)
         
         return entry
+
+    def remove_n_n_entry(self, row, other_table_name, entry):
+        self.add_item_entries[other_table_name].remove(entry)
+        row.destroy()
 
     def remove_n_n_entry(self, row, other_table_name, entry):
         self.add_item_entries[other_table_name].remove(entry)
@@ -443,13 +467,48 @@ class AddEditManager:
         
         action = "Update" if id else "Add"
         ctk.CTkButton(button_frame, text=f"{action} {table_name_to_name(table_name)}", 
-                      command=lambda: self.add_or_edit_item(table_name, id), 
-                      font=self.font_button).pack(side="left", padx=10)
+                    command=lambda: self.add_or_edit_item(table_name, id), 
+                    font=self.font_button).pack(side="left", padx=10)
 
         if id:
-            ctk.CTkButton(button_frame, text=f"Delete {table_name_to_name(table_name)}", 
-                          fg_color="red", command=lambda: self.delete_and_actualize(table_name, id), 
-                          font=self.font_button).pack(side="left", padx=10)
+            nav_frame = ctk.CTkFrame(self.frame_button, fg_color="transparent")
+            nav_frame.pack(side="right", padx=10)
+            ctk.CTkButton(nav_frame, text="<", 
+                        command=lambda: self.navigate_to_id(table_name, id, direction="backward"),  # On spécifie direction "backward"
+                        font=self.font_button, width=30).pack(side="left", padx=5)
+
+            ctk.CTkButton(nav_frame, text=">", 
+                        command=lambda: self.navigate_to_id(table_name, id, direction="forward"),  # On spécifie direction "forward"
+                        font=self.font_button, width=30).pack(side="left", padx=5)
+
+            ctk.CTkButton(self.frame_button, text=f"Del", 
+                        fg_color="red", command=lambda: self.delete_and_actualize(table_name, id), 
+                        font=self.font_button).pack(side="right", padx=10)
+
+    def navigate_to_id(self, table_name, current_id, direction="forward"):
+        error = True
+        if direction == "forward":
+            id_range = range(current_id + 1, current_id + 101)  # De id+1 à id+100
+        else:
+            id_range = range(current_id - 1, current_id - 101, -1)  # De id-1 à id-100 (par pas de -1)
+        
+        # Parcourir la plage d'ID dans le sens spécifié
+        for new_id in id_range:
+            if self.check_id_exists(table_name, new_id):
+                self.show_edit_item(table_name, new_id)
+                error = False
+                break
+            
+        # Si l'ID n'existe pas, affichez un message d'erreur
+        if error : self.show_temporary_message(f"Erreur")
+
+    def check_id_exists(self, table_name, id):
+        try:
+            query = f"SELECT COUNT(*) FROM {table_name} WHERE id_{table_name} = ?"
+            count = self.db_manager.cursor.execute(query, (id,)).fetchone()[0]
+            return count > 0
+        except sqlite3.Error as e:
+            return False
 
     def add_or_edit_item(self, table_name, id=None):
         data = self.gather_form_data(table_name)
@@ -468,8 +527,8 @@ class AddEditManager:
             if field in self.add_item_entries and not self.utils.is_primary_key(table_name, field):
                 if self.utils.is_foreign_key(table_name, field):
                     data[table_name][field] = self.add_item_entries[field].get_id()
-                elif self.utils.is_image_field(table_name, field):
-                    data[table_name][field] = self.selected_image_path
+                elif self.utils.is_media_field(table_name, field):
+                    data[table_name][field] = self.selected_work_path
                 else:
                     data[table_name][field] = self.add_item_entries[field].get()
         
@@ -556,11 +615,25 @@ class AddEditManager:
         relations_to_add = new_relations - existing_relations
         for relation_id in relations_to_add:
             bitable.insert({f"id_{main_table}": main_id, f"id_{related_table}": relation_id})
-                
+                    
     def delete_and_actualize(self, table_name, id):
-        table = self.db_manager.get_table(table_name)
-        table.delete({f"id_{table_name}": id})
-        self.show_temporary_message(f"{table_name_to_name(table_name)} deleted successfully!")
+        # Créer une fenêtre de dialogue de confirmation avec boutons "Yes" et "No"
+        dialog = ctk.CTkMessageBox(
+            text=f"Do you want to confirm the deletion of {table_name_to_name(table_name)}?",
+            title="Deletion?",
+            options=["Yes", "No"]
+        )
+        
+        # Obtenir la réponse de l'utilisateur
+        result = dialog.get()
+
+        # Vérifier si l'utilisateur a confirmé la suppression
+        if result == "Yes":
+            table = self.db_manager.get_table(table_name)
+            table.delete({f"id_{table_name}": id})
+            self.show_temporary_message(f"{table_name_to_name(table_name)} deleted with success!")
+        else:
+            self.show_temporary_message("Deletion canceled")
 
     def show_temporary_message(self, message):
         self.ui_manager.clear_main_content()
@@ -569,31 +642,22 @@ class AddEditManager:
         ctk.CTkLabel(message_frame, text=message, font=self.font_title, text_color="blue").pack(padx=20, pady=20)
         self.master.after(1500, self.show_home)
 
-    def select_image(self, field):
+    def select_work(self, field):
         filetypes_string = " ".join(f"*{ext}" for ext in self.ui_manager.valid_extensions)
-        file_path = filedialog.askopenfilename(filetypes=[("Image files", filetypes_string)])
+        file_path = filedialog.askopenfilename(filetypes=[("Work files", filetypes_string)])
         if file_path:
-            self.selected_image_path = file_path
-            self.update_image_preview(file_path)
+            self.selected_work_path = file_path
+            self.update_work_preview(file_path)
             self.add_item_entries[field] = file_path
 
-    def resize_image(image, target_size, dimension="height"):
-        aspect_ratio = image.width / image.height
-        if dimension == "height":
-            new_height = target_size
-            new_width = int(aspect_ratio * new_height)
-        else:
-            new_width = target_size
-            new_height = int(new_width / aspect_ratio)
-        return ctk.CTkImage(light_image=image.resize((new_width, new_height)), size=(new_width, new_height))
 
-    def update_media_preview(self, file_path):
+    def update_work_preview(self, file_path):
         if file_path.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp')):
-            # Handle image files
-            image = Image.open(file_path)
-            ctk_image = resize_image(image, 200, dimension="height")
-            self.image_preview.configure(image=ctk_image, text="")
-            self.image_preview.image = ctk_image
+            # Handle work files
+            work = Image.open(file_path)
+            ctk_work = resize_image(work, 200, dimension="height")
+            self.work_preview.configure(image=ctk_work, text="")
+            self.work_preview.work = ctk_work
         
         elif file_path.lower().endswith(('.mp4', '.avi', '.mov', '.mkv')):
             # Handle video files
@@ -610,21 +674,21 @@ class AddEditManager:
 
             # Convert BGR to RGB
             frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            image = Image.fromarray(frame_rgb)
-            ctk_image = resize_image(image, 200, dimension="height")
-            self.image_preview.configure(image=ctk_image, text="")
-            self.image_preview.image = ctk_image
+            work = Image.fromarray(frame_rgb)
+            ctk_work = resize_image(work, 200, dimension="height")
+            self.work_preview.configure(image=ctk_work, text="")
+            self.work_preview.work = ctk_work
 
             # Function to update video frames
             def update_frame():
                 ret, frame = cap.read()
                 if ret:
                     frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                    image = Image.fromarray(frame_rgb)
-                    ctk_image = resize_image(image, 200, dimension="height")
-                    self.image_preview.configure(image=ctk_image)
-                    self.image_preview.image = ctk_image
-                    self.image_preview.after(33, update_frame)  # Update every ~30 fps
+                    work = Image.fromarray(frame_rgb)
+                    ctk_work = resize_image(work, 200, dimension="height")
+                    self.work_preview.configure(image=ctk_work)
+                    self.work_preview.work = ctk_work
+                    self.work_preview.after(33, update_frame)  # Update every ~30 fps
                 else:
                     cap.set(cv2.CAP_PROP_POS_FRAMES, 0)  # Reset video to start
                     update_frame()
@@ -634,7 +698,7 @@ class AddEditManager:
         
         else:
             print(f"Unsupported file format: {file_path}")
-            self.image_preview.configure(image=None, text="Unsupported file format")
+            self.work_preview.configure(image=None, text="Unsupported file format")
 
     # Helper methods
     def get_related_items(self, table_name, other_table_name, id):
@@ -662,22 +726,24 @@ class AddEditManager:
         query = query2_without_order + join_and_where_part
         return(query)
 
-    def edit_image_from_cbbx(self, frame, query, image_height, table_name_of_image):
-        L_image, L_id_image, L_description = [], [], []
+    def edit_work_from_cbbx(self, frame, query, work_height, table_name_of_work):
+        L_work, L_id_work, L_description = [], [], []
         
         for row in self.db_manager.cursor.execute(query):
-            img = Image.open(row[1])
-            img = resize_image(img, image_height, dimension="height")
-            L_image.append(img)
-            L_id_image.append(row[0])
-            L_description.append(row[2])
+            image = row[1]
+            if image is not None :
+                img = Image.open(row[1])
+                img = resize_image(img, work_height, dimension="height")
+                L_work.append(img)
+                L_id_work.append(row[0])
+                L_description.append(row[2])
         
-        L_data_image = [L_image, L_id_image, L_description]
+        L_data_work = [L_work, L_id_work, L_description]
 
         self.entry = ImageAutocompleteCombobox(
             frame, 
-            images=L_data_image, 
-            command=lambda id: self.show_edit_item(table_name_of_image, id), 
+            images=L_data_work, 
+            command=lambda id: self.show_edit_item(table_name_of_work, id), 
             font=self.font_button, 
             font_list=self.default_font, 
             width=500, 
@@ -685,7 +751,7 @@ class AddEditManager:
             dropdown_in_frame=True
         )
         self.entry.pack(pady=5, padx=10)
-        self.entry.set(f"Edit {table_name_to_name(table_name_of_image)}")
+        self.entry.set(f"Edit {table_name_to_name(table_name_of_work)}")
     
     def edit_text_from_cbbx(self, frame, query):
         L_id_artist, L_artist = [], []
@@ -694,20 +760,20 @@ class AddEditManager:
             L_artist.append(row[1])
         
         L = query.split(" ")
-        table_name_of_image = L[L.index("FROM") + 1]
-        table_name_of_image = table_name_of_image.strip()
+        table_name_of_work = L[L.index("FROM") + 1]
+        table_name_of_work = table_name_of_work.strip()
 
         L_data_artist = [L_artist, L_id_artist]
         self.entry = idStyledAutocompleteCombobox(
             frame, 
             values=L_data_artist, 
-            command=lambda id: self.show_edit_item(table_name_of_image, id), 
+            command=lambda id: self.show_edit_item(table_name_of_work, id), 
             font=self.font_button, 
             width=300, 
             dropdown_height=350
         )
         self.entry.pack(pady=5, padx=10)
-        self.entry.set(f"Edit {table_name_to_name(table_name_of_image)}")     
+        self.entry.set(f"Edit {table_name_to_name(table_name_of_work)}")     
 
 
 class DisplayManager:
@@ -725,16 +791,15 @@ class DisplayManager:
         
         self.scaling = scaling
 
-    def show_display_item(self, table_name, query, params, all_cbbx_table_name, all_entry_condition, is_image=True, **kwargs):
+    def show_display_item(self, table_name, query, params, all_cbbx_table_name, all_entry_condition, is_work=True, **kwargs):
         self.ui_manager.clear()
         self.ui_manager.classical_display()
         self.ui_manager.title(f"Display {table_name_to_name(table_name)}")
         
-        self.frame_home = self.ui_manager.frame_home
         self.frame_main_content = self.ui_manager.frame_main_content
         
         def update():
-            return self.update_display(table_name, query, params, all_cbbx, all_entry, scroll_frame, cols_entry, is_image, **kwargs)
+            return self.update_display(table_name, query, params, all_cbbx, all_entry, scroll_frame, cols_entry, is_work, **kwargs)
         
         row_frame, cols_entry, scroll_frame = self._create_display_layout(update)
 
@@ -832,7 +897,7 @@ class DisplayManager:
 
         return top_frame, cols_entry, scroll_frame
 
-    def update_display(self, table_name, query, params, all_cbbx, all_entry, scroll_frame, cols_entry, is_image, **kwargs):
+    def update_display(self, table_name, query, params, all_cbbx, all_entry, scroll_frame, cols_entry, is_work, **kwargs):
         self.ui_manager.clear_frame(scroll_frame)
         self.tk_manager.destroy_all_tooltips()
 
@@ -847,8 +912,8 @@ class DisplayManager:
         items = self.db_manager.cursor.execute(query, tuple(true_params)).fetchall()
         main_grid, extra_items, max_width = self._update_helper(items, nb_cols, scroll_frame)
 
-        if is_image:
-            self._display_image_grid(main_grid, extra_items, max_width, nb_cols, scroll_frame, table_name, **kwargs)
+        if is_work:
+            self._display_work_grid(main_grid, extra_items, max_width, nb_cols, scroll_frame, table_name, **kwargs)
         else:
             self._display_text_grid(main_grid, extra_items, max_width, nb_cols, scroll_frame, table_name, **kwargs)
 
@@ -863,7 +928,7 @@ class DisplayManager:
         return main_grid, extra_items, max_width
 
 
-    def _display_image_grid(self, main_grid, extra_media, max_width, nb_cols, scroll_frame, table_name, **kwargs):
+    def _display_work_grid(self, main_grid, extra_media, max_width, nb_cols, scroll_frame, table_name, **kwargs):
         def get_media_dimensions(file_path):
             if file_path.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp')):
                 with Image.open(file_path) as img:
@@ -896,7 +961,7 @@ class DisplayManager:
                 print(file_path)
                 
                 if file_path.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp')):
-                    # Handle image files
+                    # Handle work files
                     img = Image.open(file_path)
                     ratio = fixed_height / img.height
                     new_width = int(img.width * ratio)
@@ -956,7 +1021,7 @@ class DisplayManager:
                 else:
                     print(f"Unsupported file format: {file_path}")
             
-                self._apply_image_interaction(media_data, label, table_name, **kwargs)
+                self._apply_work_interaction(media_data, label, table_name, **kwargs)
             return int(fixed_height)
 
         row_height = None
@@ -968,17 +1033,17 @@ class DisplayManager:
 
 
     def _display_text_grid(self, main_grid, extra_items, max_width, nb_cols, scroll_frame, table_name, **kwargs):
-        frames = [ctk.CTkFrame(scroll_frame, width=(max_width - nb_cols * 10)/nb_cols) for _ in range(nb_cols)]
+        frames = [ctk.CTkFrame(scroll_frame) for _ in range(nb_cols)]
         for frame in frames:
-            frame.pack(side="left", fill="y", expand=True, padx=5, pady=0)
-            frame.pack_propagate(False)
+            frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
+            # Removed: frame.pack_propagate(False)
 
         def display_row(items):
             for index_col, item_data in enumerate(items):
                 row = ctk.CTkFrame(frames[index_col], fg_color="transparent")
                 row.pack(fill="x", padx=0, pady=5)
-                label = ctk.CTkLabel(row, text=item_data[1], font=self.default_font)
-                label.pack(side="left", padx=5)
+                label = ctk.CTkLabel(row, text=item_data[1], font=self.default_font, wraplength=200)
+                label.pack(side="left", padx=5, fill="x", expand=True)
 
                 self._apply_text_interaction(item_data, label, table_name, **kwargs)
 
@@ -987,8 +1052,8 @@ class DisplayManager:
 
         if extra_items:
             display_row(extra_items)
-
-    def _apply_image_interaction(self, img_data, label, table_name, **kwargs):
+           
+    def _apply_work_interaction(self, img_data, label, table_name, **kwargs):
         if kwargs.get("mouse_over", True):
             self.tk_manager.m_mouse_over(img_data[3], img_data[0], label, table_name, self.tk_manager.show_toolkit, self.tk_manager.hide_toolkit)
         elif kwargs.get("click_callback", True):
@@ -1001,52 +1066,52 @@ class DisplayManager:
             self.tk_manager.click_callback(item_data[0], label, table_name)
 
     # Simplified display methods using the generic show_display_item method
-    def show_display_image(self, **kwargs):
-        table_name = "image"
+    def show_display_work(self, **kwargs):
+        table_name = "work"
         all_foreign_key = self.utils.get_all_foreign_key(table_name)
         query = """
-            SELECT image.id_image, image.id_artist, image.image, artist.artist 
-            FROM image
+            SELECT work.id_work, work.id_artist, work.work, artist.artist 
+            FROM work
             """
         query, params, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key)
-        query += "ORDER BY image.id_image DESC"
+        query += "ORDER BY work.id_work DESC"
         all_entry_condition = {}
         
-        self.show_display_item(table_name, query, params, all_cbbx_table_name, all_entry_condition, is_image=True, **kwargs)
+        self.show_display_item(table_name, query, params, all_cbbx_table_name, all_entry_condition, is_work=True, **kwargs)
         
-    def show_best_images(self, **kwargs):
-        table_name = "image"
+    def show_best_works(self, **kwargs):
+        table_name = "work"
         all_foreign_key = self.utils.get_all_foreign_key(table_name)
         query = """
-            SELECT image.id_image, image.id_artist, image.image, artist.artist 
-            FROM image
+            SELECT work.id_work, work.id_artist, work.work, artist.artist 
+            FROM work
             """
         query, params, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key)
-        query += "ORDER BY image.rating DESC"
+        query += "ORDER BY work.rating DESC"
 
         all_entry_condition = {"Rating >": 0, "Rating <": 7}
         # entry = self.button_manager.entry_over_value(frame, table_name, field, value)
         
             
         
-        self.show_display_item(table_name, query, params, all_cbbx_table_name, all_entry_condition, is_image=True, **kwargs)
+        self.show_display_item(table_name, query, params, all_cbbx_table_name, all_entry_condition, is_work=True, **kwargs)
 
     def show_display_artist(self, **kwargs):
         table_name = "artist"
         query = """ 
-            SELECT a.id_artist, a.artist, i.image
+            SELECT a.id_artist, a.artist, i.work
             FROM artist a
             LEFT JOIN (
-                SELECT id_artist, image, id_image
-                FROM image i1
+                SELECT id_artist, work, id_work
+                FROM work i1
                 WHERE rating = (
                     SELECT MAX(rating)
-                    FROM image i2
+                    FROM work i2
                     WHERE i2.id_artist = i1.id_artist
                 )
-                AND id_image = (
-                    SELECT MIN(id_image)
-                    FROM image i3
+                AND id_work = (
+                    SELECT MIN(id_work)
+                    FROM work i3
                     WHERE i3.id_artist = i1.id_artist
                     AND i3.rating = i1.rating
                 )
@@ -1056,7 +1121,7 @@ class DisplayManager:
         params = ()
         all_cbbx_table_name = []
         all_entry_condition = {}
-        self.show_display_item(table_name, query, params, all_cbbx_table_name, all_entry_condition, is_image=False, **kwargs)
+        self.show_display_item(table_name, query, params, all_cbbx_table_name, all_entry_condition, is_work=False, **kwargs)
 
     def show_display_convention(self, **kwargs):
         table_name = "convention"
@@ -1064,14 +1129,14 @@ class DisplayManager:
         params = ()
         all_cbbx_table_name = []
         all_entry_condition = {}
-        self.show_display_item(table_name, query, params, all_cbbx_table_name, all_entry_condition, is_image=False, **kwargs)
+        self.show_display_item(table_name, query, params, all_cbbx_table_name, all_entry_condition, is_work=False, **kwargs)
 
     def show_display_helper(self, table_name, **kwargs):
         query = f" SELECT {table_name}.id_{table_name}, {table_name}.{table_name} FROM {table_name}"
         params = ()
         all_cbbx_table_name = []
         all_entry_condition = {}
-        self.show_display_item(table_name, query, params, all_cbbx_table_name, all_entry_condition, is_image=False, **kwargs)
+        self.show_display_item(table_name, query, params, all_cbbx_table_name, all_entry_condition, is_work=False, **kwargs)
 
     def show_display_helper_helper(self, table_name, query, all_foreign_key):
         params = []
@@ -1124,8 +1189,8 @@ class ToolkitManager:
                                 font=self.ui_manager.default_font, corner_radius=8)
             label.pack(padx=10, pady=5)
         else : 
-            image = Image.open(id_artist)
-            ctk_img = resize_image(image, 200, dimension = "height")
+            work = Image.open(id_artist)
+            ctk_img = resize_image(work, 200, dimension = "height")
             label = ctk.CTkLabel(tooltip, image=ctk_img, text="", text_color="#FFFFFF", 
                                 font=self.ui_manager.default_font, corner_radius=8)
             label.pack(padx=10, pady=5)
@@ -1160,7 +1225,7 @@ class UIManager:
         self.show_home = show_home
 
         self.master = master
-        self.master.title("Image Manager")
+        self.master.title("Work Manager")
 
         initial_geometry = "1000x600"
         self.master.geometry(initial_geometry)
@@ -1168,16 +1233,25 @@ class UIManager:
         self.master.attributes('-fullscreen', True)
         self.master.bind("<Escape>", lambda event: self.exit_fullscreen(initial_geometry))
 
-    def classical_display(self): 
-        self.frame_title = ctk.CTkFrame(self.master, height=75)
-        self.frame_title.pack(side="top", fill="x", padx=5, pady=0)
+    def classical_display(self, scrollable_frame : int=False): 
+        self.frame_top_frame = ctk.CTkFrame(self.master, height=75, fg_color="blue")
+        self.frame_top_frame.pack(side="top", fill="x", padx=5, pady=0)
+        self.frame_top_frame.pack_propagate(False)  
         
-        self.frame_home = ctk.CTkFrame(self.frame_title, fg_color="transparent")
+        self.frame_home = ctk.CTkFrame(self.frame_top_frame, fg_color="orange", width=250)
         self.frame_home.pack(side="left", padx=10, pady=0)
+        self.frame_home.pack_propagate(False)  
         
+        self.frame_button = ctk.CTkFrame(self.frame_top_frame, fg_color="pink", width=250)
+        self.frame_button.pack(side="right", padx=10, pady=0)
+        self.frame_button.pack_propagate(False)  
+        
+        self.frame_title = ctk.CTkFrame(self.frame_top_frame, height=75)
+        self.frame_title.pack(fill="x", padx=5, pady=0)
         self.frame_title.pack_propagate(False)  
         
-        self.frame_main_content = ctk.CTkFrame(self.master)
+        if scrollable_frame : self.frame_main_content = ctk.CTkScrollableFrame(self.master)
+        else : self.frame_main_content = ctk.CTkFrame(self.master)
         self.frame_main_content.pack(side="top", fill="both", expand=True, padx=5, pady=5)
 
     def exit_fullscreen(self, geometry):
@@ -1198,7 +1272,6 @@ class UIManager:
     def clear_all(self):
         self.clear_frame(self.frame_title)
         self.clear_frame(self.frame_main_content)
-        self.clear_frame(self.frame_home)
         
     def clear_right(self):
         self.clear_frame(self.frame_title)
@@ -1206,7 +1279,7 @@ class UIManager:
   
     def title(self, text):
         ctk.CTkLabel(self.frame_title, text=text, font=self.font_title).pack(pady=10)
-        ctk.CTkButton(self.frame_home, text="Home", command=lambda : self.show_home(), font=self.font_button, fg_color="transparent", corner_radius=20, border_spacing=10).pack()
+        ctk.CTkButton(self.frame_home, text="Home", command=lambda : self.show_home(), font=self.font_button, fg_color="transparent", corner_radius=20, border_spacing=10).pack(fill=tk.BOTH, expand=True)
 
 
 class Utils:
@@ -1262,24 +1335,17 @@ class Utils:
 
     def get_other_table_name(self, bitable_name, table_name):
         return bitable_name.replace("__", "").replace(table_name, "")
-    
-
-    
+        
 
 class DatabaseManager:
-    def __init__(self, test : bool):
-        db_path = 'test.db' if test else 'image.db'
+    def __init__(self, db_name : bool):
+        db_path = f"{db_name}.db"
 
         self.conn = sqlite3.connect(db_path)
         self.cursor = self.conn.cursor()
         self.path=db_path
         initialization = DB_initialization(self.path)
-        initialization.create_tables()
-
-        if test :   
-            table = Table ('test.db', "image")
-            if not table.value_exists() : initialization.create_values()
-        self.field_positions, self.field_conditions, self.field_types = initialization.get_column_positions()
+        self.field_positions, self.field_conditions, self.field_types = initialization.get_column_positions
 
     def get_table(self, table_name):
         return Table(self.path, table_name)
@@ -1287,5 +1353,5 @@ class DatabaseManager:
 
 if __name__ == "__main__":
     root = ctk.CTk()
-    app = Main(root, test=True)
+    app = Main(root, db_name="work")
     app.run()

@@ -126,12 +126,6 @@ class BaseAutocompleteCombobox(ctk.CTkFrame):
         else:
             self.hide_dropdown()
 
-    def filter_values(self, value: str):
-        raise NotImplementedError("Subclasses should implement this method.")
-
-    def get_all_values(self):
-        raise NotImplementedError("Subclasses should implement this method.")
-
     def show_all_options(self, event=None):
         self.update_dropdown(self.get_all_values())
         self.show_dropdown()
@@ -168,7 +162,7 @@ class idStyledAutocompleteCombobox(BaseAutocompleteCombobox):
         self.button.pack(side="right", fill="y")
 
     def filter_values(self, value: str):
-        return [item for item in self.combined_values if value.lower() in item[0].lower()]
+        return [item for item in self.combined_values if item[0] is not None and value.lower() in item[0].lower()]
 
     def get_all_values(self):
         return self.combined_values
@@ -196,6 +190,7 @@ class idStyledAutocompleteCombobox(BaseAutocompleteCombobox):
             self.max_width = max(self.max_width, button_width)
         else:
             self.max_width = button_width
+            
     def select_value(self, display_value, id_value):
         self.current_value.set(display_value)
         self.selected_id = id_value

@@ -20,4 +20,3 @@ def resize_image(img, length_goal, dimension="height"):
     new_size = dim_map.get(dimension, (img.width, img.height))
     resized = img.resize(new_size)
     return ctk.CTkImage(light_image=resized, size=new_size)
-       

@@ -4,47 +4,74 @@ import sys
 from pathlib import Path
 from typing import List, Dict
 from natsort import natsorted
+import time 
 current_directory = Path(__file__).parent.resolve()
 utils_directory = current_directory / "Utils"
 sys.path.extend([str(utils_directory), str(current_directory)])
 
 from DB_utils import Table
+from Access import export_from_access
 
 class DB_initialization:
     def __init__(self, db_path: str):
+        self.db_path = db_path
         self.conn = sqlite3.connect(db_path)
         self.cursor = self.conn.cursor()
+        
+        self.helper = helper(db_path)
+        class_ = artist(db_path, self.helper)
+        class_.create_tables()
+        db_name = db_path.split(".")[0]
+        table = Table (db_path, db_name)
+        if not table.value_exists(): 
+            class_.import_values()
+        self.get_column_positions = class_.get_column_positions()
+        
 
-    def create_tables(self):
-        tables = { # DEFAULT 'unknown_artist' 
+
+class artist:
+    def __init__(self, db_path: str, helper):
+        self.db_path = db_path
+        self.conn = sqlite3.connect(db_path)
+        self.cursor = self.conn.cursor()
+        self.helper = helper
+        
+    def create_tables(self):# DEFAULT 'unknown_artist'
+        tables = {  
             'artist': '''
                 CREATE TABLE IF NOT EXISTS artist (
                     id_artist INTEGER PRIMARY KEY,
-                    artist TEXT UNIQUE 
+                    id_see_in_convention INTEGER DEFAULT 1,
+                    artist TEXT UNIQUE,
+                    linktree TEXT UNIQUE,
+                    rating INTEGER,
+                    FOREIGN KEY(id_see_in_convention) REFERENCES see_in_convention(id_see_in_convention)
                 )
             ''',
-            'image': '''
-                CREATE TABLE IF NOT EXISTS image (
-                    id_image INTEGER PRIMARY KEY,
-                    id_artist INTEGER,
-                    id_PG INTEGER,
-                    id_style INTEGER,
-                    id_genre INTEGER,
-                    id_convention INTEGER,
+            'work': '''
+                CREATE TABLE IF NOT EXISTS work (
+                    id_work INTEGER PRIMARY KEY,
+                    id_artist INTEGER DEFAULT 1,
+                    id_PG INTEGER DEFAULT 1,
+                    id_work_type INTEGER DEFAULT 1,
+                    id_style INTEGER DEFAULT 1,
+                    id_genre INTEGER DEFAULT 1,
+                    id_convention INTEGER DEFAULT 1,
                     rating INTEGER,
-                    image TEXT UNIQUE,
+                    work TEXT UNIQUE,
+                    website TEXT,
                     FOREIGN KEY(id_artist) REFERENCES artist(id_artist)
                     FOREIGN KEY(id_convention) REFERENCES convention(id_convention)
+                    FOREIGN KEY(id_work_type) REFERENCES work_type(id_work_type)
                     FOREIGN KEY(id_PG) REFERENCES PG(id_PG)
                     FOREIGN KEY(id_style) REFERENCES style(id_style)
                     FOREIGN KEY(id_genre) REFERENCES genre(id_genre)
-                    FOREIGN KEY(id_to_draw) REFERENCES to_draw(id_to_draw)
                 )
             ''',
             'convention': '''
                 CREATE TABLE IF NOT EXISTS convention (
                     id_convention INTEGER PRIMARY KEY,
-                    id_convention_name INTEGER,
+                    id_convention_name INTEGER DEFAULT 1,
                     date TEXT,
                     website TEXT,
                     FOREIGN KEY(id_convention_name) REFERENCES convention_name(id_convention_name)
@@ -59,7 +86,7 @@ class DB_initialization:
             'artist__convention': '''
                 CREATE TABLE IF NOT EXISTS artist__convention (
                     id_artist INTEGER,
-                    id_convention INTEGER,
+                    id_convention INTEGER DEFAULT 1,
                     PRIMARY KEY (id_artist, id_convention),
                     FOREIGN KEY (id_artist) REFERENCES artist(id_artist),
                     FOREIGN KEY (id_convention) REFERENCES convention(id_convention)
@@ -68,7 +95,7 @@ class DB_initialization:
             'artist__style': '''
                 CREATE TABLE IF NOT EXISTS artist__style (
                     id_artist INTEGER,
-                    id_style INTEGER,
+                    id_style INTEGER DEFAULT 1,
                     PRIMARY KEY (id_artist, id_style),
                     FOREIGN KEY (id_artist) REFERENCES artist(id_artist),
                     FOREIGN KEY (id_style) REFERENCES style(id_style)
@@ -83,13 +110,13 @@ class DB_initialization:
                     FOREIGN KEY (id_site) REFERENCES site(id_site)
                 )
             ''',
-            'image__to_draw': '''
-                CREATE TABLE IF NOT EXISTS image__to_draw (
-                    id_image INTEGER,
-                    id_to_draw INTEGER,
-                    PRIMARY KEY (id_image, id_to_draw),
-                    FOREIGN KEY (id_image) REFERENCES artist(id_image),
-                    FOREIGN KEY (id_to_draw) REFERENCES site(id_to_draw)
+            'work__to_draw': '''
+                CREATE TABLE IF NOT EXISTS work__to_draw (
+                    id_work INTEGER,
+                    id_to_draw INTEGER DEFAULT 1,
+                    PRIMARY KEY (id_work, id_to_draw),
+                    FOREIGN KEY (id_work) REFERENCES artist(id_work),
+                    FOREIGN KEY (id_to_draw) REFERENCES to_draw(id_to_draw)
                 )
             ''',
             'style': '''
@@ -113,6 +140,13 @@ class DB_initialization:
                     PRIMARY KEY (id_PG)
                 )
             ''',
+            'work_type': '''
+                CREATE TABLE IF NOT EXISTS work_type (
+                    id_work_type INTEGER,
+                    work_type TEXT UNIQUE, 
+                    PRIMARY KEY (id_work_type)
+                )
+            ''',
             'site': '''
                 CREATE TABLE IF NOT EXISTS site (
                     id_site INTEGER,
@@ -127,31 +161,25 @@ class DB_initialization:
                     PRIMARY KEY (id_to_draw)
                 )
             ''',
-            'possessed': '''
-                CREATE TABLE IF NOT EXISTS possessed (
-                    id_possessed INTEGER,
-                    possessed TEXT UNIQUE, 
-                    PRIMARY KEY (id_possessed)
+            'see_in_convention': '''
+                CREATE TABLE IF NOT EXISTS see_in_convention (
+                    id_see_in_convention INTEGER,
+                    see_in_convention TEXT UNIQUE, 
+                    PRIMARY KEY (id_see_in_convention)
                 )
-            '''
+            ''',
             }
         for table_name, create_statement in tables.items():
             self.cursor.execute(create_statement)
         
         self.conn.commit()
 
-    def get_table_names(self):
-        """Récupère dynamiquement les noms des tables dans la base de données."""
-        self.cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';")
-        tables = [row[0] for row in self.cursor.fetchall()]
-        return tables
-    
     def get_column_positions(self):
-        """Crée un dictionnaire qui retourne la position des colonnes pour chaque table."""
+        """Creates a dictionary that returns the position of columns for each table."""
         schema = {}
         types = {}
         conditions = {}
-        tables = self.get_table_names()
+        tables = self.helper.get_table_names()
 
         for table in tables:
             self.cursor.execute(f"PRAGMA table_info({table})")
@@ -160,76 +188,134 @@ class DB_initialization:
             types[table] = {col[1]: col[2] for col in columns_info}
             conditions[table] = {col[1]: "" for col in columns_info}
 
-        conditions["image"]["rating"]="(1-6)"
-        conditions["artist"]["artist"]="(!)"
-        conditions["convention_name"]["convention_name"]="(!)"
-        conditions["genre"]["genre"]="(!)"
-        conditions["style"]["style"]="(!)"
-        conditions["PG"]["PG"]="(!)"
-        conditions["site"]["site"]="(!)"
-        conditions["to_draw"]["to_draw"]="(!)"
-        conditions["possessed"]["possessed"]="(!)"
-        conditions["image"]["image"]="(path)"
-        conditions["convention"]["website"]="(url)"
-        conditions["convention"]["date"]="(YYYY-MM-DD)"
+        conditions["work"]["rating"] = "(1-6)"
+        conditions["artist"]["artist"] = "(!)"
+        conditions["artist"]["linktree"] = "(!)"
+        conditions["convention_name"]["convention_name"] = "(!)"
+        conditions["genre"]["genre"] = "(!)"
+        conditions["style"]["style"] = "(!)"
+        conditions["PG"]["PG"] = "(!)"
+        conditions["site"]["site"] = "(!)"
+        conditions["to_draw"]["to_draw"] = "(!)"
+        conditions["see_in_convention"]["see_in_convention"] = "(!)"
+        conditions["work"]["work"] = "(path)"
+        conditions["work"]["website"] = "(url)"
+        conditions["convention"]["website"] = "(url)"
+        conditions["convention"]["date"] = "(YYYY-MM-DD)"
         
-        return schema, conditions, types
+        return [schema, conditions, types]
 
+    def import_values(self): 
+        L_see_in_convention = ['True', 'False']
+        dictio = {'see_in_convention' : L_see_in_convention}
+        self.helper.loop_insert(self.db_path, 'see_in_convention', dictio)
+        
+        L_to_draw = ['No', 'Chara Design', "Simple", "Exercise", "FOV", "Various"]
+        dictio = {'to_draw' : L_to_draw}
+        self.helper.loop_insert (self.db_path, 'to_draw', dictio)
+        
+        tables = {"Artiste": "artist", "Artiste - Convention": "artist__convention", "Artiste - Site": "artist__site", "Artiste - Style Artiste": "artist__style", 
+                  "Convention": "convention", "Nom Convention": "convention_name", "Oeuvre": "work", "PG": "PG", "Site": "site", "Style Oeuvre": "style"}
+        fields = {"Artiste": {"Id Artiste": "id_artist", "Artiste": "artist", "Convention": "id_see_in_convention"},
+                  "Artiste - Convention": {"Id Artiste": "id_artist", "Id Convention": "id_convention"},
+                  "Artiste - Site": {"Id Artiste": "id_artist", "Id Site": "id_site"}, 
+                  "Artiste - Style Artiste": {"Id Artiste": "id_artist", "Id Style Artiste": "id_style"}, 
+                  "Convention": {"Id Convention": "id_convention", "Date": "date", "Id Nom Convention": "id_convention_name"}, 
+                  "Nom Convention": {"Id Nom Convention": "id_convention_name", "Nom": "convention_name"}, 
+                  "Oeuvre": {"Id Oeuvre": "id_work", "Image": "work", "Lien": "website", "Note": "rating", "Id Pg": "id_PG", "Id Style Oeuvre": "id_style", "Id Artiste": "id_artist", "Id Convention": "id_convention"}, 
+                  "PG": {"Id Pg": "id_PG", "PG": "PG"}, 
+                  "Site": {"Id Site": "id_site", "Nom": "site"}, 
+                  "Style Oeuvre": {"Id Style Oeuvre": "id_style", "Style Oeuvre": "style"}}
+        blank_id = {"Artiste" : {"Id Artiste" : 76}, "PG" : {"Id Pg" : 4}, "Style Oeuvre" : {"Id Style Oeuvre" : 6},
+                    "Nom Convention" : {"Id Nom Convention" : 7}}
+        blank_value = {"Artiste" : "artist", "PG" : "PG", "Style Oeuvre" : "style",
+                    "Nom Convention" : "convention_name"}
+        export = export_from_access(database_path = os.path.join(current_directory, "Access", "Artistes.accdb"))
+        
+        self.helper.create_blank_values()
+        
+        value2 = "blaaaaaaaaaaaank to delete"
+        blank_id_bool = False
+        for table_name_access, table_name_db in tables.items():
+            fields_of_table_access_to_db = fields[table_name_access]
+            for row in export[table_name_access]:
+                d = {}
+                for field_access, value in row.items():
+                    if field_access in fields_of_table_access_to_db:
+                        db_field = fields_of_table_access_to_db[field_access]
+                        if field_access == "Convention":
+                            value = 1 if value else 2
+                        if "Id" in field_access : value += 1
+                        if blank_id_bool == True:
+                            if blank_value[table_name_access] == db_field : 
+                                value = value2
+                                blank_id_bool = False
+                        if field_access != "Image":
+                            d[db_field] = value 
+                        if table_name_access in blank_id.keys():
+                            if field_access in blank_id[table_name_access].keys():
+                                if blank_id[table_name_access][field_access] == value-1:
+                                    blank_id_bool = True
+                
+                if d:  # Only proceed if we have data to insert
+                    placeholders = ', '.join(['?' for _ in d])
+                    columns = ', '.join(d.keys())
+                    sql = f"INSERT OR REPLACE INTO {table_name_db} ({columns}) VALUES ({placeholders})"
+                    try:
+                        self.conn.execute(sql, tuple(d.values()))
+                        self.conn.commit()
+                        # print(sql, tuple(d.values()))
+                    except Exception as e:
+                        self.conn.rollback()
+                        print(f"Error inserting into {table_name_db}: {e}")
+                        print(f"Problematic data: {d}")
 
     def create_values(self):
-        path='test.db'
-
-        def loop_insert(path, table_name, dictio):
-            table = Table(path, table_name)
-            for index in range (len(dictio[list(dictio.keys())[0]])):
-                dict_to_insert={}
-                for key in dictio.keys(): 
-                    dict_to_insert[key] = dictio[key][index]
-                table.insert(dict_to_insert)
+        path=self.db_path
 
         # true_false
-        L_possessed = ['True', 'False']
-        dictio = {'possessed' : L_possessed}
-        loop_insert (path, 'possessed', dictio)
+        L_see_in_convention = ['True', 'False']
+        dictio = {'see_in_convention' : L_see_in_convention}
+        self.helper.loop_insert (path, 'see_in_convention', dictio)
         
         # to_draw
         L_to_draw = ['No', 'Chara Design', "Simple", "Exercise", "FOV", "Various"]
         dictio = {'to_draw' : L_to_draw}
-        loop_insert (path, 'to_draw', dictio)
+        self.helper.loop_insert (path, 'to_draw', dictio)
 
         # artist
         L_artist = ['Alan Smithee', 'Judas Booth', 'John Smith', 'Kenneth Brannah']
         dictio = {'artist' : L_artist}
-        loop_insert (path, 'artist', dictio)
+        self.helper.loop_insert (path, 'artist', dictio)
 
         # convention_name
         L_convention_name = ['', 'Harajuku', 'Japan Expo', 'Salon Fantastique', 'Jonetsu', 'Y-con', 'Le Raincy']
         dictio = {'convention_name' : L_convention_name}
-        loop_insert (path, 'convention_name', dictio)
+        self.helper.loop_insert (path, 'convention_name', dictio)
         
         # genre
         L_genre = ['', 'Cyberpunk', 'Portrait', 'Fantasie', 'Paysage']
         dictio = {'genre' : L_genre}
-        loop_insert (path, 'genre', dictio)
+        self.helper.loop_insert (path, 'genre', dictio)
         
         # style
         L_style = ['', 'Lineart', 'Photorealisme', 'Chibi', 'Cell Shading', 'Grunge', 'Sketch', 'Minimaliste', 'Retro 80s', 'Art Deco', 'Pixel Art', 'Psychedelique', 'Digital Painting', 'Anime']
         dictio = {'style' : L_style}
-        loop_insert (path, 'style', dictio)
+        self.helper.loop_insert (path, 'style', dictio)
         
         # PG
         L_PG = ['', 'SFW', 'NSFW', 'VNSFW']
         dictio = {'PG' : L_PG}
-        loop_insert (path, 'PG', dictio)
+        self.helper.loop_insert (path, 'PG', dictio)
         
         # Site
         L_site = ['', 'Perso', 'Insta', 'X', 'Etchy', 'Kofee']
         dictio = {'Site' : L_site}
-        loop_insert (path, 'site', dictio)
+        self.helper.loop_insert (path, 'site', dictio)
         
         # convention
         len_convention = len(L_convention_name)
-        artist__convention = Table('test.db', 'convention')
+        artist__convention = Table(self.db_path, 'convention')
         for index in range(len_convention):
             artist__convention.insert({
                 'id_convention_name': (index % len(L_convention_name)) + 1, 
@@ -239,7 +325,7 @@ class DB_initialization:
             
         # artist_convention
         len_artist_convention = 9
-        artist__convention = Table('test.db', 'artist__convention')
+        artist__convention = Table(self.db_path, 'artist__convention')
         for index in range(len_artist_convention):
             artist__convention.insert({
                 'id_artist': (index % len(L_artist)) + 1,
@@ -248,7 +334,7 @@ class DB_initialization:
             
         # artist_style
         len_artist_style = 9
-        artist__style = Table('test.db', 'artist__style')
+        artist__style = Table(self.db_path, 'artist__style')
         for index in range(len_artist_style):
             artist__style.insert({
                 'id_artist': (index % len(L_artist)) + 1,
@@ -257,49 +343,94 @@ class DB_initialization:
             
         # artist_site
         len_artist_site = 9
-        artist__site = Table('test.db', 'artist__site')
+        artist__site = Table(self.db_path, 'artist__site')
         for index in range(len_artist_site):
             artist__site.insert({
                 'id_artist': (index % len(L_artist)) + 1,
                 'id_site': (index % len(L_site)) + 1
             })
 
-        # image__to_draw
-        len_image__to_draw = 12
-        image__to_draw = Table('test.db', 'image__to_draw')
-        for index in range(len_image__to_draw):
-            image__to_draw.insert({
-                'id_image': (index % len(L_image)) + 1,
+        # work__to_draw
+        work_table = Table(self.db_path, 'work')
+        work_directory = Path("work")
+        L_work = natsorted(work_directory.glob('*'))
+        len_work__to_draw = 12
+        work__to_draw = Table(self.db_path, 'work__to_draw')
+        for index in range(len_work__to_draw):
+            work__to_draw.insert({
+                'id_work': (index % len(L_work)) + 1,
                 'id_to_draw': (index % len(L_to_draw)) + 1
             })
 
-        # image
-        image_table = Table('test.db', 'image')
-        image_directory = Path("Image")
-        L_image = natsorted(image_directory.glob('*'))
-        for index, image in enumerate(L_image):
-            if str(image).lower().endswith(('.jpg', '.png', '.jpeg', '.gif', '.bmp', '.webp', ".mp4")):
-                image_table.insert({
+        # work
+        for index, work in enumerate(L_work):
+            if str(work).lower().endswith(('.jpg', '.png', '.jpeg', '.gif', '.bmp', '.webp', ".mp4")):
+                work_table.insert({
                     'id_artist': (index % len(L_artist)) + 1,
                     'id_convention': (index % len_convention) + 1,
                     'id_PG': (index % len(L_PG)) + 1,
                     'id_style': (index % len(L_style)) + 1,
                     'id_genre': (index % len(L_genre)) + 1,
                     'rating': (index % 5) + 1,
-                    'image': str(image)
+                    'work': str(work)
                 })
-                print(image)
-            
-        
-            
-    def close_connection(self):
-        self.conn.close()
+                print(work)
 
+class helper:
+    def __init__(self, db_path: str):
+        self.db_path = db_path
+        self.conn = sqlite3.connect(db_path)
+        self.cursor = self.conn.cursor()
+        
+    def get_table_names(self):
+        """Récupère dynamiquement les noms des tables dans la base de données."""
+        self.cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';")
+        tables = [row[0] for row in self.cursor.fetchall()]
+        return tables
+    
+    def create_blank_values(self):
+        cursor = self.cursor
+
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
+        tables = cursor.fetchall()
+
+        for table in tables:
+            table_name = table[0]
+            
+            cursor.execute(f"PRAGMA table_info({table_name})")
+            columns = cursor.fetchall()
+
+            column_names = []
+            values = []
+            for col in columns:
+                column_names.append(col[1])  # col[1] is the column name
+                if col[5] == 1 or 'id_' in col[1].lower():  # Primary key or foreign key (assuming 'id_' prefix)
+                    values.append(1)
+                else:  
+                    values.append(None)
+
+            placeholders = ','.join(['?' for _ in values])
+            insert_sql = f"INSERT OR IGNORE INTO {table_name} ({','.join(column_names)}) VALUES ({placeholders})"
+            
+            try:
+                cursor.execute(insert_sql, values)
+                self.conn.commit()
+            except sqlite3.Error as e:
+                print(f"Error inserting blank value into {table_name}: {e}")
+
+        print("Blank values created for all tables.")
+
+    def loop_insert(self, path, table_name, dictio):
+        table = Table(path, table_name)
+        for index in range (len(dictio[list(dictio.keys())[0]])):
+            dict_to_insert={}
+            for key in dictio.keys(): 
+                dict_to_insert[key] = dictio[key][index]
+            table.insert(dict_to_insert)
 
 if __name__ == "__main__":# Utilisation
-    db = DB_initialization('test.db')
+    db = DB_initialization("artist.db")
     db.create_tables()
     schema, conditions, types = db.get_column_positions()
 
-    # Affiche les positions des colonnes
     print(schema, "\n", conditions, "\n", types)
