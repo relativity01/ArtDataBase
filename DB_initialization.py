@@ -500,7 +500,10 @@ class artist:
         conditions["site"]["site"] = "(!)"
         conditions["to_draw"]["to_draw"] = "(!)"
         conditions["fanart"]["fanart"] = "(!)"
+        conditions["other_use"]["other_use"] = "(!)"
         conditions["work"]["work"] = "(path)"
+        for i in range (2,14):
+            conditions["work"][f"work{i}"] = "(path)"
         conditions["work"]["website"] = "(url)"
         conditions["convention"]["website"] = "(url)"
         conditions["artist__site"]["website"] = "(url)"
@@ -620,58 +623,59 @@ class artist:
         
         # Process files
         for index, filename in enumerate(os.listdir(artwork_path)):
-            print(f"Processing file {index}: {filename}")
-            
-            if filename.endswith('.txt'):
-                continue
+            if index < 10:
+                print(f"Processing file {index}: {filename}")
                 
-            # Process each file in a new database connection
-            with db_handler.get_connection() as conn:
-                cursor = conn.cursor()
-                
-                try:
-                    # Split filename
-                    artist_name, shortcode, date, number = filename.split('---')
+                if filename.endswith('.txt'):
+                    continue
                     
-                    # Check if artist exists
-                    cursor.execute("SELECT id_artist FROM artist WHERE artist = ?", (artist_name,))
-                    artist_result = cursor.fetchone()
+                # Process each file in a new database connection
+                with db_handler.get_connection() as conn:
+                    cursor = conn.cursor()
                     
-                    if artist_result is None:
-                        # Create new artist
+                    try:
+                        # Split filename
+                        artist_name, shortcode, date, number = filename.split('---')
+                        
+                        # Check if artist exists
+                        cursor.execute("SELECT id_artist FROM artist WHERE artist = ?", (artist_name,))
+                        artist_result = cursor.fetchone()
+                        
+                        if artist_result is None:
+                            # Create new artist
+                            cursor.execute("""
+                                INSERT OR IGNORE INTO artist (artist, see_in_convention, linktree, rating)
+                                VALUES (?, NULL, NULL, NULL)
+                            """, (artist_name,))
+                            artist_id = cursor.lastrowid
+                        else:
+                            artist_id = artist_result[0]
+                        
+                        # Full file path and Instagram URL
+                        full_file_path = os.path.join(artwork_path, filename)
+                        relative_path = os.path.relpath(full_file_path, current_directory)
+                        instagram_url = f"https://www.instagram.com/p/{shortcode}"
+                        
+                        # Insert work
                         cursor.execute("""
-                            INSERT OR IGNORE INTO artist (artist, see_in_convention, linktree, rating)
-                            VALUES (?, NULL, NULL, NULL)
-                        """, (artist_name,))
-                        artist_id = cursor.lastrowid
-                    else:
-                        artist_id = artist_result[0]
-                    
-                    # Full file path and Instagram URL
-                    full_file_path = os.path.join(artwork_path, filename)
-                    relative_path = os.path.relpath(full_file_path, current_directory)
-                    instagram_url = f"https://www.instagram.com/p/{shortcode}"
-                    
-                    # Insert work
-                    cursor.execute("""
-                        INSERT INTO work 
-                        (id_artist, id_convention, id_work_type, id_PG, rating, work, website)
-                        VALUES (?, 1, 4, 1, NULL, ?, ?)
-                    """, (artist_id, relative_path, instagram_url))
-                    
-                    # Commit each file individually
-                    conn.commit()
-                    print(f"Successfully processed file {index}")
-                    
-                except ValueError as e:
-                    print(f"Error processing file {filename}: {str(e)}")
-                    continue
-                except sqlite3.Error as e:
-                    print(f"Database error processing file {filename}: {str(e)}")
-                    continue
-                except Exception as e:
-                    print(f"Unexpected error processing file {filename}: {str(e)}")
-                    continue
+                            INSERT INTO work 
+                            (id_artist, id_convention, id_work_type, id_PG, id_size, rating, work, website)
+                            VALUES (?, 1, 4, 1, 1, NULL, ?, ?)
+                        """, (artist_id, relative_path, instagram_url))
+                        
+                        # Commit each file individually
+                        conn.commit()
+                        print(f"Successfully processed file {index}")
+                        
+                    except ValueError as e:
+                        print(f"Error processing file {filename}: {str(e)}")
+                        continue
+                    except sqlite3.Error as e:
+                        print(f"Database error processing file {filename}: {str(e)}")
+                        continue
+                    except Exception as e:
+                        print(f"Unexpected error processing file {filename}: {str(e)}")
+                        continue
 
 
 

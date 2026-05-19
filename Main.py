@@ -2,8 +2,6 @@
 # parent_color = scroll_frame.cget("fg_color") 
 # image.open(img) -> image.open(io.BytesIO(img)) & Db ini : image_byte = self._path_to_byte(image_path)
 import customtkinter as ctk
-import tkinter as tk
-from tkinter import font as tkFont
 import sqlite3
 from PIL import Image
 from tkinter import filedialog
@@ -13,7 +11,6 @@ import cv2
 from CTkMessagebox import CTkMessagebox
 import time
 import numpy as np
-import re
 import pyautogui
 from moviepy.editor import VideoFileClip
 
@@ -159,7 +156,7 @@ class Main:
                     "Add Work": lambda: self.add_edit_manager.show_add_item("work"),
                     "Display Work Int": lambda: self.display_manager.show_display_work(mouse_over=True, click_callback=True),
                     "Display Work": lambda: self.display_manager.show_display_work(mouse_over=False, click_callback=False),
-                    "Edit Work": self.create_edit_work_button
+                    "other_use": self.create_edit_work_button
                 },
                 "Work Type": {
                     "Add Work Type": lambda: self.add_edit_manager.show_add_item("work_type"),
@@ -175,6 +172,11 @@ class Main:
                     "Add To Draw": lambda: self.add_edit_manager.show_add_item("to_draw"),
                     "Display To Draw": lambda: self.display_manager.show_display_helper('to_draw', mouse_over=False, click_callback=True),
                     "Edit To Draw": lambda frame: self.create_edit_button_helper("to_draw", frame) 
+                },
+                "Other Use": {
+                    "Add Other Use": lambda: self.add_edit_manager.show_add_item("other_use"),
+                    "Display Other Use": lambda: self.display_manager.show_display_helper('other_use', mouse_over=False, click_callback=True),
+                    "Edit Other Use": lambda frame: self.create_edit_button_helper("other_use", frame) 
                 },
                 "Visual Description": {
                     "Ambiance": {
@@ -254,6 +256,7 @@ class Main:
             "Work without Path but URL": lambda: self.display_manager.show_work_without_path_but_url(mouse_over=False, click_callback=True),
             "Work without Path but insta URL": lambda: self.display_manager.show_work_without_path_but_insta_url(mouse_over=False, click_callback=True),
             "Work without Path but no insta URL": lambda: self.display_manager.show_work_without_path_but_no_insta_url(mouse_over=False, click_callback=True),
+            "Work without Rating": lambda: self.display_manager.show_work_without_rating(mouse_over=False, click_callback=True),
         }
         
         self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, second_page=second_page)
@@ -606,7 +609,7 @@ class AddEditManager:
     def _show_add_edit_item(self):
         self.add_item_entries = {}
         self.L_delete_if_photography = []
-        self.L_if_no_convention = []
+        self.L_delete_if = []
         self.ui_manager.clear()
         self.ui_manager.classical_display(scrollable_frame=True)
         self.frame_main_content = self.ui_manager.frame_main_content
@@ -630,12 +633,14 @@ class AddEditManager:
         self.create_form(table_name, item_data)
         self.create_action_buttons(table_name, id)
         self.delete_if_photography(table_name, id)
-        self.delete_if_no_in_convention(table_name, id)
+        self.delete_if_no_convention(table_name, id)
+        self.delete_if_in_convention(table_name, id)
 
 
     def create_form(self, table_name, item_data=None):
         form_frame = ctk.CTkFrame(self.frame_main_content, fg_color="transparent")
         form_frame.pack(pady=10, padx=5, fill="x")
+        self.first_media_field = True
         
         fields = list(self.field_positions[table_name].keys())
         self.add_item_entries[table_name] = {}
@@ -643,16 +648,47 @@ class AddEditManager:
             if not (item_data is None and index == 0):  # Skip ID field when adding
                 self.create_field(form_frame, table_name, field, item_data)
 
-        if table_name in self.main.list_of_table_name_with_displayed_bitable : self.handle_n_n_relations(form_frame, table_name, item_data)
+        if table_name in self.main.list_of_table_name_with_displayed_bitable:
+            self.handle_n_n_relations(form_frame, table_name, item_data)
 
     def create_field(self, form_frame, table_name, field, item_data, bitable_name=False):
         if self.utils.is_media_field(table_name, field):
-            self.create_media_field(table_name, field, item_data, bitable_name=bitable_name)
+            if self.first_media_field: 
+                self.create_media_field(table_name, field, item_data, bitable_name=bitable_name)
+                
+                # Create a main grid for media fields
+                self.media_grid = ctk.CTkFrame(self.frame_main_content)
+                self.media_grid.pack(fill="both", expand=True, padx=10, pady=10)
+                self.media_grid.grid_columnconfigure((0,1,2,3), weight=1)
+                self.media_grid.grid_rowconfigure((0,1,2), weight=1)
+                
+                # Track media field positions
+                self.media_grid_row = 0
+                self.media_grid_col = 0
+                self.first_media_field = False
+                
+            else:
+                # Grid media fields
+                grid_frame = ctk.CTkFrame(self.media_grid, corner_radius=10)
+                grid_frame.grid(row=self.media_grid_row, 
+                                column=self.media_grid_col, 
+                                padx=5, pady=5, 
+                                sticky="nsew")
+                
+                # Modify create_media_field to use grid frame
+                self.create_media_field(table_name, field, item_data, container=grid_frame)
+                
+                # Update grid position
+                self.media_grid_col += 1
+                if self.media_grid_col > 3:
+                    self.media_grid_col = 0
+                    self.media_grid_row += 1
+        
         else:
             row = ctk.CTkFrame(form_frame, fg_color="transparent")
             row.pack(fill="x", pady=5, padx=0)
             
-            self.L_if_no_convention.append([table_name, field, row])
+            self.L_delete_if.append([table_name, field, row])
 
             label_frame = ctk.CTkFrame(row, fg_color=("gray81", "gray19"))
             label_frame.pack(side="left",  padx=5, pady=0)
@@ -670,7 +706,7 @@ class AddEditManager:
                 self.create_url_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
             elif self.utils.is_boolean_field(table_name, field):
                 self.create_boolean_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
-            else:self.create_regular_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
+            else: self.create_regular_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
 
     def create_primary_key_field(self, row, table_name, field, item_data, bitable_name):
         entry = ctk.CTkLabel(row, text=str(item_data[self.field_positions[table_name][field]]), font=self.default_font)
@@ -734,21 +770,36 @@ class AddEditManager:
         checkbox.pack(side="left", padx=(5,0))
         if bitable_name : self.add_item_entries[table_name][field].append(var)
         else : self.add_item_entries[table_name][field] = var
-    
-    def create_media_field(self, table_name, field, item_data, bitable_name):
-        self.work_preview = ctk.CTkLabel(self.frame_main_content, text="No work selected", width=200, height=200, font=self.font_button)
-        self.work_preview.pack(pady=10)
+
+    def create_media_field(self, table_name, field, item_data, preview_label=None, container=None, bitable_name=False):
+        if container is None:
+            container = ctk.CTkFrame(self.frame_main_content)
+            container.pack(pady=10)
+            
+        # Use provided preview_label and container, or create default ones
+        if preview_label is None:
+            preview_label = ctk.CTkLabel(container, text="No work selected", width=200, height=200, font=self.font_button)
+            preview_label.pack(pady=10)
         
+        
+        # Existing media field logic
         if item_data:
-            selected_work_path = item_data[self.field_positions[field][field]]
-            if bitable_name : self.add_item_entries[table_name][field].append(selected_work_path)
-            else : self.add_item_entries[table_name][field] = selected_work_path
-            if selected_work_path:
-                self.update_work_preview(selected_work_path)
+            selected_work_path = item_data[self.field_positions[table_name][field]]
+        else : 
+            selected_work_path = None
+        if bitable_name:
+            self.add_item_entries[table_name][field].append(selected_work_path)
+        else:
+            self.add_item_entries[table_name][field] = selected_work_path
+            
+        if selected_work_path : self.update_work_preview(selected_work_path, preview_label)
         
-        button_frame = ctk.CTkFrame(self.frame_main_content)
-        button_frame.pack(pady=10)
-        ctk.CTkButton(button_frame, text="Select Work", command=lambda: self.select_work(table_name, field), font=self.font_button).pack(side="left")
+        # Button within the container
+        button = ctk.CTkButton(container, 
+                            text="Select Work", 
+                            command=lambda: self.select_work(table_name, field, preview_label), 
+                            font=self.font_button)
+        button.pack(side="bottom", pady=5)
 
     def create_regular_field(self, row, table_name, field, item_data, bitable_name):
         entry = ctk.CTkEntry(row, font=self.default_font)
@@ -985,14 +1036,16 @@ class AddEditManager:
         for field in self.field_positions[table_name].keys():
             if not self.utils.is_primary_key(table_name, field):
                 if self.utils.is_foreign_key(table_name, field):
-                    data[table_name][field] = self.add_item_entries[table_name][field].get_id()
+                    if self.add_item_entries[table_name][field] : data[table_name][field] = self.add_item_entries[table_name][field].get_id()
+                    else : data[table_name][field] = 1
                 elif self.utils.is_media_field(table_name, field):
                     data[table_name][field] = self.add_item_entries[table_name][field]
                 elif self.utils.is_boolean_field(table_name, field):
                     boolean_value = self.add_item_entries[table_name][field].get()
                     data[table_name][field] = 1 if boolean_value else 0
                 else:
-                    data[table_name][field] = self.add_item_entries[table_name][field].get()
+                    if self.add_item_entries[table_name][field] : data[table_name][field] = self.add_item_entries[table_name][field].get()
+                    else : data[table_name][field] = None
         
         if table_name in self.main.list_of_table_name_with_displayed_bitable:
             for bitable_name in self.utils.get_related_bitables(table_name):
@@ -1242,23 +1295,32 @@ class AddEditManager:
                 delay=2000,
             )
             
-    def select_work(self, table_name, field):
+    def select_work(self, table_name, field, work_preview):
         filetypes_string = " ".join(f"*{ext}" for ext in self.ui_manager.valid_extensions)
         file_path = filedialog.askopenfilename(filetypes=[("Work files", filetypes_string)])
+        
         if file_path:
             relative_path = os.path.relpath(file_path, self.base_path)
+            
+            # If the field doesn't exist or is not a list, initialize it
+            if table_name not in self.add_item_entries or field not in self.add_item_entries[table_name]:
+                self.add_item_entries[table_name][field] = ['', '']
+            
+            # Update the specific image slot
             self.add_item_entries[table_name][field] = relative_path
-            self.update_work_preview(relative_path)
+            
+            # Update the corresponding preview
+            self.update_work_preview(relative_path, work_preview)
 
-    def update_work_preview(self, relative_path):
+    def update_work_preview(self, relative_path, work_preview):
         file_path = os.path.join(self.base_path, relative_path)
         
         if relative_path.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp', '.heic')):
             # Handle work files
             work = Image.open(file_path)
             ctk_work = resize_image(work, 400, dimension="height")
-            self.work_preview.configure(image=ctk_work, text="")
-            self.work_preview.work = ctk_work
+            work_preview.configure(image=ctk_work, text="")
+            work_preview.work = ctk_work
         
         elif relative_path.lower().endswith(('.mp4', '.avi', '.mov', '.mkv')):
             # Handle video files
@@ -1277,8 +1339,8 @@ class AddEditManager:
             frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             work = Image.fromarray(frame_rgb)
             ctk_work = resize_image(work, 400, dimension="height")
-            self.work_preview.configure(image=ctk_work, text="")
-            self.work_preview.work = ctk_work
+            work_preview.configure(image=ctk_work, text="")
+            work_preview.work = ctk_work
 
             # Function to update video frames
             def update_frame():
@@ -1287,9 +1349,9 @@ class AddEditManager:
                     frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                     work = Image.fromarray(frame_rgb)
                     ctk_work = resize_image(work, 200, dimension="height")
-                    self.work_preview.configure(image=ctk_work)
-                    self.work_preview.work = ctk_work
-                    self.work_preview.after(33, update_frame)  # Update every ~30 fps
+                    work_preview.configure(image=ctk_work)
+                    work_preview.work = ctk_work
+                    work_preview.after(33, update_frame)  # Update every ~30 fps
                 else:
                     cap.set(cv2.CAP_PROP_POS_FRAMES, 0)  # Reset video to start
                     update_frame()
@@ -1299,7 +1361,7 @@ class AddEditManager:
         
         else:
             print(f"Unsupported file format: {relative_path}")
-            self.work_preview.configure(image=None, text="Unsupported file format")
+            work_preview.configure(image=None, text="Unsupported file format")
 
     def delete_if_photography(self, table_name, id):
         data = self.gather_form_data(table_name, id)
@@ -1318,13 +1380,25 @@ class AddEditManager:
                         self.ui_manager.clear_frame(grand_grand_parent_frame)
                         grand_parent_frame.destroy()
                         
-    def delete_if_no_in_convention(self, table_name, id):
+    def delete_if_no_convention(self, table_name, id):
         data = self.gather_form_data(table_name, id)
         if "work" in data.keys():
             if 1 == data["work"]["id_convention"]:
-                for argument_list in self.L_if_no_convention:
+                for argument_list in self.L_delete_if:
                     table_name, field, row = argument_list
-                    if table_name == "work" and (field=="id_size" or field=="numerotation"): row.destroy()
+                    if table_name == "work" and (field=="id_size" or field=="numerotation"): 
+                        self.add_item_entries[table_name][field]=None
+                        row.destroy() 
+                                               
+    def delete_if_in_convention(self, table_name, id):
+        data = self.gather_form_data(table_name, id)
+        if "work" in data.keys():
+            if 1 != data["work"]["id_convention"]:
+                for argument_list in self.L_delete_if:
+                    table_name, field, row = argument_list
+                    if table_name == "work" and (field=="id_other_use"): 
+                        self.add_item_entries[table_name][field]=None
+                        row.destroy()
 
     # Helper methods
     def get_related_items(self, table_name, foreign_table_name, id):
@@ -1928,6 +2002,17 @@ class DisplayManager:
             WHERE work.work IS NULL
             and work.website IS NOT NULL
             GROUP BY work.id_work
+            ORDER BY work.id_work
+            """ 
+        self.show_display_item(table_name, query, [], [], {}, **kwargs)
+
+    def show_work_without_rating(self, **kwargs):
+        table_name = "work"
+        query = """
+            SELECT work.id_work, artist.artist
+            FROM work
+            JOIN artist ON work.id_artist = artist.id_artist
+            WHERE work.rating IS NULL
             ORDER BY work.id_work
             """ 
         self.show_display_item(table_name, query, [], [], {}, **kwargs)
@@ -2626,13 +2711,14 @@ class ComparisonMain(Main):
         
     
 if __name__ == "__main__":
+    # db_path = f"work.db"
+    # path=db_path
+    # initialization = DB_initialization(path, import_values_from_jbdownloader=True)
+    
     root = ctk.CTk()
     # app = Main(root, db_name="work")
-    app = ComparisonMain(root, db_name1="work", db_name2="work7")
+    app = ComparisonMain(root, db_name1="work", db_name2="work2")
     app.run()
     
     
     
-    # db_path = f"work.db"
-    # path=db_path
-    # initialization = DB_initialization(path, import_values_from_jbdownloader=True)
