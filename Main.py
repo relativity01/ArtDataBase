@@ -50,7 +50,7 @@ class Main:
     def initialisation(self):
         self.add_edit_manager = AddEditManager(self.master, self.navigation_manager, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.show_choose_db, self.show_artist_table)
         self.tk_manager = ToolkitManager(self.master, self.navigation_manager, self.ui_manager, self.add_edit_manager)
-        self.display_manager = DisplayManager(self.master, self.navigation_manager, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.tk_manager, self.scaling)
+        self.display_manager = DisplayManager(self.master, self.navigation_manager, self.utils, self.db_manager, self.ui_manager, self.button_manager, self.add_edit_manager, self.tk_manager, self.scaling)
 
     def create_edit_work_button(self, frame):
         query = '''
@@ -136,89 +136,85 @@ class Main:
         self.right_button = ctk.CTkButton(home_frame, text="Diff", font=("Arial", 100), command=lambda: self.show_artist_difference(), corner_radius=0)
         self.right_button.grid(row=0, column=2, sticky="nsew")
 
-    def show_artist_difference(self, second_page=None):
-        button_groups = {
-            "Work": {
-                "Add Work": lambda: self.add_edit_manager.show_add_item("work"),
-                "Display Work Int": lambda: self.display_manager.show_display_work(mouse_over=True, click_callback=True),
-                "Display Work": lambda: self.display_manager.show_display_work(mouse_over=False, click_callback=False),
-                "Edit Work": self.create_edit_work_button,
-                "Edit Work sans Work": lambda frame: self.create_edit_button_helper("work", frame)   
-            },
-            "Artist": {
-                "Add Artist": lambda: self.add_edit_manager.show_add_item("artist"),
-                "Display Artist Int": lambda: self.display_manager.show_display_artist(mouse_over=True, click_callback=True),
-                "Edit Artist": lambda frame: self.create_edit_button_helper("artist", frame)   
-            },
-            "Convention": {
-                "Add Convention": lambda: self.add_edit_manager.show_add_item("convention"),
-                "Display Conv": lambda: self.display_manager.show_display_convention(mouse_over=False, click_callback=True),
-                "Add Conv Name": lambda: self.add_edit_manager.show_add_item("convention_name"),
-                "Display Conv Name": lambda: self.display_manager.show_display_helper('convention_name', mouse_over=False, click_callback=True),
-                "Edit Conv": self.create_edit_convention_button,
-                "Edit Conv Name": lambda frame: self.create_edit_button_helper("convention_name", frame)    
-            },
-            "Style / Genre": {
-                "Add Style": lambda: self.add_edit_manager.show_add_item("style"),
-                "Display Style": lambda: self.display_manager.show_display_helper('style', mouse_over=False, click_callback=True),
-                "Add Genre": lambda: self.add_edit_manager.show_add_item("genre"),
-                "Display Genre": lambda: self.display_manager.show_display_helper('genre', mouse_over=False, click_callback=True),
-                "Edit Style": lambda frame: self.create_edit_button_helper("style", frame),
-                "Edit Genre": lambda frame: self.create_edit_button_helper("genre", frame) 
-            },
-            "Site": {
-                "Add Site": lambda: self.add_edit_manager.show_add_item("site"),
-                "Display Site": lambda: self.display_manager.show_display_helper('site', mouse_over=False, click_callback=True),
-                "Edit Site": lambda frame: self.create_edit_button_helper("site", frame)
-            },
-            "PG": {
-                "Add PG": lambda: self.add_edit_manager.show_add_item("PG"),
-                "Display PG": lambda: self.display_manager.show_display_helper('PG', mouse_over=False, click_callback=True),
-                "Edit PG": lambda frame: self.create_edit_button_helper("PG", frame) 
-            },
-        }
-        
-        self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, second_page=second_page)
+    def show_artist_difference(self): return
            
     def show_artist_table(self, second_page=None):
         button_groups = {
             "Work": {
-                "Add Work": lambda: self.add_edit_manager.show_add_item("work"),
-                "Display Work Int": lambda: self.display_manager.show_display_work(mouse_over=True, click_callback=True),
-                "Display Work": lambda: self.display_manager.show_display_work(mouse_over=False, click_callback=False),
-                "Edit Work": self.create_edit_work_button,
-                "Edit Work sans Work": lambda frame: self.create_edit_button_helper("work", frame)   
-            },
+                "Work": {
+                    "Add Work": lambda: self.add_edit_manager.show_add_item("work"),
+                    "Display Work Int": lambda: self.display_manager.show_display_work(mouse_over=True, click_callback=True),
+                    "Display Work": lambda: self.display_manager.show_display_work(mouse_over=False, click_callback=False),
+                    "Edit Work": self.create_edit_work_button
+                },
+                "Work Type": {
+                    "Add Work Type": lambda: self.add_edit_manager.show_add_item("work_type"),
+                    "Display Work Type": lambda: self.display_manager.show_display_helper('work_type', mouse_over=False, click_callback=True),
+                    "Edit Work Type": lambda frame: self.create_edit_button_helper("work_type", frame) 
+                },
+                "To Draw": {
+                    "Add To Draw": lambda: self.add_edit_manager.show_add_item("to_draw"),
+                    "Display To Draw": lambda: self.display_manager.show_display_helper('to_draw', mouse_over=False, click_callback=True),
+                    "Edit To Draw": lambda frame: self.create_edit_button_helper("to_draw", frame) 
+                },
+                "Visual Description": {
+                    "Ambiance": {
+                        "Add Ambiance": lambda: self.add_edit_manager.show_add_item("ambiance"),
+                        "Display Ambiance": lambda: self.display_manager.show_display_helper('ambiance', mouse_over=False, click_callback=True),
+                        "Edit Ambiance": lambda frame: self.create_edit_button_helper("ambiance", frame)
+                    },
+                    "Aesthetic": {
+                        "Add Aesthetic": lambda: self.add_edit_manager.show_add_item("aesthetic"),
+                        "Display Aesthetic": lambda: self.display_manager.show_display_helper('aesthetic', mouse_over=False, click_callback=True),
+                        "Edit Aesthetic": lambda frame: self.create_edit_button_helper("aesthetic", frame)
+                    },
+                    "Subject": {
+                        "Add Subject": lambda: self.add_edit_manager.show_add_item("subject"),
+                        "Display Subject": lambda: self.display_manager.show_display_helper('subject', mouse_over=False, click_callback=True),
+                        "Edit Subject": lambda frame: self.create_edit_button_helper("subject", frame)
+                    },
+                    "Technique": {
+                        "Add Technique": lambda: self.add_edit_manager.show_add_item("technique"),
+                        "Display Technique": lambda: self.display_manager.show_display_helper('technique', mouse_over=False, click_callback=True),
+                        "Edit Technique": lambda frame: self.create_edit_button_helper("technique", frame)
+                    },
+                    "Univers": {
+                        "Add Univers": lambda: self.add_edit_manager.show_add_item("univers"),
+                        "Display Univers": lambda: self.display_manager.show_display_helper('univers', mouse_over=False, click_callback=True),
+                        "Edit Univers": lambda frame: self.create_edit_button_helper("univers", frame)
+                    },
+                "PG": {
+                    "Add PG": lambda: self.add_edit_manager.show_add_item("PG"),
+                    "Display PG": lambda: self.display_manager.show_display_helper('PG', mouse_over=False, click_callback=True),
+                    "Edit PG": lambda frame: self.create_edit_button_helper("PG", frame) 
+                    },
+                },
+            } ,  
             "Artist": {
-                "Add Artist": lambda: self.add_edit_manager.show_add_item("artist"),
-                "Display Artist Int": lambda: self.display_manager.show_display_artist(mouse_over=True, click_callback=True),
-                "Edit Artist": lambda frame: self.create_edit_button_helper("artist", frame)   
+                "Artist": {
+                    "Add Artist": lambda: self.add_edit_manager.show_add_item("artist"),
+                    "Display Artist Int": lambda: self.display_manager.show_display_artist(mouse_over=True, click_callback=True),
+                    "Edit Artist": lambda frame: self.create_edit_button_helper("artist", frame)   
+                },
+                "Site": {
+                    "Add Site": lambda: self.add_edit_manager.show_add_item("site"),
+                    "Display Site": lambda: self.display_manager.show_display_helper('site', mouse_over=False, click_callback=True),
+                    "Edit Site": lambda frame: self.create_edit_button_helper("site", frame)
+                },
             },
             "Convention": {
-                "Add Convention": lambda: self.add_edit_manager.show_add_item("convention"),
-                "Display Conv": lambda: self.display_manager.show_display_convention(mouse_over=False, click_callback=True),
-                "Add Conv Name": lambda: self.add_edit_manager.show_add_item("convention_name"),
-                "Display Conv Name": lambda: self.display_manager.show_display_helper('convention_name', mouse_over=False, click_callback=True),
-                "Edit Conv": self.create_edit_convention_button,
-                "Edit Conv Name": lambda frame: self.create_edit_button_helper("convention_name", frame)    
-            },
-            "Style / Genre": {
-                "Add Style": lambda: self.add_edit_manager.show_add_item("style"),
-                "Display Style": lambda: self.display_manager.show_display_helper('style', mouse_over=False, click_callback=True),
-                "Add Genre": lambda: self.add_edit_manager.show_add_item("genre"),
-                "Display Genre": lambda: self.display_manager.show_display_helper('genre', mouse_over=False, click_callback=True),
-                "Edit Style": lambda frame: self.create_edit_button_helper("style", frame),
-                "Edit Genre": lambda frame: self.create_edit_button_helper("genre", frame) 
-            },
-            "Site": {
-                "Add Site": lambda: self.add_edit_manager.show_add_item("site"),
-                "Display Site": lambda: self.display_manager.show_display_helper('site', mouse_over=False, click_callback=True),
-                "Edit Site": lambda frame: self.create_edit_button_helper("site", frame)
-            },
-            "PG": {
-                "Add PG": lambda: self.add_edit_manager.show_add_item("PG"),
-                "Display PG": lambda: self.display_manager.show_display_helper('PG', mouse_over=False, click_callback=True),
-                "Edit PG": lambda frame: self.create_edit_button_helper("PG", frame) 
+                "Convention": {
+                    "Convention": {
+                        "Add Convention": lambda: self.add_edit_manager.show_add_item("convention"),
+                        "Display Conv": lambda: self.display_manager.show_display_convention(mouse_over=False, click_callback=True),
+                        "Edit Conv": self.create_edit_convention_button,
+                    },
+                    "Convention Name": {
+                        "Add Conv Name": lambda: self.add_edit_manager.show_add_item("convention_name"),
+                        "Display Conv Name": lambda: self.display_manager.show_display_helper('convention_name', mouse_over=False, click_callback=True),
+                        "Edit Conv Name": lambda frame: self.create_edit_button_helper("convention_name", frame)    
+                    },
+                },
             },
         }
         
@@ -233,7 +229,11 @@ class Main:
         self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, second_page=second_page)
 
 
-    def show_menu_helper(self, button_groups, second_page=None, show_choose_db=False):        
+    def show_menu_helper(self, button_groups, second_page=None, show_choose_db=False):     
+
+
+
+
         def wrap_command(cmd):
             if callable(cmd):
                 return lambda: self.navigation_manager.navigate_to(cmd)
@@ -292,18 +292,34 @@ class Main:
             group_frame = ctk.CTkFrame(scrollable_frame, fg_color="transparent", height=200)  # Fixed height Frame
             group_frame.grid(row=row, column=col, padx=30, pady=20, sticky="nsew")
             
-            # Add a button
-            button = ctk.CTkButton(
-                group_frame,
-                text=group_name,
-                command=wrap_command(buttons),
-                font=self.font_title,
-                corner_radius=20,
-                border_spacing=20,
-                width=400,
-                height=200  # Fixed button height
-            )
-            button.pack(pady=5, fill="both", expand=True)
+            if isinstance(buttons, dict):
+                button = ctk.CTkButton(
+                    group_frame, 
+                    text=group_name, 
+                    command=wrap_command(buttons),
+                    font=self.font_title,
+                    corner_radius=20,
+                    border_spacing=20,
+                    width=400,
+                    height=200  # Fixed button height
+                )
+                button.pack(pady=5, fill="both", expand=True)
+            else:
+                if "Edit" in group_name:
+                    buttons(group_frame)  # Assuming this is a function that creates buttons
+                else:
+                    button = ctk.CTkButton(
+                        group_frame, 
+                        text=group_name, 
+                        command=wrap_command(buttons),
+                        font=self.font_title,
+                        corner_radius=20,
+                        border_spacing=20,
+                        width=400,
+                        height=200  # Fixed button height
+                    )
+                    button.pack(pady=5, fill="both", expand=True)
+
 
         # Configure columns to have equal weight
         scrollable_frame.grid_columnconfigure(0, weight=1, uniform="col")
@@ -602,6 +618,7 @@ class AddEditManager:
             else:
                 for related_item in related_items:
                     self.create_n_n_entry(entries_container, bitable_name, foreign_table_name, related_item)
+        else : self.create_n_n_entry(entries_container, bitable_name, foreign_table_name)
 
         # Ajout d'un bouton pour créer une nouvelle entrée
         ctk.CTkButton(entries_plus_container, text="+", width=35, font=self.default_font, command=lambda: self.create_n_n_entry(entries_container, bitable_name, foreign_table_name)).pack(side="top", anchor="w", padx=(5,0), pady=0)
@@ -678,7 +695,15 @@ class AddEditManager:
                     command=lambda: self.handle_button_action(table_name, id), 
                     font=self.font_button).pack(side="left", padx=10)
 
+        ctk.CTkButton(self.frame_button, text=f"Add", width=100,
+                    command=lambda: self.show_add_item(table_name), 
+                    font=self.font_button).pack(side="left", padx=10)
+
         if id:
+            ctk.CTkButton(self.frame_button, text=f"Del", width=100,
+                        fg_color="brown", command=lambda: self.delete_and_actualize(table_name, id), 
+                        font=self.font_button).pack(side="right", padx=10)
+            
             nav_frame = ctk.CTkFrame(self.frame_button, fg_color="transparent")
             nav_frame.pack(side="right", padx=10)
             ctk.CTkButton(nav_frame, text="<", 
@@ -689,9 +714,6 @@ class AddEditManager:
                         command=lambda: self.navigate_to_id(table_name, id, direction="forward"),  # On spécifie direction "forward"
                         font=self.font_button, width=30).pack(side="left", padx=5)
 
-            ctk.CTkButton(self.frame_button, text=f"Del", 
-                        fg_color="brown", command=lambda: self.delete_and_actualize(table_name, id), 
-                        font=self.font_button).pack(side="right", padx=10)
 
     def handle_button_action(self, table_name, id):
         try:
@@ -701,7 +723,7 @@ class AddEditManager:
 
     def navigate_to_id(self, table_name, current_id, direction="forward", update=True):
         if update:
-            update_success = self.add_or_edit_item(table_name, current_id, return_new_id=True)
+            update_success = self.add_or_edit_item(table_name, current_id)
             if not update_success:
                 return  # Stop if update failed
 
@@ -714,14 +736,6 @@ class AddEditManager:
         for new_id in id_range:
             if self.check_id_exists(table_name, new_id):
                 self.show_edit_item(table_name, new_id)
-                if update:
-                    self.ui_manager.show_popup_message(
-                        message="Updated successfully!",
-                        title="Success",
-                        icon="check",
-                        fg_color="green",
-                        delay=1500
-                    )
                 error = False
                 return new_id
 
@@ -743,20 +757,21 @@ class AddEditManager:
         except sqlite3.Error as e:
             return False
 
-    def add_or_edit_item(self, table_name, id=None, return_new_id=False):
+    def add_or_edit_item(self, table_name, id=None):
         try:
             data = self.gather_form_data(table_name, id)
             self.validate_data(data, id)
             self.save_data(table_name, data, id)
             
-            if not return_new_id:
-                self.ui_manager.show_popup_message(
-                    message=f"{'Updated' if id else 'Added'} successfully!",
-                    title="Success",
-                    icon="check",
-                    fg_color="green",
-                    delay=1500
-                )
+            return_to = self.show_add_item(table_name) if not id else None
+            self.ui_manager.show_popup_message(
+                message=f"{'Updated' if id else 'Added'} successfully!",
+                title="Success",
+                icon="check",
+                fg_color="green",
+                delay=1500,
+                return_to = return_to
+            )
             return True  # Indicate success
         except ValidationCancelled:
             return False
@@ -1102,7 +1117,7 @@ class AddEditManager:
         self.entry = idStyledAutocompleteCombobox(
             frame, 
             values=L_data_artist, 
-            command=lambda id: self.show_edit_item(table_name_of_work, id), 
+            command=lambda id: self.navigation_manager.navigate_to(self.show_edit_item, table_name_of_work, id), 
             font=self.font_button, 
             width=300, 
             dropdown_height=350
@@ -1112,12 +1127,13 @@ class AddEditManager:
 
 
 class DisplayManager:
-    def __init__(self, master, navigation_manager, utils, db_manager, ui_manager, button_manager, tk_manager, scaling):
+    def __init__(self, master, navigation_manager, utils, db_manager, ui_manager, button_manager, add_edit_manager, tk_manager, scaling):
         self.master = master
         self.navigation_manager = navigation_manager
         self.utils = utils
         self.db_manager = db_manager
         self.ui_manager = ui_manager
+        self.add_edit_manager = add_edit_manager
         self.tk_manager = tk_manager
         self.button_manager = button_manager
         self.font_title = self.ui_manager.font_title
@@ -1133,7 +1149,11 @@ class DisplayManager:
         self.ui_manager.title(f"Display {self.utils.table_name_to_name(table_name)}")
         
         self.frame_main_content = self.ui_manager.frame_main_content
-        
+
+        ctk.CTkButton(self.ui_manager.frame_button, text=f"Add", 
+                    command=lambda: self.navigation_manager.navigate_to(self.add_edit_manager.show_add_item, table_name), 
+                    font=self.font_button).pack(side="right", padx=10)
+            
         def update():
             return self.update_display(table_name, query, params, all_cbbx, all_entry, scroll_frame, cols_entry, is_work, **kwargs)
         
@@ -1698,7 +1718,7 @@ class UIManager:
         self.frame_home.pack(side="left", padx=10, pady=0)
         self.frame_home.pack_propagate(False)  
         
-        self.frame_button = ctk.CTkFrame(self.frame_top_frame, width=self.frame_home_width, fg_color="transparent")
+        self.frame_button = ctk.CTkFrame(self.frame_top_frame, width=350, fg_color="transparent")
         self.frame_button.pack(side="right", padx=10, pady=0)
         self.frame_button.pack_propagate(False)  
         

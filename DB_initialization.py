@@ -277,11 +277,11 @@ class artist:
                     PRIMARY KEY (id_univers)
                 )
             ''', # methods used to create the image (lineart, watercolor, digital)
-            'techniques': ''' 
-                CREATE TABLE IF NOT EXISTS techniques (
-                    id_techniques INTEGER,
-                    techniques TEXT UNIQUE, 
-                    PRIMARY KEY (id_techniques)
+            'technique': ''' 
+                CREATE TABLE IF NOT EXISTS technique (
+                    id_technique INTEGER,
+                    technique TEXT UNIQUE, 
+                    PRIMARY KEY (id_technique)
                 )
             ''',
             'PG': '''
@@ -317,7 +317,7 @@ class artist:
                     id_artist INTEGER PRIMARY KEY,
                     artist TEXT UNIQUE,
                     see_in_convention BOOLEAN DEFAULT 0,
-                    linktree TEXT UNIQUE,
+                    linktree TEXT,
                     rating INTEGER
                 )
             ''',
@@ -388,13 +388,13 @@ class artist:
                     FOREIGN KEY (id_subject) REFERENCES subject(id_subject)
                 )
             ''',
-            'work__techniques': '''
-                CREATE TABLE IF NOT EXISTS work__techniques (
+            'work__technique': '''
+                CREATE TABLE IF NOT EXISTS work__technique (
                     id_work INTEGER,
-                    id_techniques INTEGER,
-                    PRIMARY KEY (id_work, id_techniques),
+                    id_technique INTEGER,
+                    PRIMARY KEY (id_work, id_technique),
                     FOREIGN KEY (id_work) REFERENCES work(id_work),
-                    FOREIGN KEY (id_techniques) REFERENCES techniques(id_techniques)
+                    FOREIGN KEY (id_technique) REFERENCES technique(id_technique)
                 )
             ''',
             'work__univers': '''
@@ -448,7 +448,6 @@ class artist:
 
         conditions["work"]["rating"] = "(1-6)"
         conditions["artist"]["artist"] = "(!)"
-        conditions["artist"]["linktree"] = "(!)"
         conditions["convention_name"]["convention_name"] = "(!)"
         conditions["ambiance"]["ambiance"] = "(!)"
         conditions["aesthetic"]["aesthetic"] = "(!)"
@@ -473,27 +472,27 @@ class artist:
         self.helper.loop_insert (self.db_path, 'to_draw', dictio)
         
         # ambiance
-        L_ambiance = ['Mysterious', 'Calm', 'Dark', 'Strange', 'Fantasy', 'Creepy', 'Joyful', 'Chaotic', 'Cold', 'Futuristic']
+        L_ambiance = ['Mysterious', 'Calm', 'Dark', 'Strange', 'Fantasy', 'Creepy', 'Joyful', 'Chaotic', 'Cold', 'Futuristic', 'Badass']
         dictio = {'ambiance' : L_ambiance}
         self.helper.loop_insert(self.db_path, 'ambiance', dictio)
 
         # aesthetic
-        L_aesthetic = ['Lineart', 'bicolore', 'Anime', 'Art Nouveau', 'Pop Art', 'Vaporwave', 'Retro 80s', 'Minimalist', 'Grunge', 'Art Deco', 'Pixel Art', 'Surrealism', 'Gothic']
+        L_aesthetic = ['Lineart', 'bicolore', 'Cell Shading', 'Anime', 'Art Nouveau', 'Pop Art', 'Vaporwave', 'Retro 80s', 'Minimalist', 'Grunge', 'Art Deco', 'Pixel Art', 'Surrealism', 'Gothic']
         dictio = {'aesthetic' : L_aesthetic}
         self.helper.loop_insert(self.db_path, 'aesthetic', dictio)
 
         # subject
-        L_subject = ['Character', 'Animals', 'Flora', 'Natural landscape', 'Urban landscape', 'Machines', 'Vehicles', 'Architecture', 'Cosmic', 'Daily life', 'Action scene', 'Ritual/Ceremony']
+        L_subject = ['Portrait', 'Character', 'Animals', 'Flora', 'Natural landscape', 'Urban landscape', 'Machines', 'Vehicles', 'Architecture', 'Cosmic', 'Daily life', 'Action scene', 'Ritual/Ceremony']
         dictio = {'subject' : L_subject}
         self.helper.loop_insert(self.db_path, 'subject', dictio)
 
-        # techniques
-        L_techniques = ['Digital Painting', 'Cell Shading', 'Watercolor', 'Sketch', 'Ink', 'Compilation/Collage', '3D Sculpture', 'Engraving', 'Pastel', 'Pencil', 'Acrylic', 'Gouache']
-        dictio = {'techniques' : L_techniques}
-        self.helper.loop_insert(self.db_path, 'techniques', dictio)
+        # technique
+        L_technique = ['Digital', 'Watercolor', 'Sketch', 'Ink', 'Compilation/Collage', '3D Sculpture', 'Engraving', 'Pastel', 'Pencil', 'Painting', 'marker']
+        dictio = {'technique' : L_technique}
+        self.helper.loop_insert(self.db_path, 'technique', dictio)
 
         # univers
-        L_univers = ['Cyberpunk', 'Steampunk', 'Fantasy', 'Science-fiction', 'Post-apocalyptic', 'Uchronia', 'Dystopia', 'Western', 'Heroic Fantasy']
+        L_univers = ['Cyberpunk', 'Steampunk', 'Fantasy', 'Science-fiction', 'Post-apocalyptic', 'Uchronia', 'Dystopia', 'Western']
         dictio = {'univers' : L_univers}
         self.helper.loop_insert(self.db_path, 'univers', dictio)
         
