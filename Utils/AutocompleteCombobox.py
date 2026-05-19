@@ -188,12 +188,12 @@ class idStyledAutocompleteCombobox(BaseAutocompleteCombobox):
     def get_id(self):
         return self.selected_id
 
-    # def set(self, value):
-    #     for display, id_value in self.combined_values:
-    #         if display == value or id_value == value:
-    #             self.current_value.set(display)
-    #             self.selected_id = id_value
-    #             break
+    def set_with_id(self, value):
+        for display, id_value in self.combined_values:
+            if display == value or id_value == value:
+                self.current_value.set(display)
+                self.selected_id = id_value
+                break
 
 class StyledAutocompleteCombobox(BaseAutocompleteCombobox):
     def __init__(self, master: any, values: List[str], command: Optional[Callable] = None, 

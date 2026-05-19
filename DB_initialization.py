@@ -28,11 +28,16 @@ class DB_initialization:
                     id_image INTEGER PRIMARY KEY,
                     id_author INTEGER,
                     id_convention INTEGER,
+                    id_PG INTEGER,
+                    id_style INTEGER,
+                    id_genre INTEGER,
                     rating INTEGER,
-                    classification TEXT,
                     image TEXT UNIQUE,
                     FOREIGN KEY(id_author) REFERENCES author(id_author)
                     FOREIGN KEY(id_convention) REFERENCES convention(id_convention)
+                    FOREIGN KEY(id_PG) REFERENCES convention(id_PG)
+                    FOREIGN KEY(id_style) REFERENCES convention(id_style)
+                    FOREIGN KEY(id_genre) REFERENCES convention(id_genre)
                 )
             ''',
             'convention': '''
@@ -56,6 +61,27 @@ class DB_initialization:
                     PRIMARY KEY (id_author, id_convention),
                     FOREIGN KEY (id_author) REFERENCES authors(id_author),
                     FOREIGN KEY (id_convention) REFERENCES conventions(id_convention)
+                )
+            ''',
+            'style': '''
+                CREATE TABLE IF NOT EXISTS style (
+                    id_style INTEGER,
+                    style TEXT UNIQUE, 
+                    PRIMARY KEY (id_style)
+                )
+            ''',
+            'genre': '''
+                CREATE TABLE IF NOT EXISTS genre (
+                    id_genre INTEGER,
+                    genre TEXT UNIQUE, 
+                    PRIMARY KEY (id_genre)
+                )
+            ''',
+            'PG': '''
+                CREATE TABLE IF NOT EXISTS PG (
+                    id_PG INTEGER,
+                    PG TEXT UNIQUE, 
+                    PRIMARY KEY (id_PG)
                 )
             '''
             }
@@ -87,6 +113,9 @@ class DB_initialization:
         conditions["image"]["rating"]="(1-5)"
         conditions["author"]["author"]="(!)"
         conditions["nom_convention"]["nom_convention"]="(!)"
+        conditions["genre"]["genre"]="(!)"
+        conditions["style"]["style"]="(!)"
+        conditions["PG"]["PG"]="(!)"
         conditions["image"]["image"]="(path)"
         
         return schema, conditions, types
@@ -112,6 +141,21 @@ class DB_initialization:
         L_nom_convention = ['', 'Harajuku', 'Japan Expo', 'Salon Fantastique', 'Jonetsu', 'Y-con', 'Le Raincy']
         dictio = {'nom_convention' : L_nom_convention}
         loop_insert (path, 'nom_convention', dictio)
+        
+        # genre
+        L_genre = ['', 'Cyberpunk', 'Portrait', 'Fantasie', 'Paysage']
+        dictio = {'genre' : L_genre}
+        loop_insert (path, 'genre', dictio)
+        
+        # style
+        L_style = ['', 'Lineart', 'Photorealisme', 'Chibi', 'Cell Shading', 'Grunge', 'Sketch', 'Minimaliste', 'Retro 80s', 'Art Deco', 'Pixel Art', 'Psychedelique', 'Digital Painting', 'Anime']
+        dictio = {'style' : L_style}
+        loop_insert (path, 'style', dictio)
+        
+        # PG
+        L_PG = ['', 'SFW', 'NSFW', 'VNSFW']
+        dictio = {'PG' : L_PG}
+        loop_insert (path, 'PG', dictio)
         
         # convention
         len_convention = len(L_nom_convention)
@@ -139,8 +183,10 @@ class DB_initialization:
             image_table.insert({
                 'id_author': (index % len(L_author)) + 1,
                 'id_convention': (index % len_convention) + 1,
+                'id_PG': (index % len(L_PG)) + 1,
+                'id_style': (index % len(L_style)) + 1,
+                'id_genre': (index % len(L_genre)) + 1,
                 'rating': (index % 5) + 1,
-                'classification': 'portrait',
                 'image': str(image)
             })
             print(image)

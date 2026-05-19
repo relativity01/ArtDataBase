@@ -74,7 +74,18 @@ class Main:
                 ("Add Convention", lambda: self.add_edit_manager.show_add_item("convention")),
                 ("Display Conv", lambda: self.display_manager.show_display_convention(mouse_over=False, click_callback=True)),
                 ("Add Nom Conv", lambda: self.add_edit_manager.show_add_item("nom_convention")),
-                ("Display Nom Conv", lambda: self.display_manager.show_display_nom_convention(mouse_over=False, click_callback=True))
+                ("Display Nom Conv", lambda: self.display_manager.show_display_helper('nom_convention', mouse_over=False, click_callback=True)),
+                ("Edit Conv", self.create_edit_convention_button)
+            ],
+            "Style / Genre": [
+                ("Add Style", lambda: self.add_edit_manager.show_add_item("style")),
+                ("Display Style", lambda: self.display_manager.show_display_helper('style', mouse_over=False, click_callback=True)),
+                ("Add Genre", lambda: self.add_edit_manager.show_add_item("genre")),
+                ("Display Genre", lambda: self.display_manager.show_display_helper('genre', mouse_over=False, click_callback=True)),
+            ],
+            "PG": [
+                ("Add PG", lambda: self.add_edit_manager.show_add_item("PG")),
+                ("Display PG", lambda: self.display_manager.show_display_helper('PG', mouse_over=False, click_callback=True)),
             ]
         }
 
@@ -117,6 +128,10 @@ class Main:
             FROM author 
         '''
         self.add_edit_manager.edit_text_from_cbbx(frame, query)
+        
+    def create_edit_convention_button(self, frame):
+        query = self.button_manager.dropdown_convention_query()
+        self.add_edit_manager.edit_text_from_cbbx(frame, query)
 
     def show_home(self):
         self.ui_manager.clear_all()
@@ -157,24 +172,32 @@ class ButtonManager:
         self.default_font = self.ui_manager.default_font
 
     def m_item_combobox(self, frame, table_name, all_item=False, **kwargs):
-        if table_name == "convention": item_data = self.db_manager.cursor.execute(self.dropdown_convention_query()).fetchall()
-        else : item_data = self.db_manager.cursor.execute(f"SELECT id_{table_name}, {table_name} FROM {table_name} ORDER BY {table_name}").fetchall()
-        if all_item :
+        if table_name == "convention":
+            item_data = self.db_manager.cursor.execute(self.dropdown_convention_query()).fetchall()
+        else:
+            query = f"SELECT id_{table_name}, {table_name} FROM {table_name} ORDER BY {table_name}"
+            if table_name == "PG" : query = query.replace(f'ORDER BY {table_name}', "")
+            item_data = self.db_manager.cursor.execute(query).fetchall()
+                
+        if all_item:
             item_main_value = ["All"] + [row[1] for row in item_data]
             item_id = ["ALL"] + [row[0] for row in item_data]
-        else : 
+        else:
             item_main_value = [row[1] for row in item_data]
             item_id = [row[0] for row in item_data]
+
         author_combobox = idStyledAutocompleteCombobox(frame, values=[item_main_value, item_id], font=self.default_font, dropdown_in_frame=False)
         author_combobox.pack(side="left", padx=5, fill="x", expand=True)
         return author_combobox
     
     def dropdown_convention_query(self):
         query = """
-        SELECT convention.id_convention, nom_convention.nom_convention || ', ' || convention.date 
-        FROM convention
-        JOIN nom_convention ON nom_convention.id_nom_convention = convention.id_nom_convention 
-        ORDER BY nom_convention.nom_convention, convention.date DESC
+            SELECT 
+                convention.id_convention,
+                nom_convention.nom_convention || ', ' || convention.date
+            FROM convention
+            JOIN nom_convention ON nom_convention.id_nom_convention = convention.id_nom_convention
+            ORDER BY nom_convention.nom_convention, convention.date DESC
         """
         return (query)
 
@@ -216,7 +239,7 @@ class AddEditManager:
     def create_form(self, table_name, item_data=None):
         form_frame = ctk.CTkFrame(self.frame_main_content)
         form_frame.pack(pady=20, padx=20, fill="x")
-
+        
         fields = list(self.field_positions[table_name].keys())
         for index, field in enumerate(fields):
             if not (item_data is None and index == 0):  # Skip ID field when adding
@@ -236,7 +259,7 @@ class AddEditManager:
             if self.is_primary_key(table_name, field):
                 self.create_primary_key_field(row, table_name, field, item_data)
             elif self.is_foreign_key(table_name, field):
-                self.create_foreign_key_field(row, field, item_data)
+                self.create_foreign_key_field(row, table_name, field, item_data)
             else:
                 self.create_regular_field(row, table_name, field, item_data)
 
@@ -245,12 +268,12 @@ class AddEditManager:
         entry.pack(side="left", fill="x", padx=0)
         self.add_item_entries[field] = entry
 
-    def create_foreign_key_field(self, row, field, item_data):
+    def create_foreign_key_field(self, row, table_name, field, item_data):
         foreign_table = field.split("id_")[1]
         entry = self.button_manager.m_item_combobox(row, foreign_table, all_item=False)
         if item_data:
-            foreign_value = self.get_foreign_key_value(foreign_table, field, item_data[self.field_positions[foreign_table][field]])
-            entry.set(str(foreign_value))
+            foreign_value = self.get_foreign_key_value(foreign_table, field, item_data[self.field_positions[table_name][field]])
+            entry.set_with_id(str(foreign_value))
         entry.pack(side="left", expand=True, fill="x", padx=0)    
         self.add_item_entries[field] = entry
 
@@ -264,7 +287,7 @@ class AddEditManager:
         
         button_frame = ctk.CTkFrame(self.frame_main_content)
         button_frame.pack(pady=10)
-        ctk.CTkButton(button_frame, text="Select Image", command=lambda: self.select_image(self.image_preview), font=self.font_button).pack(side="left", padx=5)
+        ctk.CTkButton(button_frame, text="Select Image", command=lambda: self.select_image(field), font=self.font_button).pack(side="left", padx=5)
 
     def create_regular_field(self, row, table_name, field, item_data):
         entry = ctk.CTkEntry(row, font=self.default_font)
@@ -437,12 +460,13 @@ class AddEditManager:
         ctk.CTkLabel(message_frame, text=message, font=self.font_title, text_color="green").pack(padx=20, pady=20)
         self.master.after(2000, self.show_home)
 
-    def select_image(self, image_preview):
+    def select_image(self, field):
         filetypes_string = " ".join(f"*{ext}" for ext in self.ui_manager.valid_extensions)
         file_path = filedialog.askopenfilename(filetypes=[("Image files", filetypes_string)])
         if file_path:
             self.selected_image_path = file_path
             self.update_image_preview(file_path)
+            self.add_item_entries[field] = file_path
 
     def update_image_preview(self, file_path):
         image = Image.open(file_path)
@@ -471,7 +495,12 @@ class AddEditManager:
         return self.db_manager.cursor.execute(f"SELECT * FROM {table_name} WHERE id_{table_name}=?", (id,)).fetchone()
 
     def get_foreign_key_value(self, table_name, field, id):
-        return self.db_manager.cursor.execute(f"SELECT {table_name} FROM {table_name} WHERE {field} = ?", (id,)).fetchone()[0]
+        if table_name=="convention":
+            query = self.button_manager.dropdown_convention_query().split('ORDER')
+            query = query[0].replace(f'{table_name}.id_{table_name},', '') + f"WHERE {table_name}.id_{table_name} = ?" + 'ORDER' + query[1]
+        else : query = f"SELECT {table_name} FROM {table_name} WHERE {field} = ?"
+        data = self.db_manager.cursor.execute(query, (id,)).fetchone()[0]
+        return data
 
     def get_related_bitables(self, table_name):
         return [bitable for bitable in self.field_positions.keys() if table_name in bitable and '__' in bitable]
@@ -521,7 +550,7 @@ class AddEditManager:
             images=L_data_image, 
             command=lambda id: self.show_edit_item(table_name_of_image, id), 
             font=self.font_button, 
-            width=180, 
+            width=300, 
             dropdown_height=300
         )
         self.entry.pack(pady=5, padx=10)
@@ -535,6 +564,7 @@ class AddEditManager:
         
         L = query.split(" ")
         table_name_of_image = L[L.index("FROM") + 1]
+        table_name_of_image = table_name_of_image.strip()
 
         L_data_author = [L_author, L_id_author]
         self.entry = idStyledAutocompleteCombobox(
@@ -542,8 +572,8 @@ class AddEditManager:
             values=L_data_author, 
             command=lambda id: self.show_edit_item(table_name_of_image, id), 
             font=self.font_button, 
-            width=180, 
-            dropdown_height=300
+            width=300, 
+            dropdown_height=350
         )
         self.entry.pack(pady=5, padx=10)
         self.entry.set(f"Edit {table_name_to_name(table_name_of_image)}")     
@@ -733,12 +763,8 @@ class DisplayManager:
         all_combobox_table_name = []
         self.show_display_item(table_name, query, params, all_combobox_table_name, is_image=False, **kwargs)
 
-    def show_display_nom_convention(self, **kwargs):
-        table_name = "nom_convention"
-        query = """ 
-            SELECT nc.id_nom_convention, nc.nom_convention
-            FROM nom_convention nc
-        """
+    def show_display_helper(self, table_name, **kwargs):
+        query = f" SELECT {table_name}.id_{table_name}, {table_name}.{table_name} FROM {table_name}"
         params = ()
         all_combobox_table_name = []
         self.show_display_item(table_name, query, params, all_combobox_table_name, is_image=False, **kwargs)
