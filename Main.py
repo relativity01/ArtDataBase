@@ -12,6 +12,7 @@ import webbrowser
 import cv2
 from CTkMessagebox import CTkMessagebox
 import time
+import numpy as np
 
 import sys
 import os
@@ -28,7 +29,7 @@ sys.path.insert(1, current_directory)
 from DB_utils import Table, DB, print_all_tables_and_columns
 from AutocompleteCombobox import StyledAutocompleteCombobox, ImageAutocompleteCombobox, idStyledAutocompleteCombobox
 from DB_initialization import DB_initialization
-from Utils import is_path, table_name_to_name, resize_image
+from Utils import is_path, resize_image
 
 class Main:
     def __init__(self, master, db_name):
@@ -79,6 +80,7 @@ class Main:
         self.add_edit_manager.edit_text_from_cbbx(frame, query)
 
     def show_test_scaling(self):
+        self.ui_manager.clear() 
         frame = ctk.CTkFrame(self.master, fg_color="transparent")
         frame.pack(expand=True)
         label = ctk.CTkLabel(frame, text="Ce texte doit toucher les deux extrémités", font=("Helvetica", 106))
@@ -86,19 +88,32 @@ class Main:
         
         self.scaling_and_appearance(frame)
         
-        validate_button = ctk.CTkButton(frame, text="Validation", font=("Arial", 40), command= lambda : self.show_choose_db(), corner_radius=20, border_spacing=20)
+        validate_button = ctk.CTkButton(frame, text="Confirm", font=("Helvetica", 40), command= lambda : self.show_choose_db(), corner_radius=20, border_spacing=20)
         validate_button.pack(side="bottom", pady=50)
 
     def show_choose_db(self):
-        self.ui_manager.clear()
+        self.ui_manager.clear() 
         self.initialisation()
+        
+        frame_home = ctk.CTkFrame(self.master, fg_color="transparent")
+        frame_home.pack(fill="x", pady=(20, 20))
+        
+        choose_db_button = ctk.CTkButton(
+            frame_home, 
+            command=lambda: self.show_test_scaling(),
+            text="Initialisation",
+            font=self.font_title,
+            corner_radius=20,
+            border_spacing=20,
+            width=400
+        )
+        choose_db_button.pack()
 
         button_groups = {
             "Artist": lambda: self.show_artist(),
         }
         
-        self.navigation_manager.navigate_to(self.show_menu_helper, button_groups)
-        self.show_menu_helper(button_groups, show_choose_db=False)     
+        self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, show_choose_db=True)
 
 
     def show_artist(self):
@@ -106,19 +121,19 @@ class Main:
         
         home_frame = ctk.CTkFrame(self.master)
         home_frame.pack(fill=ctk.BOTH, expand=True)
-        
-        home_frame.grid_columnconfigure(0, weight=1)
-        home_frame.grid_columnconfigure(1, weight=1)
-        home_frame.grid_columnconfigure(2, weight=1)
+
+        home_frame.grid_columnconfigure(0, weight=1, uniform="col")
+        home_frame.grid_columnconfigure(1, weight=1, uniform="col")
+        home_frame.grid_columnconfigure(2, weight=1, uniform="col")
         home_frame.grid_rowconfigure(0, weight=1)
 
-        self.left_button = ctk.CTkButton(home_frame, text="Query", font=("Arial", 100), command=lambda : self.show_artist_query(), corner_radius=0)
+        self.left_button = ctk.CTkButton(home_frame, text="Query", font=("Arial", 100), command=lambda: self.show_artist_query(), corner_radius=0)
         self.left_button.grid(row=0, column=0, sticky="nsew")
 
-        self.middle_button = ctk.CTkButton(home_frame, text="Table", font=("Arial", 100), command=lambda : self.show_artist_table(), corner_radius=0)
+        self.middle_button = ctk.CTkButton(home_frame, text="Table", font=("Arial", 100), command=lambda: self.show_artist_table(), corner_radius=0)
         self.middle_button.grid(row=0, column=1, sticky="nsew")
 
-        self.right_button = ctk.CTkButton(home_frame, text="Diff", font=("Arial", 100), command=lambda : self.show_artist_difference(), corner_radius=0)
+        self.right_button = ctk.CTkButton(home_frame, text="Diff", font=("Arial", 100), command=lambda: self.show_artist_difference(), corner_radius=0)
         self.right_button.grid(row=0, column=2, sticky="nsew")
 
     def show_artist_difference(self, second_page=None):
@@ -217,23 +232,34 @@ class Main:
         
         self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, second_page=second_page)
 
-    def show_menu_helper(self, button_groups, second_page=None, show_choose_db=True):
-        self.ui_manager.clear()
 
-        query_frame = ctk.CTkFrame(self.master, fg_color="transparent")
-        query_frame.pack(fill=ctk.BOTH, expand=True)
+    def show_menu_helper(self, button_groups, second_page=None, show_choose_db=False):        
+        def wrap_command(cmd):
+            if callable(cmd):
+                return lambda: self.navigation_manager.navigate_to(cmd)
+            elif isinstance(cmd, dict):
+                return lambda: self.navigation_manager.navigate_to(self.show_menu_helper, cmd)
+            else:
+                return cmd  # If it's not a function or dict, return as is
         
-        if show_choose_db:
-            frame_home = ctk.CTkFrame(query_frame, fg_color="transparent")
+        if not show_choose_db:
+            self.ui_manager.clear()     
+
+            # Creating a frame for the "Choose DB" button
+            frame_home = ctk.CTkFrame(self.master, fg_color="transparent")
             frame_home.pack(fill="x", pady=(20, 20))
             
-            # Create a frame for the buttons
             button_frame = ctk.CTkFrame(frame_home, fg_color="transparent")
             button_frame.pack()
             
-            # Create and grid the "Choose DB" button
+            if second_page:
+                for key in button_groups.keys():
+                    if second_page in key:
+                        button_groups = button_groups[key]
+            
+            # "Choose DB" button
             choose_db_button = ctk.CTkButton(
-                button_frame,
+                button_frame, 
                 command=lambda: self.navigation_manager.navigate_to(self.show_choose_db),
                 text="Choose DB",
                 font=self.font_title,
@@ -243,11 +269,11 @@ class Main:
             )
             choose_db_button.grid(row=0, column=0, padx=10)
             
-            # Create and grid the "Back" button
+            # "Back" button
             back_button = ctk.CTkButton(
-                button_frame,
-                text="Back",
-                command=self.navigation_manager.go_back,
+                button_frame, 
+                text="Back", 
+                command=self.navigation_manager.go_back, 
                 font=self.font_title,
                 corner_radius=20,
                 border_spacing=20,
@@ -255,60 +281,38 @@ class Main:
             )
             back_button.grid(row=0, column=1, padx=10)
         
-        buttons_frame = ctk.CTkFrame(query_frame, fg_color="transparent")
-        buttons_frame.pack(expand=True, fill="both", padx=20)
+        scrollable_frame = ctk.CTkScrollableFrame(self.master)
+        scrollable_frame.pack(expand=True, fill="both", padx=20, pady=20)
         
-        if second_page:
-            for key in button_groups.keys():
-                if second_page in key:
-                    button_groups = button_groups[key]
-        
-        def wrap_command(cmd):
-            if callable(cmd):
-                return lambda: self.navigation_manager.navigate_to(cmd)
-            elif isinstance(cmd, dict):
-                return lambda: self.navigation_manager.navigate_to(self.show_menu_helper, cmd)
-            else:
-                return cmd  # If it's not a function or dict, return as is
-
+        # Create buttons with fixed height
         for i, (group_name, buttons) in enumerate(button_groups.items()):
             col = i % 2
             row = i // 2
-
-            group_frame = ctk.CTkFrame(buttons_frame, fg_color="transparent")
+            
+            group_frame = ctk.CTkFrame(scrollable_frame, fg_color="transparent", height=200)  # Fixed height Frame
             group_frame.grid(row=row, column=col, padx=30, pady=20, sticky="nsew")
+            
+            # Add a button
+            button = ctk.CTkButton(
+                group_frame,
+                text=group_name,
+                command=wrap_command(buttons),
+                font=self.font_title,
+                corner_radius=20,
+                border_spacing=20,
+                width=400,
+                height=200  # Fixed button height
+            )
+            button.pack(pady=5, fill="both", expand=True)
 
-            if isinstance(buttons, dict):
-                button = ctk.CTkButton(
-                    group_frame, 
-                    text=group_name, 
-                    command=wrap_command(buttons),
-                    font=self.font_button, 
-                    corner_radius=20, 
-                    border_spacing=20, 
-                    width=500
-                )
-                button.pack(pady=5, fill="both", expand=True)
-            else:
-                if "Edit" in group_name:
-                    buttons(group_frame)  # Assuming this is a function that creates buttons
-                else:
-                    button = ctk.CTkButton(
-                        group_frame, 
-                        text=group_name, 
-                        command=wrap_command(buttons),
-                        font=self.font_button, 
-                        corner_radius=20, 
-                        border_spacing=20, 
-                        width=500
-                    )
-                    button.pack(pady=5, fill="both", expand=True)
-
-        buttons_frame.grid_columnconfigure(0, weight=1)
-        buttons_frame.grid_columnconfigure(1, weight=1)
+        # Configure columns to have equal weight
+        scrollable_frame.grid_columnconfigure(0, weight=1, uniform="col")
+        scrollable_frame.grid_columnconfigure(1, weight=1, uniform="col")
         
+        # Configure rows to expand
         for i in range(len(button_groups) // 2 + len(button_groups) % 2):
-            buttons_frame.grid_rowconfigure(i, weight=1)
+            scrollable_frame.grid_rowconfigure(i, weight=1)
+
 
 
     def scaling_and_appearance(self, frame):
@@ -446,24 +450,24 @@ class AddEditManager:
     def show_add_item(self, table_name):
         self.add_item_entries = {}
         self._show_add_edit_item()
-        self.ui_manager.title(f"Add {table_name_to_name(table_name)}")
+        self.ui_manager.title(f"Add {self.utils.table_name_to_name(table_name)}")
         self.create_form(table_name)
         self.create_action_buttons(table_name)
 
     def show_edit_item(self, table_name, id):
         self.add_item_entries = {}
         self._show_add_edit_item()
-        self.ui_manager.title(f"Edit {table_name_to_name(table_name)}")
+        self.ui_manager.title(f"Edit {self.utils.table_name_to_name(table_name)}")
         item_data = self.utils.get_item_data(table_name, id)
         if item_data is None:
-            print(f"{table_name_to_name(table_name)} not found!")
+            print(f"{self.utils.table_name_to_name(table_name)} not found!")
             return
         self.create_form(table_name, item_data)
         self.create_action_buttons(table_name, id)
 
     def create_form(self, table_name, item_data=None):
-        form_frame = ctk.CTkFrame(self.frame_main_content, fg_color="green")
-        form_frame.pack(pady=20, padx=20, fill="x")
+        form_frame = ctk.CTkFrame(self.frame_main_content, fg_color="transparent")
+        form_frame.pack(pady=10, padx=5, fill="x")
         
         fields = list(self.field_positions[table_name].keys())
         self.add_item_entries[table_name] = {}
@@ -477,25 +481,31 @@ class AddEditManager:
         if self.utils.is_media_field(table_name, field):
             self.create_media_field(table_name, field, item_data, bitable_name=bitable_name)
         else:
-            row = ctk.CTkFrame(form_frame)
-            row.pack(fill="x", pady=5, padx=5)
+            row = ctk.CTkFrame(form_frame, fg_color="transparent")
+            row.pack(fill="x", pady=5, padx=0)
+
+            label_frame = ctk.CTkFrame(row, fg_color=("gray81", "gray19"))
+            label_frame.pack(side="left",  padx=5, pady=0)
             label = self.utils.field_name_to_name(table_name, field)
-            ctk.CTkLabel(row, text=label, width=self.ctklable_width, font=self.default_font).pack(side="left", padx=5)
-            
+            ctk.CTkLabel(label_frame, text=label, width=self.ctklable_width, font=self.default_font).pack(padx=2, pady=2)
+
+            value_frame = ctk.CTkFrame(row, fg_color=("gray81", "gray19"), corner_radius=8)
+            value_frame.pack(side="left", fill="both", expand=True, padx=5)
+
             if self.utils.is_primary_key(table_name, field):
-                self.create_primary_key_field(row, table_name, field, item_data, bitable_name=bitable_name)
+                self.create_primary_key_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
             elif self.utils.is_foreign_key(table_name, field):
-                self.create_foreign_key_field(row, table_name, field, item_data, bitable_name=bitable_name)
+                self.create_foreign_key_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
             elif self.utils.is_url_field(table_name, field):
-                self.create_url_field(row, table_name, field, item_data, bitable_name=bitable_name)
+                self.create_url_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
             elif self.utils.is_boolean_field(table_name, field):
-                self.create_boolean_field(row, table_name, field, item_data, bitable_name=bitable_name)
+                self.create_boolean_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
             else:
-                self.create_regular_field(row, table_name, field, item_data, bitable_name=bitable_name)
+                self.create_regular_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
 
     def create_primary_key_field(self, row, table_name, field, item_data, bitable_name):
         entry = ctk.CTkLabel(row, text=str(item_data[self.field_positions[table_name][field]]), font=self.default_font)
-        entry.pack(side="left", fill="x", padx=0)
+        entry.pack(side="left", fill="x", padx=(5,0))
         if bitable_name : self.add_item_entries[table_name][field].append(entry)
         else : self.add_item_entries[table_name][field] = entry
 
@@ -503,7 +513,7 @@ class AddEditManager:
         if item_data : url = item_data[self.field_positions[table_name][field]]
         else : url = None
         button = self.button_manager.clickable_url(row, url)
-        button.pack(side="left", fill="x", padx=0)
+        button.pack(side="left", fill="x", padx=5)
         self.create_regular_field(row, table_name, field, item_data, bitable_name)
 
     def create_foreign_key_field(self, row, table_name, field, item_data, bitable_name):
@@ -512,10 +522,10 @@ class AddEditManager:
         if item_data:
             foreign_value = self.get_foreign_key_value(foreign_table, field, item_data[self.field_positions[table_name][field]])
             entry.set_with_id(str(foreign_value))
-        entry.pack(side="left", expand=True, fill="x", padx=0) 
+        entry.pack(side="left", expand=True, fill="x", padx=(5,0)) 
         if bitable_name : self.add_item_entries[table_name][field].append(entry)
         else : self.add_item_entries[table_name][field] = entry
-        ctk.CTkButton(row, text="Edit", command= lambda : self.show_artist_table(second_page=table_name_to_name(foreign_table)), width=100, font=self.default_font).pack(side="left", padx=0, pady=0)
+        ctk.CTkButton(row, text="Edit", command= lambda : self.show_artist_table(second_page=self.utils.table_name_to_name(foreign_table)), width=100, font=self.default_font).pack(side="left", padx=5, pady=0)
            
     def get_foreign_key_value(self, table_name, field, id):
         if table_name=="convention":
@@ -530,7 +540,7 @@ class AddEditManager:
         if item_data:
             var.set(bool(item_data[self.field_positions[table_name][field]]))
         checkbox = ctk.CTkCheckBox(row, text="", variable=var, font=self.default_font)
-        checkbox.pack(side="left", padx=0)
+        checkbox.pack(side="left", padx=(5,0))
         if bitable_name : self.add_item_entries[table_name][field].append(var)
         else : self.add_item_entries[table_name][field] = var
     
@@ -555,7 +565,7 @@ class AddEditManager:
             placeholder = str(item_data[self.field_positions[table_name][field]])
             if placeholder is None : placeholder = ""
             entry.insert(0, placeholder)
-        entry.pack(side="left", expand=True, fill="x", padx=0)
+        entry.pack(side="left", expand=True, fill="x", padx=(5,0))
         if bitable_name : self.add_item_entries[table_name][field].append(entry)
         else : self.add_item_entries[table_name][field] = entry
     
@@ -565,74 +575,106 @@ class AddEditManager:
             self.create_n_n_relation_field(form_frame, bitable_name, table_name, foreign_table_name, item_data)
 
     def create_n_n_relation_field(self, form_frame, bitable_name, table_name, foreign_table_name, item_data):
-        row = ctk.CTkFrame(form_frame, fg_color="purple")
-        row.pack(fill="x", pady=5, padx=5)
-        ctk.CTkLabel(row, text=table_name_to_name(foreign_table_name), width=self.ctklable_width, font=self.default_font).pack(side="left", padx=5)
-        
+        row = ctk.CTkFrame(form_frame, fg_color="transparent")
+        row.pack(fill="x", pady=5, padx=0)
+
+        label_frame = ctk.CTkFrame(row, fg_color=("gray81", "gray19"))
+        label_frame.pack(side="left", anchor="n", padx=5, pady=5)
+        label = self.utils.table_name_to_name(foreign_table_name)
+        ctk.CTkLabel(label_frame, text=label, width=self.ctklable_width, font=self.default_font).pack(padx=2, pady=2)
+
         self.add_item_entries[bitable_name] = {}
         fields = list(self.field_positions[bitable_name].keys())
         for field in fields:
-            self.add_item_entries[bitable_name][field]= []
+            self.add_item_entries[bitable_name][field] = []
 
         # Create a container for the entries
-        entries_container = ctk.CTkFrame(form_frame, fg_color="yellow", height=0)
-        entries_container.pack(fill="x", pady=2, padx=(self.ctklable_width+15, 5))
+        entries_plus_container = ctk.CTkFrame(row, fg_color="transparent")
+        entries_plus_container.pack(side="left", fill="x", expand=True, padx=(5,0), pady=0)
         
+        entries_container = ctk.CTkFrame(entries_plus_container, fg_color="transparent")
+        entries_container.pack(side="top", fill="x", expand=True, padx=0, pady=0)
+
         if item_data:
             related_items = self.get_related_items(table_name, foreign_table_name, item_data[0])
-            for related_item in related_items:
-                self.create_n_n_entry(entries_container, bitable_name, foreign_table_name, related_item)
-        
+            if related_items == []:
+                self.create_n_n_entry(entries_container, bitable_name, foreign_table_name)
+            else:
+                for related_item in related_items:
+                    self.create_n_n_entry(entries_container, bitable_name, foreign_table_name, related_item)
+
         # Ajout d'un bouton pour créer une nouvelle entrée
-        ctk.CTkButton(row, text="+", width=30, command=lambda: self.create_n_n_entry(entries_container, bitable_name, foreign_table_name)).pack(side="left", padx=0)
+        ctk.CTkButton(entries_plus_container, text="+", width=35, font=self.default_font, command=lambda: self.create_n_n_entry(entries_container, bitable_name, foreign_table_name)).pack(side="top", anchor="w", padx=(5,0), pady=0)
 
     def create_n_n_entry(self, container, bitable_name, foreign_table_name, related_item=None):
-        new_container = ctk.CTkFrame(container)
-        new_container.pack(fill="x", pady=2)
+        new_container = ctk.CTkFrame(container, fg_color=("gray89", "gray11"))
+        new_container.pack(fill="x", pady=(0,10), padx=(0,5))
+
+        minus_frame = ctk.CTkFrame(new_container, fg_color="transparent", corner_radius=8)
+        minus_frame.pack(side="left", anchor="n", pady=0)
+
+        ctk.CTkButton(minus_frame, text="-", width=35, font=self.default_font, command=lambda: self.remove_n_n_entry(new_container, bitable_name, foreign_table_name, entry)).pack(side="left", padx=(5,0), pady=5)
         
-        new_row = ctk.CTkFrame(new_container)
-        new_row.pack(fill="x", pady=2)
+        secondary_entry_frame = ctk.CTkFrame(new_container, fg_color="transparent", corner_radius=8)
+        secondary_entry_frame.pack(side="left", fill="x", pady=0, expand=True)
+
+        row = ctk.CTkFrame(secondary_entry_frame, fg_color="transparent")
+        row.pack(fill="x", pady=0, padx=0)
         
-        entry = self.button_manager.create_cbbx_from_table_name(new_row, foreign_table_name, all_item=False)
-        entry.pack(side="left", expand=True, fill="x", padx=0)
-        
+        label_frame = ctk.CTkFrame(row, fg_color=("gray81", "gray19"))
+        label_frame.pack(side="left", anchor="n", padx=5, pady=5)
+        label = self.utils.table_name_to_name(foreign_table_name)
+        ctk.CTkLabel(label_frame, text=label, width=self.ctklable_width, font=self.default_font).pack(padx=2, pady=2)
+
+        value_frame = ctk.CTkFrame(row, fg_color="transparent")
+        value_frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
+        entry = self.button_manager.create_cbbx_from_table_name(value_frame, foreign_table_name, all_item=False)
+        entry.pack(side="top", expand=True, fill="x", padx=0, pady=0)
+        ctk.CTkButton(row, text="Edit", command= lambda : self.show_artist_table(second_page=self.utils.table_name_to_name(foreign_table_name)), width=100, font=self.default_font).pack(side="left", padx=(0,5), pady=0)
+
+
         if related_item:
             id_value, value = related_item[0], related_item[1]
             entry.set(value)
             entry.selected_id = id_value
-            
+
             fields = list(self.field_positions[bitable_name].keys())
             for field in fields:
                 if not self.utils.is_bitable_key(bitable_name, field):
-                    self.create_field(new_container, bitable_name, field, related_item[2:], bitable_name=True)
-        
+                    self.create_field(secondary_entry_frame, bitable_name, field, related_item[2:], bitable_name=True)
         else:
             fields = list(self.field_positions[bitable_name].keys())
             for field in fields:
                 if not self.utils.is_bitable_key(bitable_name, field):
-                    self.create_field(new_container, bitable_name, field, None, bitable_name=True)
-        
+                    self.create_field(secondary_entry_frame, bitable_name, field, None, bitable_name=True)
+
         self.add_item_entries[bitable_name][f"id_{foreign_table_name}"].append(entry)
-        
-        ctk.CTkButton(new_container, text="-", width=30, command=lambda: self.remove_n_n_entry(new_container, bitable_name, foreign_table_name, entry)).pack(side="left", padx=0)
-        
+
         return entry
 
     def remove_n_n_entry(self, row, bitable_name, foreign_table_name, entry):
+        # Supprimer l'entrée de la liste
         index = self.add_item_entries[bitable_name][f"id_{foreign_table_name}"].index(entry)
         for field in self.add_item_entries[bitable_name].keys():
             table_name = self.utils.get_foreign_table_name(bitable_name, foreign_table_name)
             if not self.utils.is_primary_key(table_name, field):
                 self.add_item_entries[bitable_name][field].pop(index)
         
+        # Supprimer le widget row
+        parent_frame = row.master  # Obtenir le frame parent
         row.destroy()
+        
+        # Vérifier si le parent n'a plus d'enfants
+        remaining_children = parent_frame.winfo_children()
+        if not remaining_children:  # Si plus aucun enfant
+            parent_frame.destroy()  # Supprimer le frame parent
 
     def create_action_buttons(self, table_name, id=None):
         button_frame = ctk.CTkFrame(self.frame_main_content)
         button_frame.pack(pady=10)
         
         action = "Update" if id else "Add"
-        ctk.CTkButton(button_frame, text=f"{action} {table_name_to_name(table_name)}", 
+        ctk.CTkButton(button_frame, text=f"{action} {self.utils.table_name_to_name(table_name)}", 
                     command=lambda: self.handle_button_action(table_name, id), 
                     font=self.font_button).pack(side="left", padx=10)
 
@@ -648,7 +690,7 @@ class AddEditManager:
                         font=self.font_button, width=30).pack(side="left", padx=5)
 
             ctk.CTkButton(self.frame_button, text=f"Del", 
-                        fg_color="red", command=lambda: self.delete_and_actualize(table_name, id), 
+                        fg_color="brown", command=lambda: self.delete_and_actualize(table_name, id), 
                         font=self.font_button).pack(side="right", padx=10)
 
     def handle_button_action(self, table_name, id):
@@ -888,7 +930,7 @@ class AddEditManager:
     def delete_and_actualize(self, table_name, id):
         # Créer une fenêtre de dialogue de confirmation avec boutons "Yes" et "No"
         dialog = self.ui_manager.show_popup_message(
-            message=f"Are you sure you want to delete {table_name_to_name(table_name)}?",
+            message=f"Are you sure you want to delete {self.utils.table_name_to_name(table_name)}?",
             title="Deletion Warning!",
             icon="warning",  # This could also be 'warning' or custom icon
             option_1="Yes",
@@ -904,26 +946,33 @@ class AddEditManager:
             try:
                 table = self.db_manager.get_table(table_name)
                 table.delete({f"id_{table_name}": id})
-                
-                self.show_temporary_message(f"{table_name_to_name(table_name)} deleted successfully!", return_to=lambda : self.navigate_to_id(table_name, id, direction="backward", update=False))
+                            
+                self.ui_manager.show_popup_message(
+                    message=f"{self.utils.table_name_to_name(table_name)} deleted successfully!",
+                    title="Success",
+                    icon="check",
+                    fg_color="green",
+                    delay=1500,
+                    return_to=lambda : self.navigate_to_id(table_name, id, direction="backward", update=False)
+                )
             
             except Exception as e:
-                self.show_temporary_message(f"Error during deletion: {str(e)}", color="red", return_to=lambda : self.show_edit_item(table_name, id))
+                self.ui_manager.show_popup_message(
+                    message=f"Error during deletion: {str(e)}",
+                    title="Error",
+                    icon="cancel",
+                    fg_color="brown",
+                    delay=2000,
+                )
         else:
-            self.show_temporary_message("Deletion canceled", color="gray", return_to=lambda : self.show_edit_item(table_name, id))
-
-    def show_temporary_message(self, message, return_to=None, color="blue"):
-        self.ui_manager.clear_main_content()
-        message_frame = ctk.CTkFrame(self.frame_main_content, corner_radius=10)
-        message_frame.pack(expand=True, padx=20, pady=20)
-        ctk.CTkLabel(message_frame, text=message, font=self.font_title, text_color=color).pack(padx=20, pady=20)
-        
-        if return_to is None:
-            return_to = self.navigation_manager.go_back
-
-        self.master.after(1500, return_to)
-
-
+            self.ui_manager.show_popup_message(
+                message=f"Deletion canceled",
+                title="Canceled",
+                icon="cancel",
+                fg_color="grey",
+                delay=2000,
+            )
+            
     def select_work(self, table_name, field):
         filetypes_string = " ".join(f"*{ext}" for ext in self.ui_manager.valid_extensions)
         file_path = filedialog.askopenfilename(filetypes=[("Work files", filetypes_string)])
@@ -1037,7 +1086,7 @@ class AddEditManager:
             dropdown_in_frame=True
         )
         self.entry.pack(pady=5, padx=10)
-        self.entry.set(f"Edit {table_name_to_name(table_name_of_work)}")
+        self.entry.set(f"Edit {self.utils.table_name_to_name(table_name_of_work)}")
     
     def edit_text_from_cbbx(self, frame, query):
         L_id_artist, L_artist = [], []
@@ -1059,7 +1108,7 @@ class AddEditManager:
             dropdown_height=350
         )
         self.entry.pack(pady=5, padx=10)
-        self.entry.set(f"Edit {table_name_to_name(table_name_of_work)}")     
+        self.entry.set(f"Edit {self.utils.table_name_to_name(table_name_of_work)}")     
 
 
 class DisplayManager:
@@ -1081,17 +1130,35 @@ class DisplayManager:
     def show_display_item(self, table_name, query, params, all_cbbx_table_name, all_entry_condition, is_work=False, **kwargs):
         self.ui_manager.clear()
         self.ui_manager.classical_display()
-        self.ui_manager.title(f"Display {table_name_to_name(table_name)}")
+        self.ui_manager.title(f"Display {self.utils.table_name_to_name(table_name)}")
         
         self.frame_main_content = self.ui_manager.frame_main_content
         
         def update():
             return self.update_display(table_name, query, params, all_cbbx, all_entry, scroll_frame, cols_entry, is_work, **kwargs)
         
-        row_frame, cols_entry, scroll_frame = self._create_display_layout(update)
-
+        row_frame, cols_entry, scroll_frame = self._create_display_layout(update, is_work)
+        
+        if not is_work:
+            # print(query)
+            table_name_key = f"id_{table_name}"       
+            if "ORDER BY " in query: item_to_split = "ORDER BY "
+            if "GROUP BY " in query: item_to_split = "GROUP BY "
+            query_order = query.split(item_to_split)
+            condition = f"( ? IS NULL OR ? = 'ALL' OR {table_name}.{table_name_key} = ? )"
+            params = 3*[table_name_key] + list(params)
+            params = tuple(params)
+            
+            query = query_order[0]
+            if "WHERE" in query:
+                query_add = " AND "
+            else : query_add = " WHERE "
+            query += query_add + condition + item_to_split + query_order[1]
+            
+            all_cbbx_table_name += [table_name]
+            # print(query)
+        
         all_cbbx, all_entry = self._create_dynamic_layout(row_frame, all_cbbx_table_name, all_entry_condition)
-
         update()
         self.master.bind("<Button-1>", lambda event: self.tk_manager.destroy_all_tooltips())
 
@@ -1101,8 +1168,8 @@ class DisplayManager:
         current_row_frame = initial_frame
 
         def create_new_row():
-            new_row_frame = ctk.CTkFrame(self.frame_main_content)
-            new_row_frame.pack(side="top", fill="x", padx=5, pady=0)
+            new_row_frame = ctk.CTkFrame(self.frame_main_content, fg_color="transparent")
+            new_row_frame.pack(side="top", fill="x", padx=5, pady=(0,5))
             return new_row_frame
 
         def will_overflow(widget):
@@ -1110,9 +1177,9 @@ class DisplayManager:
             return total_width > self.master.winfo_width() - 20
 
         for table_name_cbbx in all_cbbx_table_name:
-            label = ctk.CTkLabel(current_row_frame, text=f"{table_name_to_name(table_name_cbbx)}:", font=self.default_font)
+            label = ctk.CTkLabel(current_row_frame, text=f"{self.utils.table_name_to_name(table_name_cbbx)}:", font=self.default_font)
             cbbx = self.button_manager.create_cbbx_from_table_name(current_row_frame, table_name_cbbx, width=200, pack=False, all_item=True)
-
+           
             label.pack(side="left", padx=5)
             cbbx.pack(side="left", padx=5, fill="x", expand=True)
             
@@ -1123,7 +1190,7 @@ class DisplayManager:
                 current_row_frame = create_new_row()
                 label.destroy()
                 cbbx.destroy()
-                label = ctk.CTkLabel(current_row_frame, text=f"{table_name_to_name(table_name_cbbx)}:", font=self.default_font)
+                label = ctk.CTkLabel(current_row_frame, text=f"{self.utils.table_name_to_name(table_name_cbbx)}:", font=self.default_font)
                 cbbx = self.button_manager.create_cbbx_from_table_name(current_row_frame, table_name_cbbx, width=200, pack=False, all_item=True)
                 
                 label.pack(side="left", padx=5)
@@ -1167,17 +1234,18 @@ class DisplayManager:
 
         return all_cbbx, all_entry
 
-    def _create_display_layout(self, update):
-        top_frame = ctk.CTkFrame(self.frame_main_content)
-        top_frame.pack(side="top", fill="x", padx=5, pady=0)
+    def _create_display_layout(self, update, is_work):
+        top_frame = ctk.CTkFrame(self.frame_main_content, fg_color="transparent")
+        top_frame.pack(side="top", fill="x", padx=10, pady=0)
 
         update_button = ctk.CTkButton(top_frame, text="Update", command=update, font=self.font_button)
         update_button.pack(side="left", padx=(0, 5))
 
         ctk.CTkLabel(top_frame, text="Nb column:", font=self.default_font).pack(side="left", padx=5)
         cols_entry = ctk.CTkEntry(top_frame, width=50, font=self.default_font)
+        nb_column = "4" if is_work else "5"
         cols_entry.pack(side="left", padx=5)
-        cols_entry.insert(0, "4")
+        cols_entry.insert(0, nb_column)
 
         scroll_frame = ctk.CTkScrollableFrame(self.frame_main_content)
         scroll_frame.pack(side="bottom", fill="both", expand=True)
@@ -1196,7 +1264,6 @@ class DisplayManager:
 
         for label, entry in all_entry.items():
             query = query.replace("ORDER", f"AND {table_name}.{label.lower()}{entry.get()} ORDER")
-        print(query, tuple(true_params))
         items = self.db_manager.cursor.execute(query, tuple(true_params)).fetchall()
         main_grid, extra_items, max_width = self._update_helper(items, nb_cols, scroll_frame)
 
@@ -1319,30 +1386,35 @@ class DisplayManager:
             display_row(extra_media, fixed_height=row_height)
 
     def _display_text_grid(self, main_grid, extra_items, max_width, nb_cols, scroll_frame, table_name, **kwargs):
-        frames = [ctk.CTkFrame(scroll_frame) for _ in range(nb_cols)]
-        for frame in frames:
-            frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
+        container = ctk.CTkFrame(scroll_frame, fg_color="transparent")
+        container.grid(row=0, column=0, sticky="nsew")
+        scroll_frame.grid_rowconfigure(0, weight=1)
+        scroll_frame.grid_columnconfigure(0, weight=1)
 
-        def display_row(items):
-            for index_col, item_data in enumerate(items):
-                row = ctk.CTkFrame(frames[index_col], fg_color="transparent")
-                row.pack(fill="x", padx=0, pady=5)
-                label = ctk.CTkLabel(row, text=item_data[1], font=self.default_font, wraplength=200)
-                label.pack(side="left", padx=5, fill="x", expand=True)
+        for col in range(nb_cols):
+            container.grid_columnconfigure(col, weight=1, uniform="col")
+
+        def display_row(items, row_index):
+            for col_index, item_data in enumerate(items):
+                frame = ctk.CTkFrame(container, fg_color=("gray85", "gray15"), corner_radius=8)
+                frame.grid(row=row_index, column=col_index, padx=5, pady=5, sticky="nsew")
+                
+                label = ctk.CTkLabel(frame, text=item_data[1], font=self.default_font)
+                label.pack(fill="both", expand=True)
 
                 self._apply_text_interaction(item_data, label, table_name, **kwargs)
 
-        for row in main_grid:
-            display_row(row)
+        for row_index, row in enumerate(main_grid):
+            display_row(row, row_index)
 
         if extra_items:
-            display_row(extra_items)
-           
+            display_row(extra_items, len(main_grid))
+                   
     def _apply_work_interaction(self, img_data, label, table_name, **kwargs):
         if kwargs.get("mouse_over", True):
-            self.tk_manager.m_mouse_over(img_data[3], img_data[0], label, table_name, self.tk_manager.show_toolkit, self.tk_manager.hide_toolkit)
+            self.tk_manager.m_mouse_over(img_data[3], img_data[0], label, table_name, self.tk_manager.show_toolkit, self.tk_manager.hide_toolkit, relative_path=img_data[2])
         elif kwargs.get("click_callback", True):
-            self.tk_manager.click_callback(img_data[0], label, table_name)
+            self.tk_manager.click_callback(img_data[0], label, table_name, relative_path=img_data[2])
 
     def _apply_text_interaction(self, item_data, label, table_name, **kwargs):
         if kwargs.get("mouse_over", True):
@@ -1354,12 +1426,13 @@ class DisplayManager:
     def show_display_work(self, **kwargs):
         table_name = "work"
         all_foreign_key = self.utils.get_all_foreign_key(table_name)
+        bitables = self.utils.get_related_bitables(table_name)
         query = """
             SELECT work.id_work, work.id_artist, work.work, artist.artist
             FROM work
             WHERE work.work IS NOT NULL
             """
-        query, params, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key)
+        query, params, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key, bitables)
         query += "ORDER BY work.id_work DESC"
         all_entry_condition = {}
         
@@ -1396,8 +1469,8 @@ class DisplayManager:
     def show_display_artist(self, **kwargs):
         table_name = "artist"
         query = """ 
-            SELECT a.id_artist, a.artist, i.work
-            FROM artist a
+            SELECT artist.id_artist, artist.artist, i.work
+            FROM artist
             LEFT JOIN (
                 SELECT id_artist, work, id_work
                 FROM work i1
@@ -1412,8 +1485,8 @@ class DisplayManager:
                     WHERE i3.id_artist = i1.id_artist
                     AND i3.rating = i1.rating
                 )
-            ) i ON a.id_artist = i.id_artist
-            ORDER BY a.artist
+            ) i ON artist.id_artist = i.id_artist
+            ORDER BY artist.artist
         """
         params = ()
         all_cbbx_table_name = []
@@ -1475,6 +1548,7 @@ class ToolkitManager:
         self.ui_manager = ui_manager
         self.add_edit_manager = add_edit_manager
         self.active_tooltips = []
+        self.base_path = current_directory
         
     def fade_in_tooltip(self, tooltip, alpha=0.0):
         if tooltip in self.active_tooltips:
@@ -1514,63 +1588,139 @@ class ToolkitManager:
     def hide_toolkit(self, event):
         self.destroy_all_tooltips()
 
-    def m_mouse_over(self, item_to_show, item_to_mouse_over, label_to_bind, table_name, m_show, m_hide, **kwargs):
+    def m_mouse_over(self, item_to_show, item_to_mouse_over, label_to_bind, table_name, m_show, m_hide, relative_path=None, **kwargs):
         label_to_bind.bind("<Enter>", lambda event : m_show(event, item_to_show))
         label_to_bind.bind("<Leave>", m_hide)
         if kwargs.get("click_callback", True):
-            label_to_bind.bind("<Button-1>", lambda event : self.navigation_manager.navigate_to(self.add_edit_manager.show_edit_item, table_name, item_to_mouse_over))
+            self.click_callback(item_to_mouse_over, label_to_bind, table_name, relative_path=relative_path)
 
-    def click_callback(self, item_to_mouse_over, label_to_bind, table_name):
-            label_to_bind.bind("<Button-1>", lambda event : self.navigation_manager.navigate_to(self.add_edit_manager.show_edit_item, table_name, item_to_mouse_over))
-
+    def click_callback(self, item_to_mouse_over, label_to_bind, table_name, relative_path=None):
+        label_to_bind.bind("<Button-1>", lambda event: self.navigation_manager.navigate_to(self.add_edit_manager.show_edit_item, table_name, item_to_mouse_over))
+        
+        if relative_path:
+            def open_image(event):
+                if event.num == 2:  # 2 correspond au clic de la molette
+                    file_path = os.path.join(self.base_path, relative_path)
+                    if os.path.exists(file_path):
+                        try:
+                            work = Image.open(file_path)
+                            work.show()  # Ceci ouvrira l'image avec le visualiseur par défaut
+                        except Exception as e:
+                            print(f"Erreur lors de l'ouverture de l'image: {e}")
+                    else:
+                        print(f"Le fichier {file_path} n'existe pas.")
+            
+            label_to_bind.bind("<Button-2>", open_image)
 
 class UIManager:
     def __init__(self, master, navigation_manager, db_manager, show_choose_db):
         self.master = master
         self.navigation_manager = navigation_manager
         self.db_manager = db_manager
-        ctk.set_appearance_mode("dark")
-        ctk.set_default_color_theme("blue")
-        self.font_title = ("Helvetica", 50)
-        self.font_button = ("Helvetica", 35)
-        self.fg_color = ctk.ThemeManager.theme["CTk"]["fg_color"]
-        self.default_font = ("Helvetica", 24)   
         self.valid_extensions = ['.jpg', '.png', '.jpeg', '.gif', '.bmp', '.webp', '.mp4']
         self.show_choose_db = show_choose_db
 
         self.master = master
 
+        self.enter_increment = 1  # Start in fullscreen mode (state 1)
         initial_geometry = "1000x600"
         self.master.geometry(initial_geometry)
+        self.master.attributes('-fullscreen', True)  # Start in fullscreen
         
-        self.master.attributes('-fullscreen', True)
-        self.master.bind("<Escape>", lambda event: self.exit_fullscreen(initial_geometry))
+        self.master.bind("<Escape>", self.handle_escape)
+        self.master.bind("<Return>", self.handle_enter)
 
-    def classical_display(self, scrollable_frame : int=False): 
-        self.frame_top_frame = ctk.CTkFrame(self.master, height=75, fg_color="blue")
-        self.frame_top_frame.pack(side="top", fill="x", padx=5, pady=0)
+        ctk.set_appearance_mode("light")
+        ctk.set_default_color_theme("blue")
+        ctk.set_widget_scaling(1)
+        self.font_title = ("Helvetica", 50)
+        self.font_button = ("Helvetica", 35)
+        self.fg_color = ctk.ThemeManager.theme["CTk"]["fg_color"]
+        self.default_font = ("Helvetica", 24)
+
+    def handle_enter(self, event):
+        self.enter_increment = min(self.enter_increment + 1, 2)
+        self.update_window_state()
+
+    def handle_escape(self, event):
+        self.enter_increment = max(self.enter_increment - 1, 0)
+        self.update_window_state()
+
+
+    def update_window_state(self):
+        # Always ensure fullscreen state is correct first
+        if self.enter_increment >= 1:
+            self.master.attributes('-fullscreen', True)
+        else:
+            self.master.attributes('-fullscreen', False)
+            self.master.geometry("1000x600")
+
+        try:
+            # First, unpack both frames if they exist
+            try:
+                self.frame_top_frame.pack_forget()
+            except AttributeError:
+                pass
+                
+            try:
+                self.frame_main_content.pack_forget()
+            except AttributeError:
+                pass
+
+            # State 0: Window mode
+            if self.enter_increment == 0:
+                self.frame_top_frame.configure(height=90)
+                self.frame_top_frame.pack(side="top", fill="x", padx=15, pady=(15,0))
+                self.frame_main_content.pack(side="top", fill="both", expand=True, padx=15, pady=(10,15))
+
+            # State 1: Fullscreen
+            elif self.enter_increment == 1:
+                self.frame_top_frame.configure(height=90)
+                self.frame_top_frame.pack(side="top", fill="x", padx=15, pady=(15,0))
+                self.frame_main_content.pack(side="top", fill="both", expand=True, padx=15, pady=(10,15))
+
+            # State 2: Only main content
+            elif self.enter_increment == 2:
+                self.frame_top_frame.configure(height=0)
+                self.frame_main_content.pack(side="top", fill="both", expand=True, padx=15, pady=(10,15))
+
+        except AttributeError:
+            # If frames don't exist yet, just maintain fullscreen state
+            pass
+
+    def classical_display(self, scrollable_frame: int = False): 
+        self.frame_top_frame = ctk.CTkFrame(self.master, height=90)
+        self.frame_top_frame.pack(side="top", fill="x", padx=15, pady=(15,0))
         self.frame_top_frame.pack_propagate(False)  
         
         self.frame_home_width = 250
-        self.frame_home = ctk.CTkFrame(self.frame_top_frame, fg_color="orange", width=self.frame_home_width)
-        self.frame_home.pack(side="left", padx=5, pady=0)
+        self.frame_home = ctk.CTkFrame(self.frame_top_frame, width=self.frame_home_width, fg_color="transparent")
+        self.frame_home.pack(side="left", padx=10, pady=0)
         self.frame_home.pack_propagate(False)  
         
-        self.frame_button = ctk.CTkFrame(self.frame_top_frame, fg_color="pink", width=self.frame_home_width)
-        self.frame_button.pack(side="right", padx=5, pady=0)
+        self.frame_button = ctk.CTkFrame(self.frame_top_frame, width=self.frame_home_width, fg_color="transparent")
+        self.frame_button.pack(side="right", padx=10, pady=0)
         self.frame_button.pack_propagate(False)  
         
-        self.frame_title = ctk.CTkFrame(self.frame_top_frame, height=75)
-        self.frame_title.pack(fill="x", padx=5, pady=0)
+        self.frame_title = ctk.CTkFrame(self.frame_top_frame, width=600, height=90)
+        self.frame_title.pack(padx=20, pady=8)
         self.frame_title.pack_propagate(False)  
         
-        if scrollable_frame : self.frame_main_content = ctk.CTkScrollableFrame(self.master)
-        else : self.frame_main_content = ctk.CTkFrame(self.master)
-        self.frame_main_content.pack(side="top", fill="both", expand=True, padx=5, pady=5)
+        if scrollable_frame:
+            self.frame_main_content = ctk.CTkScrollableFrame(self.master)
+        else:
+            self.frame_main_content = ctk.CTkFrame(self.master)
+        self.frame_main_content.pack(side="top", fill="both", expand=True, padx=15, pady=(10,15))
 
-    def exit_fullscreen(self, geometry):
+        # Initialize window state based on current enter_increment
+        self.update_window_state()
+    def enter_fullscreen(self):
+        self.master.attributes('-fullscreen', True)
+        self.is_fullscreen = True
+
+    def exit_fullscreen(self, event=None):
         self.master.attributes("-fullscreen", False)
-        self.master.geometry(geometry)
+        self.is_fullscreen = False
         
     def clear(self):
         for widget in self.master.winfo_children():
@@ -1593,11 +1743,13 @@ class UIManager:
   
     def title(self, text):
         ctk.CTkLabel(self.frame_title, text=text, font=self.font_title).pack(pady=10)
-        ctk.CTkButton(self.frame_home, text="DB", command=lambda : self.show_choose_db(), font=self.font_button, fg_color="brown", corner_radius=20, width = self.frame_home_width/2-2).pack(side="left", fill="both", expand=True, padx=(0,2))
-        ctk.CTkButton(self.frame_home, text="Back", command=lambda : self.navigation_manager.go_back(), font=self.font_button, fg_color="brown", corner_radius=20, width = self.frame_home_width/2-2).pack(side="left", fill="both", expand=True, padx=(2,0))
+        ctk.CTkButton(self.frame_home, text="DB", command=lambda : self.show_choose_db(), font=self.font_button, corner_radius=20, width = self.frame_home_width/2-2).pack(side="left", fill="both", expand=True, padx=(0,2), pady=5)
+        ctk.CTkButton(self.frame_home, text="Back", command=lambda : self.navigation_manager.go_back(), font=self.font_button, corner_radius=20, width = self.frame_home_width/2-2).pack(side="left", fill="both", expand=True, padx=(2,0), pady=5)
 
-    def show_popup_message(self, delay=None, **kwargs):
+    def show_popup_message(self, delay=None, return_to=None, **kwargs):
         dialog = CustomPopupMessagebox(self.default_font, delay=delay, **kwargs)
+        if return_to is not None:
+            self.master.after(1500, return_to)
         return dialog
 
 
@@ -1654,6 +1806,10 @@ class Utils:
 
     def get_foreign_table_name(self, bitable_name, table_name):
         return bitable_name.replace("__", "").replace(table_name, "")
+    
+    def table_name_to_name(self, table_name):
+        name = table_name.replace("_"," ")
+        return name.title()
         
 
 class DatabaseManager:

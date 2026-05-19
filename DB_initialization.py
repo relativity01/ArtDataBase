@@ -468,32 +468,32 @@ class artist:
         return [schema, conditions, types]
 
     def import_values(self):         
-        L_to_draw = ['No', 'Chara Design', "Simple", "Exercise", "FOV"]
+        L_to_draw = ['No', 'Chara Design', "Simple", "Exercise", "FOV", "Complete"]
         dictio = {'to_draw' : L_to_draw}
         self.helper.loop_insert (self.db_path, 'to_draw', dictio)
         
         # ambiance
-        L_ambiance = ['Surreal', 'Mysterious', 'Calm', 'Dark', 'Death', 'Strange', 'Fantasy', 'Creepy', 'Dystopian', 'Soothing', 'Dramatic', 'Ephemeral', 'Optimistic', 'Enigmatic', 'Chaotic', 'Dreamy', 'Cold', 'Energetic', 'Nostalgic']
+        L_ambiance = ['Mysterious', 'Calm', 'Dark', 'Strange', 'Fantasy', 'Creepy', 'Joyful', 'Chaotic', 'Cold', 'Futuristic']
         dictio = {'ambiance' : L_ambiance}
         self.helper.loop_insert(self.db_path, 'ambiance', dictio)
 
         # aesthetic
-        L_aesthetic = ['Anime', 'Art Nouveau', 'Pop Art', 'Vaporwave', 'Baroque', 'Cubism', 'Retro 80s', 'Futuristic', 'Minimalist', 'Grunge', 'Art Deco', 'Pixel Art', 'Renaissance', 'Impressionism', 'Expressionism', 'Surrealism', 'Gothic']
+        L_aesthetic = ['Lineart', 'bicolore', 'Anime', 'Art Nouveau', 'Pop Art', 'Vaporwave', 'Retro 80s', 'Minimalist', 'Grunge', 'Art Deco', 'Pixel Art', 'Surrealism', 'Gothic']
         dictio = {'aesthetic' : L_aesthetic}
         self.helper.loop_insert(self.db_path, 'aesthetic', dictio)
 
         # subject
-        L_subject = ['Portrait', 'Urban landscape', 'Natural landscape', 'Fantasy creature', 'Animals', 'Robotics', 'Architecture', 'Vehicles', 'Heroic character', 'Fantasy character', 'Action scene', 'Daily life scene', 'Still life', 'Flora', 'Fauna', 'Machines', 'Cosmic', 'Ritual/Ceremony', 'Combat', 'Technology']
+        L_subject = ['Character', 'Animals', 'Flora', 'Natural landscape', 'Urban landscape', 'Machines', 'Vehicles', 'Architecture', 'Cosmic', 'Daily life', 'Action scene', 'Ritual/Ceremony']
         dictio = {'subject' : L_subject}
         self.helper.loop_insert(self.db_path, 'subject', dictio)
 
         # techniques
-        L_techniques = ['Lineart', 'Digital Painting', 'Cell Shading', 'Watercolor', 'Sketch', 'Ink', 'Collage', 'Pixel Art', '3D Sculpture', 'Engraving', 'Pastel', 'Pencil', 'Acrylic', 'Gouache', 'Vector', 'Print/Screen printing']
+        L_techniques = ['Digital Painting', 'Cell Shading', 'Watercolor', 'Sketch', 'Ink', 'Compilation/Collage', '3D Sculpture', 'Engraving', 'Pastel', 'Pencil', 'Acrylic', 'Gouache']
         dictio = {'techniques' : L_techniques}
         self.helper.loop_insert(self.db_path, 'techniques', dictio)
 
         # univers
-        L_univers = ['Cyberpunk', 'Steampunk', 'Fantasy', 'Science-fiction', 'Post-apocalyptic', 'Uchronia', 'Dystopia', 'Western futurist', 'Heroic Fantasy']
+        L_univers = ['Cyberpunk', 'Steampunk', 'Fantasy', 'Science-fiction', 'Post-apocalyptic', 'Uchronia', 'Dystopia', 'Western', 'Heroic Fantasy']
         dictio = {'univers' : L_univers}
         self.helper.loop_insert(self.db_path, 'univers', dictio)
         
