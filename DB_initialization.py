@@ -508,6 +508,7 @@ class artist:
         conditions["convention"]["website"] = "(url)"
         conditions["artist__site"]["website"] = "(url)"
         conditions["artist"]["linktree"] = "(url)"
+        conditions["artist"]["to_buy"] = "(url)"
         conditions["convention"]["date"] = "(YYYY-MM-DD)"
         return [schema, conditions, types]
 

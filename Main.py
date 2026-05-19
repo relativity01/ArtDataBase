@@ -22,7 +22,7 @@ utils_directory = os.path.join(current_directory, "Utils")
 sys.path.insert(1, utils_directory)
 sys.path.insert(1, current_directory)
 
-### TODO top priority fill poster size
+### TODO top priority Patreon, twitch, youtube or other to buy
 ### TODO long term : query pour verif si pas de pb genre (enc cours pour vrai faux)
 ### TODO optimiser
 ### TODO create a code that fill the id void  (no more 1->3->9 ...) berefull with bitable
@@ -255,7 +255,7 @@ class Main:
             "Work without Path": lambda: self.display_manager.show_work_without_path(mouse_over=False, click_callback=True),
             "Work without Path but URL": lambda: self.display_manager.show_work_without_path_but_url(mouse_over=False, click_callback=True),
             "Work without Path but insta URL": lambda: self.display_manager.show_work_without_path_but_insta_url(mouse_over=False, click_callback=True),
-            "Work without Path but no insta URL": lambda: self.display_manager.show_work_without_path_but_no_insta_url(mouse_over=False, click_callback=True),
+            "Artist without Rating": lambda: self.display_manager.show_artist_without_rating(mouse_over=False, click_callback=True),
             "Work without Rating": lambda: self.display_manager.show_work_without_rating(mouse_over=False, click_callback=True),
         }
         
@@ -697,7 +697,7 @@ class AddEditManager:
 
             value_frame = ctk.CTkFrame(row, fg_color=("gray81", "gray19"), corner_radius=8)
             value_frame.pack(side="left", fill="both", expand=True, padx=5)
-
+            print(field)
             if self.utils.is_primary_key(table_name, field):
                 self.create_primary_key_field(value_frame, table_name, field, item_data, bitable_name=bitable_name)
             elif self.utils.is_foreign_key(table_name, field):
@@ -930,9 +930,14 @@ class AddEditManager:
         button_frame.pack(pady=10)
         
         action = "Update" if id else "Add"
-        ctk.CTkButton(button_frame, text=f"{action} {self.utils.table_name_to_name(table_name)}", 
-                    command=lambda: self.handle_button_action(table_name, id), 
-                    font=self.font_button).pack(side="left", padx=10)
+        if id : 
+            ctk.CTkButton(button_frame, text=f"{action} {self.utils.table_name_to_name(table_name)}", 
+                        command=lambda: self.handle_button_action(table_name, id), 
+                        font=self.font_button).pack(side="left", padx=10)
+        else: 
+            ctk.CTkButton(button_frame, text=f"{action} {self.utils.table_name_to_name(table_name)}", 
+                        command=lambda: self.handle_button_action(table_name, id), 
+                        font=self.font_button).pack(side="left", padx=10)
 
         ctk.CTkButton(self.frame_button, text=f"Add", width=100,
                     command=lambda: self.show_add_item(table_name), 
@@ -1055,6 +1060,9 @@ class AddEditManager:
                 for field in self.utils.field_positions[bitable_name].keys():
                     if self.utils.is_bitable_key(bitable_name, field):
                         for entry in self.add_item_entries[bitable_name][field]:
+                            if id is None : 
+                                query = f"SELECT MAX(id_{table_name}) FROM {table_name}"
+                                id = self.db_manager.cursor.execute(query).fetchone()[0] + 1
                             data[bitable_name][f"id_{table_name}"].append(id)
                             data[bitable_name][field].append(entry.get_id())
                     else :
@@ -1993,16 +2001,13 @@ class DisplayManager:
             """ 
         self.show_display_item(table_name, query, [], [], {}, **kwargs)
 
-    def show_work_without_path_but_url(self, **kwargs):
-        table_name = "work"
+    def show_artist_without_rating(self, **kwargs):
+        table_name = "artist"
         query = """
-            SELECT work.id_work, artist.artist
-            FROM work
-            JOIN artist ON work.id_artist = artist.id_artist
-            WHERE work.work IS NULL
-            and work.website IS NOT NULL
-            GROUP BY work.id_work
-            ORDER BY work.id_work
+            SELECT id_artist, artist
+            FROM artist
+            WHERE rating IS NULL
+            ORDER BY id_artist
             """ 
         self.show_display_item(table_name, query, [], [], {}, **kwargs)
 
