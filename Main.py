@@ -383,7 +383,6 @@ class AddEditManager:
         self.field_positions = self.db_manager.field_positions
         self.field_conditions = self.db_manager.field_conditions
 
-        self.add_item_entries = {}
         self.ctklable_width = 250    
         self.path = self.db_manager.path
         
@@ -395,12 +394,14 @@ class AddEditManager:
         self.frame_button = self.ui_manager.frame_button
 
     def show_add_item(self, table_name):
+        self.add_item_entries = {}
         self._show_add_edit_item()
         self.ui_manager.title(f"Add {table_name_to_name(table_name)}")
         self.create_form(table_name)
         self.create_action_buttons(table_name)
 
     def show_edit_item(self, table_name, id):
+        self.add_item_entries = {}
         self._show_add_edit_item()
         self.ui_manager.title(f"Edit {table_name_to_name(table_name)}")
         item_data = self.utils.get_item_data(table_name, id)
@@ -415,6 +416,7 @@ class AddEditManager:
         form_frame.pack(pady=20, padx=20, fill="x")
         
         fields = list(self.field_positions[table_name].keys())
+        self.add_item_entries[table_name] = {}
         for index, field in enumerate(fields):
             if not (item_data is None and index == 0):  # Skip ID field when adding
                 self.create_field(form_frame, table_name, field, item_data)
@@ -423,7 +425,7 @@ class AddEditManager:
 
     def create_field(self, form_frame, table_name, field, item_data):
         if self.utils.is_media_field(table_name, field):
-            self.create_media_field(field, item_data)
+            self.create_media_field(table_name, field, item_data)
         else:
             row = ctk.CTkFrame(form_frame)
             row.pack(fill="x", pady=5, padx=5)
@@ -444,7 +446,7 @@ class AddEditManager:
     def create_primary_key_field(self, row, table_name, field, item_data):
         entry = ctk.CTkLabel(row, text=str(item_data[self.field_positions[table_name][field]]), font=self.default_font)
         entry.pack(side="left", fill="x", padx=0)
-        self.add_item_entries[field] = entry
+        self.add_item_entries[table_name][field] = entry
 
     def create_url_field(self, row, table_name, field, item_data):
         button = self.button_manager.clickable_url(row, item_data[self.field_positions[table_name][field]])
@@ -457,8 +459,8 @@ class AddEditManager:
         if item_data:
             foreign_value = self.utils.get_foreign_key_value(foreign_table, field, item_data[self.field_positions[table_name][field]])
             entry.set_with_id(str(foreign_value))
-        entry.pack(side="left", expand=True, fill="x", padx=0)    
-        self.add_item_entries[field] = entry
+        entry.pack(side="left", expand=True, fill="x", padx=0) 
+        self.add_item_entries[foreign_table][field] = entry
         ctk.CTkButton(row, text="Edit", command= lambda : self.show_artist_table(second_page=table_name_to_name(foreign_table)), width=100, font=self.default_font).pack(side="left", padx=0, pady=0)
 
     def create_boolean_field(self, row, table_name, field, item_data):
@@ -467,77 +469,87 @@ class AddEditManager:
             var.set(bool(item_data[self.field_positions[table_name][field]]))
         checkbox = ctk.CTkCheckBox(row, text="", variable=var, font=self.default_font)
         checkbox.pack(side="left", padx=0)
-        self.add_item_entries[field] = var
+        self.add_item_entries[table_name][field] = var
     
-    def create_media_field(self, field, item_data):
+    def create_media_field(self, table_name, field, item_data):
         self.work_preview = ctk.CTkLabel(self.frame_main_content, text="No work selected", width=200, height=200, font=self.font_button)
         self.work_preview.pack(pady=10)
         
         if item_data:
-            self.selected_work_path = item_data[self.field_positions[field][field]]
-            if self.selected_work_path:
-                self.update_work_preview(self.selected_work_path)
+            selected_work_path = item_data[self.field_positions[field][field]]
+            self.add_item_entries[table_name][field] = selected_work_path
+            if selected_work_path:
+                self.update_work_preview(selected_work_path)
         
         button_frame = ctk.CTkFrame(self.frame_main_content)
         button_frame.pack(pady=10)
-        ctk.CTkButton(button_frame, text="Select Work", command=lambda: self.select_work(field), font=self.font_button).pack(side="left")
+        ctk.CTkButton(button_frame, text="Select Work", command=lambda: self.select_work(table_name, field), font=self.font_button).pack(side="left")
 
     def create_regular_field(self, row, table_name, field, item_data):
         entry = ctk.CTkEntry(row, font=self.default_font)
         if item_data:
-            placeholder = item_data[self.field_positions[table_name][field]]
+            placeholder = str(item_data[self.field_positions[table_name][field]])
             if placeholder is None : placeholder = ""
             entry.insert(0, placeholder)
         entry.pack(side="left", expand=True, fill="x", padx=0)
-        self.add_item_entries[field] = entry
+        self.add_item_entries[table_name][field] = entry
     
     def handle_n_n_relations(self, form_frame, table_name, item_data):
         for bitable_name in self.utils.get_related_bitables(table_name):
-            other_table_name = self.utils.get_other_table_name(bitable_name, table_name)
-            self.create_n_n_relation_field(form_frame, table_name, other_table_name, item_data)
+            foreign_table_name = self.utils.get_foreign_table_name(bitable_name, table_name)
+            self.create_n_n_relation_field(form_frame, bitable_name, table_name, foreign_table_name, item_data)
 
-    def create_n_n_relation_field(self, form_frame, table_name, other_table_name, item_data):
+    def create_n_n_relation_field(self, form_frame, bitable_name, table_name, foreign_table_name, item_data):
         row = ctk.CTkFrame(form_frame, fg_color="purple")
         row.pack(fill="x", pady=5, padx=5)
-        ctk.CTkLabel(row, text=table_name_to_name(other_table_name), width=self.ctklable_width, font=self.default_font).pack(side="left", padx=5)
+        ctk.CTkLabel(row, text=table_name_to_name(foreign_table_name), width=self.ctklable_width, font=self.default_font).pack(side="left", padx=5)
         
-        self.add_item_entries[other_table_name] = []
+        self.add_item_entries[foreign_table_name] = []
+        self.add_item_entries[bitable_name] = {}
+        fields = list(self.field_positions[bitable_name].keys())
+        for field in fields:
+            self.add_item_entries[bitable_name][field]= []
         
         # Create a container for the entries
         entries_container = ctk.CTkFrame(form_frame, fg_color="yellow", height=0)
         entries_container.pack(fill="x", pady=2, padx=(self.ctklable_width+15, 5))
         
         if item_data:
-            related_items = self.get_related_items(table_name, other_table_name, item_data[0])
-            for item in related_items:
-                self.create_n_n_entry(entries_container, other_table_name, item[1], item[0])
+            related_items = self.get_related_items(table_name, foreign_table_name, item_data[0])
+            for related_item in related_items:
+                self.create_n_n_entry(entries_container, bitable_name, foreign_table_name, related_item)
         
         # Ajout d'un bouton pour créer une nouvelle entrée
-        ctk.CTkButton(row, text="+", width=30, command=lambda: self.create_n_n_entry(entries_container, other_table_name)).pack(side="left", padx=0)
+        ctk.CTkButton(row, text="+", width=30, command=lambda: self.create_n_n_entry(entries_container, bitable_name, foreign_table_name)).pack(side="left", padx=0)
 
-    def create_n_n_entry(self, container, other_table_name, value=None, id_value=None):
-        new_row = ctk.CTkFrame(container)
+    def create_n_n_entry(self, container, bitable_name, foreign_table_name, related_item=None):
+        new_container = ctk.CTkFrame(container)
+        new_container.pack(fill="x", pady=2)
+        
+        new_row = ctk.CTkFrame(new_container)
         new_row.pack(fill="x", pady=2)
         
-        entry = self.button_manager.create_cbbx_from_table_name(new_row, other_table_name, all_item=False)
+        entry = self.button_manager.create_cbbx_from_table_name(new_row, foreign_table_name, all_item=False)
         entry.pack(side="left", expand=True, fill="x", padx=0)
         
-        if value and id_value:
+        if related_item:
+            id_value, value = related_item[0], related_item[1]
             entry.set(value)
             entry.selected_id = id_value
+            
+            fields = list(self.field_positions[bitable_name].keys())
+            for field in fields:
+                if not self.utils.is_bitable_key(bitable_name, field):
+                    self.create_field(new_container, bitable_name, field, related_item[2:])
         
-        self.add_item_entries[other_table_name].append(entry)
+        self.add_item_entries[foreign_table_name].append(entry)
         
-        ctk.CTkButton(new_row, text="-", width=30, command=lambda: self.remove_n_n_entry(new_row, other_table_name, entry)).pack(side="left", padx=5)
+        ctk.CTkButton(new_container, text="-", width=30, command=lambda: self.remove_n_n_entry(new_container, foreign_table_name, entry)).pack(side="left", padx=0)
         
         return entry
 
-    def remove_n_n_entry(self, row, other_table_name, entry):
-        self.add_item_entries[other_table_name].remove(entry)
-        row.destroy()
-
-    def remove_n_n_entry(self, row, other_table_name, entry):
-        self.add_item_entries[other_table_name].remove(entry)
+    def remove_n_n_entry(self, row, foreign_table_name, entry):
+        self.add_item_entries[foreign_table_name].remove(entry)
         row.destroy()
 
     def create_action_buttons(self, table_name, id=None):
@@ -602,26 +614,30 @@ class AddEditManager:
 
     def gather_form_data(self, table_name) : #-> Dict[str, Any]
         data = {table_name: {}}
-        
+        print(self.add_item_entries)
         for field in self.field_positions[table_name].keys():
             if field in self.add_item_entries and not self.utils.is_primary_key(table_name, field):
+                print(table_name, field)
                 if self.utils.is_foreign_key(table_name, field):
-                    data[table_name][field] = self.add_item_entries[field].get_id()
+                    data[table_name][field] = self.add_item_entries[table_name][field].get_id()
                 elif self.utils.is_media_field(table_name, field):
-                    data[table_name][field] = self.selected_work_path
+                    data[table_name][field] = self.add_item_entries[table_name][field]
                 elif self.utils.is_boolean_field(table_name, field):
-                    boolean_value = self.add_item_entries[field].get()
+                    boolean_value = self.add_item_entries[table_name][field].get()
                     data[table_name][field] = 1 if boolean_value else 0
                 else:
-                    data[table_name][field] = self.add_item_entries[field].get()
+                    data[table_name][field] = self.add_item_entries[table_name][field].get()
         
         for bitable_name in self.utils.get_related_bitables(table_name):
-            other_table_name = self.utils.get_other_table_name(bitable_name, table_name)
-            data[other_table_name] = {"id_" + other_table_name: [entry.get_id() for entry in self.add_item_entries[other_table_name] if entry.get()]}
+            foreign_table_name = self.utils.get_foreign_table_name(bitable_name, table_name)
+            data[foreign_table_name] = {"id_" + foreign_table_name: [entry.get_id() for entry in self.add_item_entries[foreign_table_name] if entry.get()]}
+            # for field in self.utils.field_positions[bitable_name].keys():
+            #     data[bitable_name] = {"id_" + foreign_table_name: [entry.get_id() for entry in self.add_item_entries[foreign_table_name] if entry.get()]}
         
         return data
 
     def validate_data(self, data, id):
+        print("validate data", data)
         for table_name, table_data in data.items():
             for field, value in table_data.items():
                 if value is None or value == "":
@@ -677,7 +693,9 @@ class AddEditManager:
 
     def save_data(self, table_name, data, id=None):
         for table, table_data in data.items():
-            if table == table_name:
+            if self.utils.is_bitable(table):
+                pass
+            elif table == table_name:
                 self.save_main_table_data(table, table_data, id)
             else:
                 self.save_related_table_data(table_name, table, table_data, id)
@@ -756,12 +774,12 @@ class AddEditManager:
         
         self.master.after(1500, return_to)
 
-    def select_work(self, field):
+    def select_work(self, table_name, field):
         filetypes_string = " ".join(f"*{ext}" for ext in self.ui_manager.valid_extensions)
         file_path = filedialog.askopenfilename(filetypes=[("Work files", filetypes_string)])
         if file_path:
             relative_path = os.path.relpath(file_path, self.base_path)
-            self.selected_work_path = relative_path
+            self.add_item_entries[table_name] = {field : relative_path}
             self.update_work_preview(relative_path)
             self.add_item_entries[field] = relative_path
 
@@ -815,24 +833,27 @@ class AddEditManager:
         else:
             print(f"Unsupported file format: {relative_path}")
             self.work_preview.configure(image=None, text="Unsupported file format")
+
     # Helper methods
-    def get_related_items(self, table_name, other_table_name, id):
-        bitable_name = f"{table_name}__{other_table_name}"
+    def get_related_items(self, table_name, foreign_table_name, id):
+        bitable_name = f"{table_name}__{foreign_table_name}"
         if bitable_name not in self.field_positions:
-            bitable_name = f"{other_table_name}__{table_name}"
+            bitable_name = f"{foreign_table_name}__{table_name}"
         
         query = f"""
-            SELECT {other_table_name}.id_{other_table_name}, {other_table_name}.{other_table_name}
-            FROM {other_table_name}
-            JOIN {bitable_name} ON {bitable_name}.id_{other_table_name} = {other_table_name}.id_{other_table_name}
+            SELECT {foreign_table_name}.id_{foreign_table_name}, {foreign_table_name}.{foreign_table_name}, {bitable_name}.*
+            FROM {foreign_table_name}
+            JOIN {bitable_name} ON {bitable_name}.id_{foreign_table_name} = {foreign_table_name}.id_{foreign_table_name}
             WHERE {bitable_name}.id_{table_name} = ?
-            ORDER BY {other_table_name}.{other_table_name}
+            ORDER BY {foreign_table_name}.{foreign_table_name}
         """
         
-        if other_table_name=="convention":
+        if foreign_table_name=="convention":
             query = self.get_related_items_exception(query, self.button_manager.dropdown_convention_query)
         
-        return self.db_manager.cursor.execute(query, (id,)).fetchall()
+        related_items = self.db_manager.cursor.execute(query, (id,)).fetchall()
+        
+        return related_items
     
     def get_related_items_exception(self, query, method):
         query2 = method() 
@@ -1423,6 +1444,9 @@ class Utils:
     def is_primary_key(self, table_name, field):
         return "id_" in field and table_name == field.replace("id_", "")
     
+    def is_bitable_key(self, table_name, field):
+        return "id_" in field and "__" in table_name
+    
     def is_foreign_key(self, table_name, field):
         return "id_" in field and table_name!=field.replace("id_", "")
 
@@ -1462,10 +1486,13 @@ class Utils:
         data = self.db_manager.cursor.execute(query, (id,)).fetchone()[0]
         return data
 
+    def is_bitable(self, table_name):
+        return "__" in table_name
+    
     def get_related_bitables(self, table_name):
         return [bitable for bitable in self.field_positions.keys() if table_name in bitable and '__' in bitable]
 
-    def get_other_table_name(self, bitable_name, table_name):
+    def get_foreign_table_name(self, bitable_name, table_name):
         return bitable_name.replace("__", "").replace(table_name, "")
         
 

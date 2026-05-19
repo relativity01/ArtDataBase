@@ -316,6 +316,8 @@ class artist:
                 CREATE TABLE IF NOT EXISTS artist__site (
                     id_artist INTEGER,
                     id_site INTEGER,
+                    website TEXT,
+                    importance INTEGER,
                     PRIMARY KEY (id_artist, id_site),
                     FOREIGN KEY (id_artist) REFERENCES artist(id_artist),
                     FOREIGN KEY (id_site) REFERENCES site(id_site)
@@ -438,7 +440,7 @@ class artist:
                   "Convention": "convention", "Nom Convention": "convention_name", "Oeuvre": "work", "PG": "PG", "Site": "site", "Style Oeuvre": "style"}
         fields = {"Artiste": {"Id Artiste": "id_artist", "Artiste": "artist"},
                   "Artiste - Convention": {"Id Artiste": "id_artist", "Id Convention": "id_convention"},
-                  "Artiste - Site": {"Id Artiste": "id_artist", "Id Site": "id_site"}, 
+                  "Artiste - Site": {"Id Artiste": "id_artist", "Id Site": "id_site", "Lien": "website", "Importance": "importance"}, 
                   "Artiste - Style Artiste": {"Id Artiste": "id_artist", "Id Style Artiste": "id_style"}, 
                   "Convention": {"Id Convention": "id_convention", "Date": "date", "Id Nom Convention": "id_convention_name"}, 
                   "Nom Convention": {"Id Nom Convention": "id_convention_name", "Nom": "convention_name"}, 
