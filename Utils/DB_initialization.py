@@ -27,7 +27,8 @@ from contextlib import contextmanager
 
 
 class DB_initialization:
-    def __init__(self, db_name: str, access_name=None,  import_values_from_jbdownloader_instagram=False, create_and_import_the_DB_bool=False):
+    def __init__(self, db_name: str, access_name=None,  import_values_from_jbdownloader_instagram=False, create_and_import_the_DB_bool=False, current_timestamp=None):
+        self.current_timestamp = current_timestamp
         db_directory = os.path.join(grand_parent_directory, "Ressources", db_name.replace('_', ' ').title().replace('Tv', 'TV').replace(' ', '_'))
         db_path = os.path.join(db_directory, f"{db_name}.db")
         os.makedirs(db_directory, exist_ok=True)
@@ -35,7 +36,6 @@ class DB_initialization:
         self.conn = sqlite3.connect(db_path)
         self.cursor = self.conn.cursor()
         self.helper = helper(db_path)
-        print(db_name)
         class_ = globals()[db_name.replace('_', ' ').title().replace('Tv', 'TV').replace(' ', '_')](db_path, self.helper)
         
         def initialize_the_class(class_):
@@ -43,7 +43,7 @@ class DB_initialization:
         
         def create_and_import_the_DB(class_): 
             class_.create_tables()
-            table = Table (db_path, db_name)
+            table = Table(db_path, db_name)
             if not table.value_exists():
                 access_path = os.path.join(grand_parent_directory, "Access", access_name+".accdb")
                 self.helper.create_blank_values()
@@ -62,9 +62,9 @@ def class_condition(db_name, conditions, studio=False, type=False, franchise=Fal
         
         conditions[db_name]["poster"] = ["(path)", "(!)"]
         if db_name != "novel" : conditions["image"]["image"] = ["(path)", "(!)"]
-        if db_name in ["film", "tv_series"]: conditions[db_name]["youtube_link"]= ["(path)", "(!)"]
         
         conditions[f"{db_name}__curator"]["link"] = ["(url)"]
+        if db_name in ["film", "tv_series"]: conditions[db_name]["youtube_link"]= ["(url)"]
         
         conditions[f"{db_name}__curator"]["time"] = ["(HH-MM-SS)"]
         if duration : 
@@ -153,7 +153,7 @@ def create_press_table_bitable(table_name) :
                 CREATE TABLE IF NOT EXISTS {table_name}__press (
                     id_press INTEGER,
                     id_{table_name} INTEGER DEFAULT 1,
-                    rating INTEGER,
+                    rating DECIMAL,
                     {"from_season INTEGER," if table_name=="tv_series" else "from_volume INTEGER," if table_name in ["comic", "manga", "novel"] else ""}
                     {"to_included INTEGER," if table_name in ["tv_series", "comic", "manga", "novel"] else ""}
                     PRIMARY KEY (id_press, id_{table_name}),
@@ -228,7 +228,7 @@ def create_media_table_bitable(table_name, foreign_table_list, duration=False):
     if table_name not in ["anime"] : string_dict += f'''{table_name} TEXT UNIQUE,
                     '''
     
-    if table_name in ["film", "tv_series"]: string_dict += f'''youtube_link TEXT UNIQUE,
+    if table_name in ["film", "tv_series"]: string_dict += f'''youtube_link TEXT,
                     '''
     
     if "franchise" in foreign_table_list:
@@ -241,7 +241,7 @@ def create_media_table_bitable(table_name, foreign_table_list, duration=False):
                     duration INTEGER,'''
     
     string_dict += '''
-                    release_date TEXT,
+                    release_date INTEGER,
                     to_complete BOOLEAN DEFAULT 0,
                     '''
     
@@ -306,7 +306,8 @@ def import_classical_value(access_table_name, table_name, franchise=False, studi
         fields = fields | {"Type": {"Id Type": "id_type", "Type": "type"}}
     if studio : 
         fields = fields | {"Studio": {"Id Studio": "id_studio", "Nom Studio": "studio"}}
-        if table_name in ["anime", "video_game"] : fields = fields | {f"{access_table_name} - Studio": {"Id Studio": "id_studio", f"Id {access_table_name}": f"id_{table_name}"}}
+        if table_name in ["video_game"] : fields = fields | {f"{access_table_name} - Studio": {"Id Studio": "id_studio", f"Id {access_table_name}": f"id_{table_name}"}}
+        if table_name in ["anime"] : fields[f"{access_table_name}"] = fields[f"{access_table_name}"] | {"Id Studio": "id_studio"}
     
     date_suffix = "Vu En" if access_table_name in ['Film', 'Série', 'Anime'] else "Lu En" if access_table_name in ['BD', 'Manga', 'Roman'] else "Joué En" if access_table_name == 'JV' else "Date" #else "Date" useless (just for code)
     n1_to_nn = {(access_table_name, date_suffix) : ("experienced_date", f"{table_name}__experienced_date")}
@@ -370,7 +371,14 @@ def finish_the_import(self, db_name, access_path, tables, fields, blank_value, b
                     
                     if isinstance(value, Decimal):
                         value = float(value)
-                    d[db_field] = value
+                        if table_name_access in blank_id.keys():
+                            if field_access in blank_id[table_name_access].keys():
+                                if blank_id[table_name_access][field_access] == value-1:
+                                    # blank_id_bool = True
+                                    skip_row = True
+                    if not skip_row :
+                        # print(db_field,  value)
+                        d[db_field] = value
                     
                 else:
                     # Handle regular single field case
@@ -413,12 +421,15 @@ def finish_the_import(self, db_name, access_path, tables, fields, blank_value, b
                             # print(value)
                             value=value.replace("#", "")
                             # print(value)
-                        if not skip_row :
-                            d[db_field] = value 
                         if table_name_access in blank_id.keys():
                             if field_access in blank_id[table_name_access].keys():
                                 if blank_id[table_name_access][field_access] == value-1:
-                                    blank_id_bool = True
+                                    # blank_id_bool = True
+                                    skip_row = True
+                        if not skip_row :
+                            # print(db_field,  value)
+                            d[db_field] = value 
+
             
             if d:  # Only proceed if we have data to insert
                 placeholders = ', '.join(['?' for _ in d])
@@ -511,7 +522,7 @@ def finish_the_import(self, db_name, access_path, tables, fields, blank_value, b
                 self.conn.execute(sql, (1, id_table_name_db_value[0]))
                 self.conn.commit()  
     
-class Work:
+class Artwork:
     def __init__(self, db_path: str, helper):
         self.db_path = db_path
         self.conn = sqlite3.connect(db_path)
@@ -685,7 +696,7 @@ class Anime:
         
     
     def create_tables(self): # DEFAULT 'unknown_artist'
-        tables = create_media_table_bitable(self.db_name, ["franchise", "type"])
+        tables = create_media_table_bitable(self.db_name, ["franchise", "type", "studio"])
         tables = tables | create_classical_table("type")
         
         tables = tables | {'franchise': f'''
@@ -711,7 +722,7 @@ class Anime:
         # print(tables)
 
         for table_name, create_statement in tables.items():
-            # print(create_statement)
+            print(create_statement)
             self.cursor.execute(create_statement)
         
         # self.conn.commit()
@@ -775,7 +786,7 @@ class Video_Game:
         tables = tables | create_experienced_date_table_bitable(self.db_name)
 
         for table_name, create_statement in tables.items():
-            print(create_statement)
+            # print(create_statement)
             self.cursor.execute(create_statement)
         
         self.conn.commit()

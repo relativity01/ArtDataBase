@@ -12,11 +12,12 @@ import sqlite3
 from typing import Dict, List, Tuple, Union
 
 class DB:
-    def __init__(self, db_path: str):
+    def __init__(self, db_path: str, current_timestamp=None):
         self.db_path = db_path
         self.conn = None
         self.cursor = None
         self.save_changes_db_file_path = os.path.join(os.path.dirname(db_path), "save_changes_db_file.txt")
+        self.current_timestamp = current_timestamp
         # Connect immediately upon initialization
         self.connect()
 
@@ -150,9 +151,10 @@ class DB:
         self.conn.commit()
 
 class Table(DB):
-    def __init__(self, db_path: str, table_name: str):
+    def __init__(self, db_path: str, table_name: str, current_timestamp=None):
         super().__init__(db_path)
         self.table_name = table_name
+        self.current_timestamp = current_timestamp
 
     def insert(self, data: Union[Dict, List], no_save=False, or_ignore=True):
         if isinstance(data, dict): #si pas toutes les colonnes (notamment pas l'id)
@@ -167,6 +169,7 @@ class Table(DB):
         print(query, params)
         if not no_save:
             with open(self.save_changes_db_file_path, "a", encoding="utf-8") as f:
+                if self.current_timestamp: f.write(f"Files : {self.current_timestamp} \n")
                 f.write(query)
                 f.write(f"{params}")
                 f.write("\n"+"\n")
@@ -202,6 +205,7 @@ class Table(DB):
         self.execute_query(query, params)
         
         with open(self.save_changes_db_file_path, "a", encoding="utf-8") as f:
+            if self.current_timestamp : f.write(f"Files : {self.current_timestamp} \n")
             f.write(f"Existing: {dict(zip(data.keys(), current))}\nQuery: {query}\nParams: {params}\n\n")
         
         print(query, params)
@@ -210,9 +214,11 @@ class Table(DB):
     def delete(self, conditions: Dict, no_save=False):
         where_clause = " AND ".join([f"{col} = ?" for col in conditions.keys()])
         query = f"DELETE FROM {self.table_name} WHERE {where_clause}"
+        self.execute_query(query, tuple(conditions.values()))
         print(query, tuple(conditions.values()))
         if not no_save:
             with open(self.save_changes_db_file_path, "a", encoding="utf-8") as f:
+                if self.current_timestamp : f.write(f"Files : {self.current_timestamp} \n")
                 f.write(query)
                 f.write(f"{tuple(conditions.values())}")
                 f.write("\n"+"\n")

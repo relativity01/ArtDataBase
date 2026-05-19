@@ -32,25 +32,21 @@ sys.path.insert(1, current_directory)
 
 from DB_utils import Table, DB, print_all_tables_and_columns
 
-class Dl_work():
+class Dl_artwork():
     def __init__(self, main):
         self.main = main
         
-        self.author_without_total_dl_file_path = os.path.join(parent_directory, "Ressources", "Work","author_without_total_dl.txt")
-        self.dl_completed_file_path = os.path.join(parent_directory, "Ressources", "Work","dl_completed.txt")
+        self.author_without_total_dl_file_path = os.path.join(parent_directory, "Ressources", "Artwork","author_without_total_dl.txt")
+        self.dl_completed_file_path = os.path.join(parent_directory, "Ressources", "Artwork","dl_completed.txt")
         
-        self.file_url_db = FileToUrlDB(os.path.join(parent_directory, "Ressources", "Work", "filename_to_url.db"))
+        self.file_url_db = FileToUrlDB(os.path.join(parent_directory, "Ressources", "Artwork", "filename_to_url.db"))
         
-        
-        self.site_perso_list = ["Site Perso", "Site Perso 2", "Site Perso 3", "Site Perso 4", "Site Perso 5"]
-        self.restrained_sites_to_download = ["Threads"] # ["Artstation", "Bluesky", "Deviantart", "Instagram", "Pixiv", "Site Perso", "Threads", "Tumblr", "X"]  # [] # Fait [] # restrain site to download to them (with 2, 3, 4...)
+        self.restrained_sites_to_download = ["Site Perso"] # ["Artstation", "Bluesky", "Deviantart", "Instagram", "Pixiv", "Site Perso", "Threads", "Tumblr", "X"]  # [] # Fait [] # restrain site to download to them (with 2, 3, 4...)
         self.temporary_site_to_site_for_filename = {"Artstation":"artstation", "Bluesky":"bluesky", "Deviantart":"deviantart", "Instagram":"instagram",
                                                     "Pixiv":"pixiv", "Site Perso":"site_perso", "Threads":"threads", "Tumblr":"tumblr", "X":"x"}
         self.site_to_site_for_filename={}
         for (site, site_for_filename) in self.temporary_site_to_site_for_filename.items():
             self.site_to_site_for_filename[site] = site_for_filename
-            for i in range (2, 5):
-                self.site_to_site_for_filename[f"{site} {i}"] = site_for_filename
                 
 
     def authenticate(self):
@@ -99,7 +95,6 @@ class Dl_work():
         self.device = self.authenticate()
         self.device.linkgrabber.clear_list()
 
-        self.history = TextHistory(self.history_file_path) # history of the 
         dontcare = TextHistory(self.author_without_total_dl_file_path)
         self.dl_completed = TextHistory(self.dl_completed_file_path)
         
@@ -120,7 +115,7 @@ class Dl_work():
             """
         # AND artist__site.download_from = True
 
-        sites_with_download_from = self.main.db_manager.cursor.execute(query).fetchall()
+        sites_with_download_from = self.main.cursor.execute(query).fetchall()
         sites_with_download_from = sites_with_download_from[0:]
         final_list_of_site_to_dl_from=[]
         for site in sites_with_download_from:
@@ -155,7 +150,7 @@ class Dl_work():
                     ORDER BY artist.id_artist ASC"""
                 # AND artist__site.download_from = True
                 
-                artist_sites_raw = self.main.db_manager.cursor.execute(query).fetchall()
+                artist_sites_raw = self.main.cursor.execute(query).fetchall()
                 
                 website_to_site_dict = {}
                 website_to_id_artist_dict = {}
@@ -179,8 +174,8 @@ class Dl_work():
                     
                     if not self.dl_completed.search(f"Site : {site}, Id Artist : {id_artist}"):
                         print(begin_text_of_progression, "main_url", url_from_db)
-                        # if id_artist not in [121]: continue #sub albums artstation not in [97] ; sub albums site perso [121]
-                        if site in ["Artstation", "Threads"] or site in self.site_perso_list:
+                        if id_artist not in [32]: continue #sub albums artstation not in [97] ; sub albums site perso [121]
+                        if site in ["Artstation", "Threads", "Site Perso"] :
                             self.download_directory_path = os.path.join(parent_directory, "Image", f"selenium - {site_for_filename}")
                             os.makedirs(self.download_directory_path, exist_ok=True)
                             self.use_selenium_class(selenium_loop_of_url_from_db)
@@ -348,7 +343,7 @@ class Dl_work():
                                 self.file_url_db.add_entry(filename, historique_entry)
                                 # print(filename)
                             else :
-                                print("Error : Site not in those treated (go check Dl_work around line 300)")
+                                print("Error : Site not in those treated (go check Dl_artwork around line 300)")
                                 raise
                             print(f"download", filename)
                             link_ids_to_keep.append(link["uuid"])
@@ -641,7 +636,7 @@ class Dl_work():
             Selenium_Specific_Url_From_DB(selenium_loop_of_url_from_db, dict_of_selector, idx_selector_and_idx_window_to_extract_extension={(0,1) : lambda url: ".jpg"}, idx_selector_and_idx_window_to_get_attribute = {(0,1):'src'},
                             idx_selector_and_idx_window_to_search_in_all_pages = {(0,0): ("page=1", "a[class*='_1qdQj']", -2)},
                             idx_selector_and_idx_window_to_sleep_between_scroll={(0,0):2}, idx_selector_and_idx_window_to_scroll_to_top_sleep={(0,0):2})
-        elif site in self.site_perso_list:
+        elif site == "Site Perso":
             self.site_for_filename = "site_perso"
             if id_artist == 6: # https://ictb.life
                 thumbnail_selector = "a[class*='gallery-masonry-lightbox-link'] img"
@@ -744,10 +739,12 @@ class Dl_work():
                                                                     idx_selector_and_idx_window_to_search_for_url = {(0,0):search_for_url},
                                                                     idx_selector_and_idx_window_to_sleep_between_scroll={(0,0):5}, idx_selector_and_idx_window_to_scroll_to_top_sleep={(0,0):2}) 
             elif "https://www.lily-fu.com" in url_from_db :
+                page_selector = "div[class*='grid-category grid-category'] a[class*='grid-category__image']"
                 album_selector = "div[class*='grid-product__wrap-inner'] a[class*='grid-product__image']"
-                thumbnail_selector = "img[class*='details-gallery__picture details-gallery__photoswipe-index-0']"
-                dict_of_selector = {(0,0):album_selector, (0,1):thumbnail_selector}    
-                Selenium_Specific_Url_From_DB(selenium_loop_of_url_from_db, dict_of_selector, idx_selector_and_idx_window_to_get_attribute = {(0,1):'src'}) 
+                thumbnail_selector = "img[class*='details-gallery__photoswipe-index-0 details-gallery__picture']"
+                dict_of_selector = {(0,0):page_selector, (0,1):album_selector, (0,2):thumbnail_selector}    
+                Selenium_Specific_Url_From_DB(selenium_loop_of_url_from_db, dict_of_selector, idx_selector_and_idx_window_to_get_attribute = {(0,2):'src'},
+                                              idx_selector_and_idx_window_to_scroll_to_top_sleep={(0,2):2}) 
             elif "https://www.frozen-garden.com" in url_from_db :
                 thumbnail_selector1 = "div[class*='vc_column-inner'] div[class*='vc_single_image-wrapper   vc_box_border_grey'] > img[src*='https://www.frozen-garden.com/wp-content/uploads/2023/01/ab-1.jpg']"
                 thumbnail_selector2 = "div[class*='vc_column-inner'] div[class*='vc_single_image-wrapper   vc_box_border_grey'] > img:not([src*='https://www.frozen-garden.com/wp-content/uploads/2023/01/ab-1.jpg'])"
@@ -896,8 +893,19 @@ class Dl_work():
                                             idx_selector_and_idx_window_to_get_attribute = {(0,1):'src'}, idx_selector_and_idx_window_to_search_in_all_pages = {(0,1): ("page/1", "a[class*='page-numbers']", -2)},
                                             idx_selector_and_idx_window_to_search_for_url = {(0,1):search_for_url}, idx_selector_and_idx_window_to_stop_condition = {(0,1):"section[aria-label*='Produits populaires']"}, idx_selector_and_idx_window_to_sometimes_sub_albums = {(0,1):(0,0)},
                                             idx_selector_and_idx_window_to_sleep_between_scroll={(0,0):2, (0,1):2, (0,2):2}, idx_selector_and_idx_window_to_scroll_to_top_sleep={(0,0):2, (0,1):2, (0,2):2})
+            elif "https://kaevane.com" in url_from_db:
+                album_selector = "li[class*='product-category product'] a"
+                thumbnail_selector = "ul[class*='products columns-4'] img"
+                dict_of_selector = {(0,0):album_selector, (0,1):thumbnail_selector}        
+                def search_for_url(text): 
+                    url = text.replace("-" + text.split('-')[-1].split('.')[-2], "")
+                    return(url)             
+                Selenium_Specific_Url_From_DB(selenium_loop_of_url_from_db, dict_of_selector,
+                                            idx_selector_and_idx_window_to_get_attribute = {(0,1):'src'}, idx_selector_and_idx_window_to_search_in_all_pages = {(0,1): ("page/1", "a[class*='page-numbers']", -2)},
+                                            idx_selector_and_idx_window_to_search_for_url = {(0,1):search_for_url}, idx_selector_and_idx_window_to_stop_condition = {(0,1):"section[aria-label*='Produits populaires']"}, idx_selector_and_idx_window_to_sometimes_sub_albums = {(0,1):(0,0)},
+                                            idx_selector_and_idx_window_to_sleep_between_scroll={(0,0):2, (0,1):2, (0,2):2}, idx_selector_and_idx_window_to_scroll_to_top_sleep={(0,0):2, (0,1):2, (0,2):2})
             else : 
-                print("/!\ not in list of artist in the Dl_work code")
+                print("/!\ not in list of artist in the Dl_artwork code")
                 with open(self.author_without_total_dl_file_path, 'a', encoding='utf-8') as f:
                     f.write(f"\n{'-'*50}\n")
                     f.write(f"{id_artist}, {url_from_db} \n")
@@ -1075,7 +1083,7 @@ class Selenium_Specific_Url_From_DB: # Inheritance (Selenium_Specific_Url_From_D
         if full_res_url and full_res_url.startswith("http"):
             extension = sub_extract_extention(full_res_url)                                            
             if extension not in ['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp', '.heic', '.mp4', '.avi', '.mov', '.mkv']:
-                print(f"Problem with extension {extension}: Search in Dl_work 300 line")
+                print(f"Problem with extension {extension}: Search in Dl_artwork 300 line")
                 sys.exit()
                 
             filename = self.generate_unique_filename(extension)
