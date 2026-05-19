@@ -154,6 +154,7 @@ class Table(DB):
     def delete(self, conditions: Dict):
         where_clause = " AND ".join([f"{col} = ?" for col in conditions.keys()])
         query = f"DELETE FROM {self.table_name} WHERE {where_clause}"
+        print(query, tuple(conditions.values()))
         self.execute_query(query, tuple(conditions.values()))
 
     def select(self, columns: str = '*', conditions: Dict = None) -> List[Tuple]:
@@ -305,6 +306,13 @@ class Table(DB):
         self.execute_query(f"DROP TABLE IF EXISTS '{self.table_name}'")
         self.execute_query(f"ALTER TABLE new_{self.table_name} RENAME TO '{self.table_name}'")
     
+    def get_all_table_ids(self):
+        try:
+            self.cursor.execute(f"SELECT id_{self.table_name} FROM {self.table_name}")
+            return [row[0] for row in self.cursor.fetchall()]
+        except sqlite3.Error as e:
+            print(f"An error occurred: {e}")
+            return []
 
 
 
@@ -387,40 +395,56 @@ def print_all_tables_and_columns(db_path, conn=None):
 
 if __name__ == "__main__":
     # Update the "work" table
-    to_buy = Table(os.path.join(parent_directory, "work.db"), "artist__site")
-    operations = [
-        ('add', None, 'subbed', 'BOOLEAN')
-    ]
-    to_buy.modify_columns(operations)
-    # to_buy.update({'rating_to_draw': ""})
+    table = Table(os.path.join(parent_directory, "work.db"), "artist__site")
+    # operations = [
+    #     ('add', None, 'subbed', 'BOOLEAN')
+    # ]
+    # table.modify_columns(operations)
+    table.update({'follow_news': False})
     
 # if __name__ == "__main__":
-#     other_use_table = Table(os.path.join(parent_directory, "work.db"), "other_use")
-#     other_use_table.create_new_table('''
-#         id_other_use INTEGER PRIMARY KEY,
-#         other_use TEXT UNIQUE
+#     foreign_table = Table(os.path.join(parent_directory, "work.db"), "production")
+#     foreign_table.create_new_table('''
+#         id_production INTEGER PRIMARY KEY,
+#         production TEXT UNIQUE
 #     ''')
 
-#     work_table = Table(os.path.join(parent_directory, "work.db"), "work")
+#     table = Table(os.path.join(parent_directory, "work.db"), "artist")
 #     operations = [
-#         ('add', None, 'id_other_use', 'INTEGER'),
-#         ('foreign key', 'id_other_use', 'other_use', 'id_other_use')
+#         ('add', None, 'id_production', 'INTEGER'),
+#         ('foreign key', 'id_production', 'production', 'id_production')
 #     ]
-#     work_table.modify_columns(operations)
-    
+#     table.modify_columns(operations)
+#     foreign_table.insert({'id_production': 1, 'production': ''})
+#     foreign_table.insert({'id_production': 2, 'production': 'Drawing'})
+#     foreign_table.insert({'id_production': 3, 'production': 'Cosplay'})
+#     table.update({'id_production': 2})
     
     
 # if __name__ == "__main__":# Utilisation
-    # parent_directory = os.path.dirname(os.path.abspath(__file__))
-    # table = Table(os.path.join(parent_directory, "work.db"), "fanart")
-    # table.create_new_table('''
-    #                 id_fanart INTEGER PRIMARY KEY,
-    #                 fanart TEXT''')
-    # table = Table(os.path.join(parent_directory, "work.db"), "work__fanart")
-    # table.create_new_table('''
-    #                 id_work INTEGER,
-    #                 id_fanart INTEGER,
-    #                 PRIMARY KEY (id_work, id_fanart),
-    #                 FOREIGN KEY (id_work) REFERENCES work(id_work),
-    #                 FOREIGN KEY (id_fanart) REFERENCES fanart(id_fanart)''')
-            
+#     foreign_table = Table(os.path.join(parent_directory, "work.db"), "production")
+#     foreign_table.create_new_table('''
+#         id_production INTEGER PRIMARY KEY,
+#         production TEXT UNIQUE
+#     ''')
+#     bitable = Table(os.path.join(parent_directory, "work.db"), "artist__production")
+#     bitable.create_new_table('''
+#                     id_artist INTEGER,
+#                     id_production INTEGER,
+#                     PRIMARY KEY (id_artist, id_production),
+#                     FOREIGN KEY (id_artist) REFERENCES artist(id_artist),
+#                     FOREIGN KEY (id_production) REFERENCES production(id_production)''')
+    
+#     foreign_table.insert({'id_production': 1, 'production': ''})
+#     foreign_table.insert({'id_production': 2, 'production': 'Drawing'})
+#     foreign_table.insert({'id_production': 3, 'production': 'Cosplay'})
+    
+#     artist_table = Table(os.path.join(parent_directory, "work.db"), "artist")
+#     artist_ids = artist_table.get_all_table_ids()
+    
+#     # Insert artist__production entries with id_production set to 2
+#     for artist_id in artist_ids:
+#         bitable.insert({
+#             'id_artist': artist_id, 
+#             'id_production': 2
+#         })
