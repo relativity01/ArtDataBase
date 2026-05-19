@@ -4,6 +4,8 @@ import sys
 import os
 current_file_path = os.path.abspath(__file__)
 current_directory = os.path.dirname(current_file_path)
+parent_directory = os.path.dirname(current_directory)
+grand_parent_directory = os.path.dirname(parent_directory)
 utils_directory = os.path.join(current_directory, "Utils")
 sys.path.insert(1, utils_directory)
 sys.path.insert(1, current_directory)
@@ -30,6 +32,6 @@ def export_from_access (database_path):
 
 
 if __name__ == "__main__":# Utilisation
-    database_path = os.path.join(current_directory, "Access", "Artistes.accdb")
+    database_path = os.path.join(grand_parent_directory, "Access", "Anime.accdb")
     export = export_from_access(database_path)
     # print(export)

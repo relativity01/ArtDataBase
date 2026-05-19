@@ -6,6 +6,7 @@ import os
 current_file_path = os.path.abspath(__file__)
 current_directory = os.path.dirname(current_file_path)
 parent_directory = os.path.dirname(current_directory)
+grand_parent_directory = os.path.dirname(parent_directory)
 sys.path.insert(1, parent_directory)
 import sqlite3
 from typing import Dict, List, Tuple, Union
@@ -28,6 +29,7 @@ class DB:
 
     def connect(self):
         """Establish database connection and cursor"""
+        print(self.db_path)
         if not self.conn:
             self.conn = sqlite3.connect(self.db_path)
             self.cursor = self.conn.cursor()
@@ -121,6 +123,32 @@ class DB:
             except sqlite3.Error as e:
                 print(f"Error inserting blank value into {table_name}: {e}")
 
+    def delete_value_from_field_everywhere(self, field_name, value):
+        # Enable foreign key support (optional, for safety)
+        self.cursor.execute("PRAGMA foreign_keys = ON")
+
+        # Step 1: Find all tables with the given field/column
+        self.cursor.execute("""
+            SELECT name FROM sqlite_master
+            WHERE type='table' AND name NOT LIKE 'sqlite_%'
+        """)
+        tables = [row[0] for row in self.cursor.fetchall()]
+
+        tables_with_field = []
+
+        for table in tables:
+            self.cursor.execute(f"PRAGMA table_info({table})")
+            columns = [col[1] for col in self.cursor.fetchall()]
+            if field_name in columns:
+                tables_with_field.append(table)
+
+        # Step 2: Delete from all those tables where field_name = ?
+        for table in tables_with_field:
+            print(f"Deleting from {table} where {field_name} = {value}")
+            self.cursor.execute(f"DELETE FROM {table} WHERE {field_name} = ?", (value,))
+
+        self.conn.commit()
+
 class Table(DB):
     def __init__(self, db_path: str, table_name: str):
         super().__init__(db_path)
@@ -137,6 +165,9 @@ class Table(DB):
             query = f"INSERT INTO {self.table_name} VALUES ({placeholders})"
             params = tuple(data)
         self.execute_query(query, params)
+        # print("lastrowid", self.cursor.lastrowid)
+        
+        return(self.cursor.lastrowid)
     
     def update(self, data: Dict, conditions: Dict = None):
         set_clause = ", ".join([f"{col} = ?" for col in data.keys()])
@@ -191,59 +222,55 @@ class Table(DB):
             if op_type == 'rename':
                 old_name, new_name = args
                 if old_name in new_columns:
-                    new_columns[new_name] = new_columns.pop(old_name)
-                    column_order[column_order.index(old_name)] = new_name
-                    # Update foreign key references if column is renamed
-                    for i, (col, ref_table, ref_col) in enumerate(foreign_keys):
-                        if col == old_name:
-                            foreign_keys[i] = (new_name, ref_table, ref_col)
+                    self.execute_query(f"ALTER TABLE {self.table_name} RENAME COLUMN {old_name} TO {new_name}")
                 else:
                     print(f"Column '{old_name}' does not exist in table '{self.table_name}'.")
-            elif op_type == 'add':
-                _, new_name, col_type = args
-                new_columns[new_name] = {'type': col_type, 'pk': 0}
-                column_order.append(new_name)
-            elif op_type == 'delete':
-                old_name = args[0]
-                if old_name in new_columns:
-                    del new_columns[old_name]
-                    column_order.remove(old_name)
-                    # Remove any foreign keys associated with deleted column
-                    foreign_keys = [fk for fk in foreign_keys if fk[0] != old_name]
-                else:
-                    print(f"Column '{old_name}' does not exist in table '{self.table_name}'.")
-            elif op_type == 'key':
-                _, col_name, action = args
-                if col_name in new_columns:
-                    new_columns[col_name]['pk'] = int(action == 'add')
-                else:
-                    print(f"Column '{col_name}' does not exist in table '{self.table_name}'.")
-            elif op_type == 'move':
-                col_name, new_position = args
-                if col_name in column_order:
-                    column_order.remove(col_name)
-                    column_order.insert(new_position, col_name)
-                else:
-                    print(f"Column '{col_name}' does not exist in table '{self.table_name}'.")
-            elif op_type == 'foreign key':
-                col_name, ref_table, ref_col = args
-                if col_name in new_columns:
-                    # Check if this foreign key already exists
-                    fk_exists = any(
-                        fk[0] == col_name and fk[1] == ref_table and fk[2] == ref_col 
-                        for fk in foreign_keys
-                    )
-                    if not fk_exists:
-                        foreign_keys.append((col_name, ref_table, ref_col))
-                else:
-                    print(f"Column '{col_name}' does not exist in table '{self.table_name}'.")
+            else : 
+                if op_type == 'add':
+                    _, new_name, col_type = args
+                    new_columns[new_name] = {'type': col_type, 'pk': 0}
+                    column_order.append(new_name)
+                elif op_type == 'delete':
+                    old_name = args[0]
+                    if old_name in new_columns:
+                        del new_columns[old_name]
+                        column_order.remove(old_name)
+                        # Remove any foreign keys associated with deleted column
+                        foreign_keys = [fk for fk in foreign_keys if fk[0] != old_name]
+                    else:
+                        print(f"Column '{old_name}' does not exist in table '{self.table_name}'.")
+                elif op_type == 'key':
+                    _, col_name, action = args
+                    if col_name in new_columns:
+                        new_columns[col_name]['pk'] = int(action == 'add')
+                    else:
+                        print(f"Column '{col_name}' does not exist in table '{self.table_name}'.")
+                elif op_type == 'move':
+                    col_name, new_position = args
+                    if col_name in column_order:
+                        column_order.remove(col_name)
+                        column_order.insert(new_position, col_name)
+                    else:
+                        print(f"Column '{col_name}' does not exist in table '{self.table_name}'.")
+                elif op_type == 'foreign key':
+                    col_name, ref_table, ref_col = args
+                    if col_name in new_columns:
+                        # Check if this foreign key already exists
+                        fk_exists = any(
+                            fk[0] == col_name and fk[1] == ref_table and fk[2] == ref_col 
+                            for fk in foreign_keys
+                        )
+                        if not fk_exists:
+                            foreign_keys.append((col_name, ref_table, ref_col))
+                    else:
+                        print(f"Column '{col_name}' does not exist in table '{self.table_name}'.")
 
-        self.__create_new_table(new_columns, foreign_keys, column_order)
-        self._copy_data(old_columns.keys(), column_order)
-        self._replace_old_table()
+                self.__create_new_table(new_columns, foreign_keys, column_order)
+                self._copy_data(old_columns.keys(), column_order)
+                self._replace_old_table()
 
-        self.conn.commit()
-        print(f"Table '{self.table_name}' has been modified.")
+            self.conn.commit()
+            print(f"Table '{self.table_name}' has been modified.")
 
     def _get_foreign_keys(self) -> List[Tuple[str, str, str]]:
         """
@@ -294,12 +321,14 @@ class Table(DB):
         self.execute_query(create_table_sql)
 
     def _copy_data(self, old_columns: List[str], new_column_order: List[str]):
-        common_columns = [col for col in old_columns if col in new_column_order]
         new_columns_str = ", ".join(new_column_order)
         select_columns = [f"NULL AS {col}" if col not in old_columns else col for col in new_column_order]
+        print('select_columns', select_columns)
+        print('old_columns', old_columns)
+        print('new_column_order', new_column_order)
         select_columns_str = ", ".join(select_columns)
-        
         insert_sql = f"INSERT INTO new_{self.table_name} ({new_columns_str}) SELECT {select_columns_str} FROM '{self.table_name}'"
+        print('insert_sql', insert_sql)
         self.execute_query(insert_sql)
 
     def _replace_old_table(self):
@@ -393,23 +422,143 @@ def print_all_tables_and_columns(db_path, conn=None):
         return(result)
     
 
-if __name__ == "__main__":
-    # Update the "work" table
-    table = Table(os.path.join(parent_directory, "work.db"), "artist__site")
-    # operations = [
-    #     ('add', None, 'subbed', 'BOOLEAN')
-    # ]
-    # table.modify_columns(operations)
-    table.update({'follow_news': False})
+
+
+# if __name__ == "__main__": # modify work.numerotation to make it a decimal
+#     # Initialize the work table
+#     table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "work")
     
-# if __name__ == "__main__":
-#     foreign_table = Table(os.path.join(parent_directory, "work.db"), "production")
+#     # Method 1: Simple approach - just add a temporary column, copy data, then rebuild
+#     print("Starting numerotation column type conversion...")
+    
+#     try:
+#         # Step 1: Add a temporary column to store the current data
+#         print("Step 1: Adding temporary column...")
+#         table.execute_query("ALTER TABLE work ADD COLUMN numerotation_backup TEXT")
+        
+#         # Step 2: Copy existing numerotation data to backup
+#         print("Step 2: Backing up existing data...")
+#         table.execute_query("UPDATE work SET numerotation_backup = numerotation")
+        
+#         # Step 3: Create a completely new table with the correct schema
+#         print("Step 3: Creating new table with DECIMAL type...")
+#         table.execute_query("CREATE TABLE work_new AS SELECT * FROM work")
+#         table.execute_query("DROP TABLE work_new")  # Just to clear it
+        
+#         # Get the current table structure
+#         table.cursor.execute("PRAGMA table_info(work)")
+#         columns = table.cursor.fetchall()
+        
+#         # Build the new table creation SQL with DECIMAL for numerotation
+#         column_defs = []
+#         for col in columns:
+#             col_name = col[1]
+#             col_type = col[2]
+#             not_null = "NOT NULL" if col[3] else ""
+#             default_val = f"DEFAULT {col[4]}" if col[4] is not None else ""
+#             pk = "PRIMARY KEY" if col[5] else ""
+            
+#             # Change numerotation type to DECIMAL
+#             if col_name == "numerotation":
+#                 col_type = "DECIMAL"
+#             elif col_name == "numerotation_backup":
+#                 continue  # Skip the backup column in new table
+                
+#             col_def = f"{col_name} {col_type} {not_null} {default_val} {pk}".strip()
+#             column_defs.append(col_def)
+        
+#         create_sql = f"CREATE TABLE work_new ({', '.join(column_defs)})"
+#         print(f"Creating new table with: {create_sql}")
+#         table.execute_query(create_sql)
+        
+#         # Step 4: Copy data from old table to new table, converting numerotation
+#         print("Step 4: Copying data to new table...")
+        
+#         # Get column names excluding the backup column
+#         original_columns = [col[1] for col in columns if col[1] != "numerotation_backup"]
+#         columns_str = ", ".join(original_columns)
+        
+#         # Build the SELECT statement, casting numerotation_backup to DECIMAL
+#         select_columns = []
+#         for col_name in original_columns:
+#             if col_name == "numerotation":
+#                 select_columns.append("CAST(numerotation_backup AS DECIMAL) AS numerotation")
+#             else:
+#                 select_columns.append(col_name)
+        
+#         select_str = ", ".join(select_columns)
+        
+#         copy_sql = f"INSERT INTO work_new ({columns_str}) SELECT {select_str} FROM work"
+#         print(f"Copying data with: {copy_sql}")
+#         table.execute_query(copy_sql)
+        
+#         # Step 5: Replace the old table with the new one
+#         print("Step 5: Replacing old table...")
+#         table.execute_query("DROP TABLE work")
+#         table.execute_query("ALTER TABLE work_new RENAME TO work")
+        
+#         print("Successfully converted numerotation column to DECIMAL type!")
+        
+#         # Verify the change
+#         table.cursor.execute("PRAGMA table_info(work)")
+#         columns = table.cursor.fetchall()
+#         for col in columns:
+#             if col[1] == "numerotation":
+#                 print(f"numerotation column type is now: {col[2]}")
+#                 break
+        
+#     except Exception as e:
+#         print(f"Error occurred: {e}")
+#         print("Attempting to rollback...")
+#         try:
+#             # Try to clean up if something went wrong
+#             table.execute_query("DROP TABLE IF EXISTS work_new")
+#             table.execute_query("ALTER TABLE work DROP COLUMN numerotation_backup")
+#         except:
+#             pass
+#         print("You may need to restore from backup if the operation failed partway through.")
+#         raise
+    
+# if __name__ == "__main__": # modify field 
+#     table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "artist__site")
+#     # table.execute_query("UPDATE artist__site SET id_site = 3 WHERE id_site = 16")
+    
+#     # View the table structure
+#     constraints_info = table.execute_query("PRAGMA table_info(artist__site)")
+#     print("Table structure:", constraints_info)
+
+#     # View indexes (including unique constraints)
+#     indexes = table.execute_query("PRAGMA index_list(artist__site)")
+#     print("Indexes:", indexes)
+
+#     # View foreign keys
+#     foreign_keys = table.execute_query("PRAGMA foreign_key_list(artist__site)")
+#     print("Foreign keys:", foreign_keys)
+
+
+# if __name__ == "__main__": # modify field
+#     table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "work")
+#     operations = [
+#         ('rename', 'To_buy_again', 'to_buy_again'), 
+#     ]
+#     table.modify_columns(operations)
+
+# if __name__ == "__main__": # add or modify field
+#     table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "work__album")
+#     operations = [
+#         ('add', None, 'order_index', 'INTEGER'),
+#         ('add', None, 'is_front', 'BOOLEAN DEFAULT 0')
+#     ]
+#     table.modify_columns(operations)
+    
+# if __name__ == "__main__": # Foreign table
+#     foreign_table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "production")
 #     foreign_table.create_new_table('''
 #         id_production INTEGER PRIMARY KEY,
 #         production TEXT UNIQUE
 #     ''')
 
-#     table = Table(os.path.join(parent_directory, "work.db"), "artist")
+#     table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "artist")
 #     operations = [
 #         ('add', None, 'id_production', 'INTEGER'),
 #         ('foreign key', 'id_production', 'production', 'id_production')
@@ -421,13 +570,37 @@ if __name__ == "__main__":
 #     table.update({'id_production': 2})
     
     
-# if __name__ == "__main__":# Utilisation
-#     foreign_table = Table(os.path.join(parent_directory, "work.db"), "production")
+# if __name__ == "__main__": # turn a n-1 relation into a n-n
+#     artist_table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "artist")
+    
+#     bitable = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "artist__work")  
+#     bitable.create_new_table('''
+#                     id_artist INTEGER,
+#                     id_work INTEGER,
+#                     PRIMARY KEY (id_artist, id_work),
+#                     FOREIGN KEY (id_artist) REFERENCES artist(id_artist),
+#                     FOREIGN KEY (id_work) REFERENCES work(id_work)
+#                     ''')
+    
+#     work_table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "work")
+#     work_ids = work_table.get_all_table_ids()
+    
+#     for work_id in work_ids:
+#         artist_id = artist_table.cursor.execute(f"SELECT id_artist FROM work WHERE id_work={work_id}")
+#         artist_id = artist_table.cursor.fetchone()
+#         bitable.insert({
+#             'id_work': work_id, 
+#             'id_artist': artist_id[0]
+#         })
+    
+    
+# if __name__ == "__main__": # Bitable
+#     foreign_table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "production")
 #     foreign_table.create_new_table('''
 #         id_production INTEGER PRIMARY KEY,
 #         production TEXT UNIQUE
 #     ''')
-#     bitable = Table(os.path.join(parent_directory, "work.db"), "artist__production")
+#     bitable = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "artist__production")
 #     bitable.create_new_table('''
 #                     id_artist INTEGER,
 #                     id_production INTEGER,
@@ -439,7 +612,7 @@ if __name__ == "__main__":
 #     foreign_table.insert({'id_production': 2, 'production': 'Drawing'})
 #     foreign_table.insert({'id_production': 3, 'production': 'Cosplay'})
     
-#     artist_table = Table(os.path.join(parent_directory, "work.db"), "artist")
+#     artist_table = Table(os.path.join(grand_parent, "Ressources", "Work", "work.db"), "artist")
 #     artist_ids = artist_table.get_all_table_ids()
     
 #     # Insert artist__production entries with id_production set to 2
