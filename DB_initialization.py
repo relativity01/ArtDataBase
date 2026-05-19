@@ -31,6 +31,7 @@ class DB_initialization:
                     id_PG INTEGER,
                     id_style INTEGER,
                     id_genre INTEGER,
+                    id_possessed INTEGER,
                     rating INTEGER,
                     image TEXT UNIQUE,
                     FOREIGN KEY(id_artist) REFERENCES artist(id_artist)
@@ -38,6 +39,7 @@ class DB_initialization:
                     FOREIGN KEY(id_PG) REFERENCES convention(id_PG)
                     FOREIGN KEY(id_style) REFERENCES convention(id_style)
                     FOREIGN KEY(id_genre) REFERENCES convention(id_genre)
+                    FOREIGN KEY(id_possessed) REFERENCES possessed(id_possessed)
                 )
             ''',
             'convention': '''
@@ -45,6 +47,7 @@ class DB_initialization:
                     id_convention INTEGER PRIMARY KEY,
                     id_convention_name INTEGER,
                     date TEXT,
+                    website TEXT,
                     FOREIGN KEY(id_convention_name) REFERENCES convention_name(id_convention_name)
                 )
             ''',
@@ -108,6 +111,13 @@ class DB_initialization:
                     site TEXT UNIQUE, 
                     PRIMARY KEY (id_site)
                 )
+            ''',
+            'possessed': '''
+                CREATE TABLE IF NOT EXISTS possessed (
+                    id_possessed INTEGER,
+                    possessed TEXT UNIQUE, 
+                    PRIMARY KEY (id_possessed)
+                )
             '''
             }
         for table_name, create_statement in tables.items():
@@ -135,14 +145,17 @@ class DB_initialization:
             types[table] = {col[1]: col[2] for col in columns_info}
             conditions[table] = {col[1]: "" for col in columns_info}
 
-        conditions["image"]["rating"]="(1-5)"
+        conditions["image"]["rating"]="(1-6)"
         conditions["artist"]["artist"]="(!)"
         conditions["convention_name"]["convention_name"]="(!)"
         conditions["genre"]["genre"]="(!)"
         conditions["style"]["style"]="(!)"
         conditions["PG"]["PG"]="(!)"
         conditions["site"]["site"]="(!)"
+        conditions["possessed"]["possessed"]="(!)"
         conditions["image"]["image"]="(path)"
+        conditions["convention"]["website"]="(url)"
+        conditions["convention"]["date"]="(YYYY-MM-DD)"
         
         return schema, conditions, types
 
@@ -157,6 +170,11 @@ class DB_initialization:
                 for key in dictio.keys(): 
                     dict_to_insert[key] = dictio[key][index]
                 table.insert(dict_to_insert)
+
+        # true_false
+        L_possessed = ['True', 'False']
+        dictio = {'possessed' : L_possessed}
+        loop_insert (path, 'possessed', dictio)
 
         # artist
         L_artist = ['Alan Smithee', 'Judas Booth', 'John Smith', 'Kenneth Brannah']
@@ -194,6 +212,7 @@ class DB_initialization:
         for index in range(len_convention):
             artist__convention.insert({
                 'id_convention_name': (index % len(L_convention_name)) + 1, 
+                'website': f'https://www.google.fr/search?q=sql+weblink+python&sca_esv=21b94de909c39182&sca_upv=1&sxsrf=ADLYWIL19Qg3xe5tmfubGt99Jn3MwmFSnQ%3A1727363839494&ei=_3r1ZtfvHYmQkdUPrZiXyQM&ved=0ahUKEwiX67Pg8-CIAxUJSKQEHS3MJTkQ4dUDCBA&uact=5&oq=sql+weblink+python&gs_lp=Egxnd3Mtd2l6LXNlcnAiEnNxbCB3ZWJsaW5rIHB5dGhvbjIIEAAYgAQYogQyCBAAGIAEGKIEMggQABiABBiiBDIIEAAYgAQYogRI-SRQwgJY7CJwAngBkAECmAGdCKAB0x-qAQswLjQuNS0xLjIuMbgBA8gBAPgBAZgCCKAC3BLCAgoQABiwAxjWBBhHwgIGEAAYFhgewgIIEAAYFhgeGA_CAgcQIxiwAhgnwgIHECEYoAEYCpgDAIgGAZAGCJIHCTIuNC41LTEuMaAH6hs&sclient=gws-wiz-serp',
                 'date': f'2024-08-{index}'
             })
             
@@ -235,6 +254,7 @@ class DB_initialization:
                 'id_PG': (index % len(L_PG)) + 1,
                 'id_style': (index % len(L_style)) + 1,
                 'id_genre': (index % len(L_genre)) + 1,
+                'id_possessed': (index % len(L_possessed)) + 1,
                 'rating': (index % 5) + 1,
                 'image': str(image)
             })

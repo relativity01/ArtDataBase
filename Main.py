@@ -9,6 +9,7 @@ from tkinter import filedialog
 import numpy as np
 from copy import deepcopy
 import ctypes
+import webbrowser
 
 import sys
 import os
@@ -18,13 +19,13 @@ utils_directory = os.path.join(current_directory, "Utils")
 sys.path.insert(1, utils_directory)
 sys.path.insert(1, current_directory)
 
-### TODO add_item_entries et les bitable + finir verif v10
+### TODO long term : query pour verif si pas de pb genre (enc cours pour vrai faux)
+### TODO scaling dans display manager
 
 from DB_utils import Table, DB
 from AutocompleteCombobox import StyledAutocompleteCombobox, ImageAutocompleteCombobox, idStyledAutocompleteCombobox
 from DB_initialization import DB_initialization
 from Utils import is_path, table_name_to_name, resize_image
-from Utils_unity import change_scaling_event, change_appearance_mode_event
 
 class Main:
     def __init__(self, master, test):
@@ -164,16 +165,20 @@ class Main:
         self.create_main_frame_buttons()
 
     def scaling_and_appearance(self):
-        self.scaling_optionemenu = StyledAutocompleteCombobox (self.frame_sidebar_bot, font=self.font_button, values=["80%", "100%", "120%"], command=change_scaling_event, width=158, dropdown_in_frame=True)
+        self.scaling_optionemenu = StyledAutocompleteCombobox (self.frame_sidebar_bot, font=self.font_button, values=["80%", "100%", "120%"], command=self.display_manager.change_scaling_event, width=158, dropdown_in_frame=True)
         self.scaling_optionemenu.pack(side="bottom", pady=10)
+        self.scaling = "100%"
         self.scaling_optionemenu.set("Scaling")
         
-        self.appearance_mode_optionemenu = StyledAutocompleteCombobox (self.frame_sidebar_bot, values=["Light", "Dark"], font=self.font_button, command=change_appearance_mode_event, width=158, dropdown_height=70, dropdown_in_frame=True)
+        self.appearance_mode_optionemenu = StyledAutocompleteCombobox (self.frame_sidebar_bot, values=["Light", "Dark"], font=self.font_button, command=self.change_appearance_mode_event, width=158, dropdown_height=70, dropdown_in_frame=True)
         self.appearance_mode_optionemenu.pack(side="bottom", pady=10)  
         self.appearance_mode_optionemenu.set("Appearance") 
 
     def run(self):
         self.master.mainloop()
+        
+    def change_appearance_mode_event(self, new_appearance_mode: str):
+        ctk.set_appearance_mode(new_appearance_mode)
 
 
 class ButtonManager:
@@ -216,6 +221,10 @@ class ButtonManager:
             ORDER BY convention_name.convention_name, convention.date DESC
         """
         return (query)
+    
+    def clickable_url(self,frame, url):
+        button = ctk.CTkButton(frame, text=f"Internet", command=lambda : webbrowser.open(url))
+        return(button)
 
 
 class AddEditManager:
@@ -276,6 +285,8 @@ class AddEditManager:
                 self.create_primary_key_field(row, table_name, field, item_data)
             elif self.is_foreign_key(table_name, field):
                 self.create_foreign_key_field(row, table_name, field, item_data)
+            elif self.is_url_field(table_name, field):
+                self.create_url_field(row, table_name, field, item_data)
             else:
                 self.create_regular_field(row, table_name, field, item_data)
 
@@ -283,6 +294,10 @@ class AddEditManager:
         entry = ctk.CTkLabel(row, text=str(item_data[self.field_positions[table_name][field]]), font=self.default_font)
         entry.pack(side="left", fill="x", padx=0)
         self.add_item_entries[field] = entry
+
+    def create_url_field(self, row, table_name, field, item_data):
+        button = self.button_manager.clickable_url(row, item_data[self.field_positions[table_name][field]])
+        button.pack(side="left", fill="x", padx=0)
 
     def create_foreign_key_field(self, row, table_name, field, item_data):
         foreign_table = field.split("id_")[1]
@@ -404,7 +419,7 @@ class AddEditManager:
                 
                 condition = self.field_conditions[table_name].get(field)
                 if condition:
-                    if condition == '!':
+                    if condition == '(!)':
                         # Vérifier l'unicité du champ
                         if not self.is_unique(table_name, field, value):
                             raise ValueError(f"{field} must be unique")
@@ -416,6 +431,16 @@ class AddEditManager:
                         except ValueError:
                             # Si la conversion en int échoue, on ignore cette condition
                             pass
+                        if condition == "(url)":
+                            if value[:8] != "https://" :
+                                raise ValueError(f"{value} is not an url")
+                        if condition == "(YYYY-MM-DD)":
+                            try :
+                                year, month, day = value.split("-")
+                                if int(year) > 2030 : raise ValueError(f"{year} is above 2030")
+                                if int(month) > 12 : raise ValueError(f"{month} is above 12")
+                                if int(day) > 31 : raise ValueError(f"{day} is above 31")
+                            except: raise ValueError (f'{value} is not in format YYYY-MM-DD')
 
     def is_unique(self, table_name, field, value):
         query = f"SELECT COUNT(*) FROM {table_name} WHERE {field} = ?"
@@ -473,8 +498,8 @@ class AddEditManager:
         self.ui_manager.clear_main_content()
         message_frame = ctk.CTkFrame(self.frame_main_content, corner_radius=10)
         message_frame.pack(expand=True, padx=20, pady=20)
-        ctk.CTkLabel(message_frame, text=message, font=self.font_title, text_color="green").pack(padx=20, pady=20)
-        self.master.after(2000, self.show_home)
+        ctk.CTkLabel(message_frame, text=message, font=self.font_title, text_color="blue").pack(padx=20, pady=20)
+        self.master.after(1500, self.show_home)
 
     def select_image(self, field):
         filetypes_string = " ".join(f"*{ext}" for ext in self.ui_manager.valid_extensions)
@@ -499,6 +524,9 @@ class AddEditManager:
 
     def is_image_field(self, table_name, field):
         return self.field_conditions[table_name][field] == "(path)"
+
+    def is_url_field(self, table_name, field):
+        return self.field_conditions[table_name][field] == "(url)"
 
     def get_field_label(self, table_name, field):
         if self.is_foreign_key(table_name, field):
@@ -611,6 +639,8 @@ class DisplayManager:
         self.font_button = self.ui_manager.font_button
         self.fg_color = self.ui_manager.fg_color
         self.default_font = self.ui_manager.default_font
+        
+        self.scaling = "100%"
 
     def show_display_item(self, table_name, query, params, all_combobox_table_name, is_image=True, **kwargs):
         self.ui_manager.prepare_show(f"Display {table_name_to_name(table_name)}")
@@ -667,7 +697,8 @@ class DisplayManager:
         extra_items = result_from_query[nb_cols*nb_rows:]
 
         self.frame_main_content.update_idletasks()
-        max_width = scroll_frame.winfo_width()
+        zoom = int(self.scaling[:-1])/100
+        max_width = scroll_frame.winfo_width()/zoom
         return main_grid, extra_items, max_width
 
     def _display_image_grid(self, main_grid, extra_image, max_width, nb_cols, scroll_frame, table_name, **kwargs):
@@ -785,6 +816,11 @@ class DisplayManager:
         all_combobox_table_name = []
         self.show_display_item(table_name, query, params, all_combobox_table_name, is_image=False, **kwargs)
 
+    def change_scaling_event(self, new_scaling: str):
+        new_scaling_float = int(new_scaling.replace("%", "")) / 100
+        ctk.set_widget_scaling(new_scaling_float)
+        self.scaling = new_scaling
+        
 
 class ToolkitManager:
     def __init__(self, master, ui_manager, add_edit_manager):
@@ -846,7 +882,7 @@ class UIManager:
         self.master = master
         self.db_manager = db_manager
         ctk.set_appearance_mode("dark")
-        ctk.set_default_color_theme("green")
+        ctk.set_default_color_theme("blue")
         self.font_title = ("Helvetica", 34)
         self.font_button = ("Helvetica", 20)
         self.fg_color = ctk.ThemeManager.theme["CTk"]["fg_color"]
