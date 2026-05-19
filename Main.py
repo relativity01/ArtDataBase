@@ -24,10 +24,12 @@ utils_directory = os.path.join(current_directory, "Utils")
 sys.path.insert(1, utils_directory)
 sys.path.insert(1, current_directory)
 
+### TODO top priority add poster size
+### TODO photography don't add some field
+### TODO term : fichier mp4?
 ### TODO long term : query pour verif si pas de pb genre (enc cours pour vrai faux)
 ### TODO optimiser
-### TODO remplace click molette par click right pour ouvrir l'image, et coder click molette pour ouvrir dans une nouvelle fenêtre le edit
-### TODO create a code that fill the id void  (no more 1->3->9 ...)
+### TODO create a code that fill the id void  (no more 1->3->9 ...) berefull with bitable
 
 from DB_utils import Table, DB, print_all_tables_and_columns
 from AutocompleteCombobox import StyledAutocompleteCombobox, ImageAutocompleteCombobox, idStyledAutocompleteCombobox
@@ -246,6 +248,8 @@ class Main:
             "Work": lambda: self.display_manager.show_best_works(mouse_over=True, click_callback=True),
             "Work without Path": lambda: self.display_manager.show_work_without_path(mouse_over=False, click_callback=True),
             "Work without Path but URL": lambda: self.display_manager.show_work_without_path_but_url(mouse_over=False, click_callback=True),
+            "Work without Path but insta URL": lambda: self.display_manager.show_work_without_path_but_insta_url(mouse_over=False, click_callback=True),
+            "Work without Path but no insta URL": lambda: self.display_manager.show_work_without_path_but_no_insta_url(mouse_over=False, click_callback=True),
         }
         
         self.navigation_manager.navigate_to(self.show_menu_helper, button_groups, second_page=second_page)
@@ -391,7 +395,7 @@ class Main:
         
         self.scaling_optionemenu = StyledAutocompleteCombobox (frame, font=("Arial", 35), values=[str(100+rate*10)+"%" for rate in range (-4, 5, 1)], command=self.change_scaling_event, dropdown_height=350, width=300, dropdown_in_frame=False)
         self.scaling_optionemenu.pack(side="left", padx=25)
-        self.scaling = 1
+        self.scaling = 1.0
         self.scaling_optionemenu.set("Scaling")
         
         self.appearance_mode_optionemenu = StyledAutocompleteCombobox (frame, values=["Light", "Dark"], font=("Arial", 35), command=self.change_appearance_mode_event, dropdown_height=120, width=300, dropdown_in_frame=False)
@@ -1235,7 +1239,7 @@ class AddEditManager:
     def update_work_preview(self, relative_path):
         file_path = os.path.join(self.base_path, relative_path)
         
-        if relative_path.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp')):
+        if relative_path.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp', '.heic')):
             # Handle work files
             work = Image.open(file_path)
             ctk_work = resize_image(work, 400, dimension="height")
@@ -1659,10 +1663,10 @@ class DisplayManager:
         max_width = scroll_frame.winfo_width()/zoom
         return main_grid, extra_items, max_width
 
-
     def _display_work_grid(self, main_grid, extra_media, max_width, nb_cols, scroll_frame, table_name, **kwargs):
         def get_media_dimensions(file_path):
-            if file_path.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp')):
+            print(file_path)
+            if file_path.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp', '.heic')):
                 with Image.open(file_path) as img:
                     return img.width, img.height
             elif file_path.lower().endswith(('.mp4', '.avi', '.mov', '.mkv')):
@@ -1674,7 +1678,21 @@ class DisplayManager:
             else:
                 print(f"Unsupported file format: {file_path}")
                 return 0, 0
-
+    
+        def update_frame(new_width, fixed_height, video_label, cap, freeze_frame=False):
+            ret, frame = cap.read()
+            if ret:
+                frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                img = Image.fromarray(frame_rgb)
+                resized = img.resize((new_width, int(fixed_height)))
+                ctk_img = ctk.CTkImage(light_image=resized, size=(new_width, int(fixed_height)))
+                video_label.configure(image=ctk_img)
+                if not freeze_frame:
+                    video_label.after(100, update_frame, new_width, fixed_height, video_label, cap)  # Update every ~30 fps
+            else:
+                cap.set(cv2.CAP_PROP_POS_FRAMES, 0)  # Reset video to start
+                update_frame(new_width, fixed_height, video_label, cap)
+            
         def display_row(row_media, fixed_height=None):
             if fixed_height is None:
                 fixed_height = 1000
@@ -1690,69 +1708,45 @@ class DisplayManager:
 
             for media_data in row_media:
                 file_path = os.path.join(current_directory, media_data[2])
+                original_width, original_height = get_media_dimensions(file_path)
+                ratio = fixed_height / original_height
+                new_width = int(original_width * ratio)
 
-                if file_path.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp')):
-                    # Handle work files
+                if file_path.lower().endswith(('.png', '.jpg', '.jpeg', '.bmp', '.webp', '.heic')):
+                    # Handle image files
                     img = Image.open(file_path)
-                    ratio = fixed_height / img.height
-                    new_width = int(img.width * ratio)
                     resized = img.resize((new_width, int(fixed_height)))
                     ctk_img = ctk.CTkImage(light_image=resized, size=(new_width, int(fixed_height)))
                     label = ctk.CTkLabel(row, image=ctk_img, text="")
                     label.pack(side="left", padx=3)
                 
                 elif file_path.lower().endswith(('.mp4', '.avi', '.mov', '.mkv')):
-                    print("Processing video file")
                     # Handle video files
                     cap = cv2.VideoCapture(file_path)
-                    
+
                     if not cap.isOpened():
                         print(f"Error opening video file: {file_path}")
                         continue
-                    
-                    # Read the first frame
-                    ret, frame = cap.read()
-                    if not ret:
-                        print(f"Error reading video frame: {file_path}")
-                        continue
-                    
-                    # Convert BGR to RGB
-                    frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                    
-                    # Convert to PIL Image and resize
-                    img = Image.fromarray(frame_rgb)
-                    ratio = fixed_height / img.height
-                    new_width = int(img.width * ratio)
-                    resized = img.resize((new_width, int(fixed_height)))
-                    
-                    # Create CTkImage
-                    ctk_img = ctk.CTkImage(light_image=resized, size=(new_width, int(fixed_height)))
-                    
-                    # Create label with video frame
-                    label = ctk.CTkLabel(row, image=ctk_img, text="")
-                    label.pack(side="left", padx=3)
-                    
-                    # Function to update video frames
-                    def update_frame():
-                        nonlocal cap, label
-                        ret, frame = cap.read()
-                        if ret:
-                            frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                            img = Image.fromarray(frame_rgb)
-                            resized = img.resize((new_width, int(fixed_height)))
-                            ctk_img.configure(light_image=resized)
-                            label.after(33, update_frame)  # Update every ~30 fps
-                        else:
-                            cap.set(cv2.CAP_PROP_POS_FRAMES, 0)  # Reset video to start
-                            update_frame()
-                    
+
+                    # Create a frame to hold the video with correct dimensions
+                    video_frame = ctk.CTkFrame(row, width=new_width, height=int(fixed_height), fg_color="orange")
+                    video_frame.pack(side="left", padx=3)
+                    video_frame.pack_propagate(False)  # Maintain the frame size
+
+                    # Create a label to display the video
+                    video_label = ctk.CTkLabel(video_frame, text="")
+                    video_label.pack(fill="both", expand=True)
+
                     # Start updating frames
-                    update_frame()
+                    update_frame(new_width, fixed_height, video_label, cap, freeze_frame = True)
                 
                 else:
                     print(f"Unsupported file format: {file_path}")
             
-                self._apply_work_interaction(media_data, label, table_name, **kwargs)
+                # Apply interaction handlers
+                target_widget = label if not file_path.lower().endswith(('.mp4', '.avi', '.mov', '.mkv')) else video_label
+                self._apply_work_interaction(media_data, target_widget, table_name, **kwargs)
+                
             return int(fixed_height)
 
         row_height = None
@@ -1829,8 +1823,9 @@ class DisplayManager:
             JOIN artist ON artist.id_artist = work.id_artist
             WHERE work.work IS NOT NULL
             AND work.id_work != 1
-            GROUP BY work.id_work
+            GROUP BY work.id_work, work.id_artist, work.work, artist.artist
             """
+            #  AND work.work LIKE '%.mp4'
         query, all_cbbx_table_name = self.show_display_helper_helper(table_name, query, all_foreign_key, bitables)
         query += "ORDER BY work.rating DESC"
         all_entry_condition = {"Rating >=": 1, "Rating <=": 6}
@@ -1845,6 +1840,32 @@ class DisplayManager:
             JOIN artist ON work.id_artist = artist.id_artist
             WHERE work.work IS NULL
             GROUP BY work.id_work
+            ORDER BY work.id_work
+            """ 
+        self.show_display_item(table_name, query, [], [], {}, **kwargs)
+
+    def show_work_without_path_but_no_insta_url(self, **kwargs):
+        table_name = "work"
+        query = """
+            SELECT work.id_work, artist.artist
+            FROM work
+            JOIN artist ON work.id_artist = artist.id_artist
+            WHERE work.work IS NULL
+            AND work.website IS NOT NULL
+            AND work.website NOT LIKE '%instagram%'
+            ORDER BY work.id_work
+            """ 
+        self.show_display_item(table_name, query, [], [], {}, **kwargs)
+        
+    def show_work_without_path_but_insta_url(self, **kwargs):
+        table_name = "work"
+        query = """
+            SELECT work.id_work, artist.artist
+            FROM work
+            JOIN artist ON work.id_artist = artist.id_artist
+            WHERE work.work IS NULL
+            AND work.website IS NOT NULL
+            AND work.website LIKE '%instagram%'
             ORDER BY work.id_work
             """ 
         self.show_display_item(table_name, query, [], [], {}, **kwargs)
@@ -1990,7 +2011,7 @@ class UIManager:
         # print("__init__", self.master)
         self.navigation_manager = navigation_manager
         self.db_manager = db_manager
-        self.valid_extensions = ['.jpg', '.png', '.jpeg', '.gif', '.bmp', '.webp', '.mp4']
+        self.valid_extensions = ['.jpg', '.png', '.jpeg', '.gif', '.bmp', '.webp', '.mp4', '.heic']
 
         self.enter_increment = 1  # Start in fullscreen mode (state 1)
         initial_geometry = "1000x600"
